@@ -10,6 +10,7 @@ import type { Task, TaskStatus, TaskPriority } from '../lib/database.types';
 
 /**
  * Hook for listing tasks with optional filters
+ * Filters: status, assigneeId, priority, tags
  */
 export function useTasks(filters?: {
   status?: TaskStatus;
@@ -17,17 +18,22 @@ export function useTasks(filters?: {
   priority?: TaskPriority;
   tags?: string[];
 }) {
-  return useSupabaseQuery({
-    queryFn: () => tasksApi.list(filters),
-    subscribeFn: tasksApi.subscribeToChanges,
-    onRealtimeUpdate: (current: Task[], payload: unknown) => {
+  // Memoize the queryFn to prevent unnecessary re-fetches
+  const queryFn = useCallback(
+    () => tasksApi.list(filters),
+    [filters?.status, filters?.assigneeId, filters?.priority, JSON.stringify(filters?.tags)]
+  );
+
+  // Memoize the realtime update handler
+  const onRealtimeUpdate = useCallback(
+    (current: Task[], payload: unknown) => {
       const newTask = payload as Task;
       const idx = current.findIndex(t => t.id === newTask.id);
       
-      // Check if task still matches filters
+      // Check if task still matches filters (with null-safe checks)
       const matchesFilters = 
         (!filters?.status || newTask.status === filters.status) &&
-        (!filters?.assigneeId || newTask.assignee_ids.includes(filters.assigneeId)) &&
+        (!filters?.assigneeId || (newTask.assignee_ids?.includes(filters.assigneeId) ?? false)) &&
         (!filters?.priority || newTask.priority === filters.priority);
       
       if (!matchesFilters) {
@@ -42,6 +48,13 @@ export function useTasks(filters?: {
       }
       return [newTask, ...current];
     },
+    [filters?.status, filters?.assigneeId, filters?.priority]
+  );
+
+  return useSupabaseQuery({
+    queryFn,
+    subscribeFn: tasksApi.subscribeToChanges,
+    onRealtimeUpdate,
   });
 }
 

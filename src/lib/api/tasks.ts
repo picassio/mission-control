@@ -94,40 +94,46 @@ export const tasksApi = {
   },
 
   /**
-   * Get task with related data
+   * Get task with related data (subtasks and parent)
+   * Uses single query with nested selects for performance
    */
   async getWithDetails(id: string): Promise<Task & { 
     subtasks?: Task[];
     parent?: Task | null;
   }> {
+    // Single query with nested selects - avoids N+1 problem
     const { data: task, error } = await supabase
       .from('tasks')
-      .select('*')
+      .select(`
+        *,
+        subtasks:tasks!tasks_parent_task_id_fkey(*)
+      `)
       .eq('id', id)
       .single();
     
     if (error) throw error;
     
-    const typedTask = task as Task;
+    const typedTask = task as Task & { subtasks?: Task[] };
     
-    // Get subtasks
-    const { data: subtasks } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('parent_task_id', id);
-    
-    // Get parent if exists
+    // Get parent if exists (separate query needed due to FK direction)
     let parent: Task | null = null;
     if (typedTask.parent_task_id) {
-      const { data } = await supabase
+      const { data, error: parentError } = await supabase
         .from('tasks')
         .select('*')
         .eq('id', typedTask.parent_task_id)
         .single();
-      parent = data as Task | null;
+      
+      if (!parentError) {
+        parent = data as Task | null;
+      }
     }
     
-    return { ...typedTask, subtasks: (subtasks as Task[]) || [], parent };
+    return { 
+      ...typedTask, 
+      subtasks: typedTask.subtasks || [], 
+      parent 
+    };
   },
 
   /**
