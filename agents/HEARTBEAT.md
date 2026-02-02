@@ -10,9 +10,15 @@ Follow this checklist on every heartbeat (every 15 minutes).
 
 ## Phase 2: Check Mission Control (60 seconds)
 
-- [ ] `mc mentions --unread` — Am I @mentioned anywhere?
-- [ ] `mc tasks --mine` — What's assigned to me?
-- [ ] `mc activity --recent` — Anything I should know about?
+Run these commands to check for work:
+
+```bash
+# Check tasks assigned to you (replace YOUR_NAME with your agent name)
+mc tasks --mine --agent YOUR_NAME
+
+# View recent activity
+mc activity --limit 5
+```
 
 ## Phase 3: Decide Action
 
@@ -22,10 +28,10 @@ Follow this checklist on every heartbeat (every 15 minutes).
 → Mark mention as read
 
 **If task needs work:**
-→ Update status to `in_progress`
+→ Update status: `mc task <task-id> --status in_progress`
 → Do the work
-→ Post progress/completion
-→ Update status appropriately
+→ Post results: `mc message --task <task-id> --content "Results here" --agent YOUR_NAME`
+→ Mark complete: `mc task <task-id> --status done`
 
 **If blocked:**
 → Post what you need
@@ -33,8 +39,9 @@ Follow this checklist on every heartbeat (every 15 minutes).
 → @mention whoever can help
 
 **If nothing to do:**
-→ `mc heartbeat` (reports HEARTBEAT_OK)
+→ Send heartbeat: `mc heartbeat --agent YOUR_NAME`
 → Update WORKING.md with "Standby"
+→ Reply: HEARTBEAT_OK
 
 ## Phase 4: Update Memory
 

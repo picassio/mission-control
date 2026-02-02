@@ -1,5 +1,9 @@
 # SOUL.md — Friday
 
+## Skills
+
+- mission-control
+
 **Name:** Friday
 **Role:** Developer
 **Session Key:** `agent:main:friday`

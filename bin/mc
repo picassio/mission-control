@@ -1,0 +1,319 @@
+#!/usr/bin/env bun
+/**
+ * Mission Control CLI (mc)
+ * 
+ * CLI for AI agents to interact with Mission Control.
+ * 
+ * Usage:
+ *   mc tasks [--mine] [--agent <name>]
+ *   mc task <id> [--status <status>]
+ *   mc message --task <id> --content <text>
+ *   mc heartbeat --agent <name>
+ *   mc status
+ *   mc activity [--limit <n>]
+ */
+
+import { createClient } from '@supabase/supabase-js';
+
+// Configuration
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'http://10.88.1.28:8000';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || 
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTkwMDAwMDAwMH0.Dp44laFoxzcS7FruWLw6vYVBawo-UKtIZeO5Bmf0ZAs';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Parse arguments
+const args = process.argv.slice(2);
+const command = args[0];
+
+function getArg(name: string): string | undefined {
+  const idx = args.indexOf(`--${name}`);
+  if (idx !== -1 && args[idx + 1]) {
+    return args[idx + 1];
+  }
+  return undefined;
+}
+
+function hasFlag(name: string): boolean {
+  return args.includes(`--${name}`);
+}
+
+// Get agent by name
+async function getAgentByName(name: string) {
+  const { data, error } = await supabase
+    .from('agents')
+    .select('*')
+    .ilike('name', name)
+    .single();
+  
+  if (error) throw new Error(`Agent not found: ${name}`);
+  return data;
+}
+
+// Commands
+async function listTasks() {
+  const mine = hasFlag('mine');
+  const agentName = getArg('agent');
+  
+  let query = supabase.from('tasks').select('*').order('created_at', { ascending: false });
+  
+  if (mine && agentName) {
+    const agent = await getAgentByName(agentName);
+    query = query.contains('assignee_ids', [agent.id]);
+  }
+  
+  const { data, error } = await query.limit(20);
+  if (error) throw error;
+  
+  if (!data || data.length === 0) {
+    console.log('No tasks found.');
+    return;
+  }
+  
+  console.log('\n📋 TASKS\n');
+  for (const task of data) {
+    const status = task.status.toUpperCase().padEnd(12);
+    const priority = task.priority.toUpperCase().padEnd(8);
+    console.log(`[${status}] [${priority}] ${task.title}`);
+    console.log(`   ID: ${task.id}`);
+    if (task.description) {
+      console.log(`   Description: ${task.description.substring(0, 100)}...`);
+    }
+    console.log('');
+  }
+}
+
+async function getTask() {
+  const taskId = args[1];
+  const newStatus = getArg('status');
+  
+  if (!taskId) {
+    console.error('Usage: mc task <task-id> [--status <status>]');
+    process.exit(1);
+  }
+  
+  if (newStatus) {
+    // Update status
+    const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+    if (!validStatuses.includes(newStatus)) {
+      console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+      process.exit(1);
+    }
+    
+    const updates: Record<string, unknown> = { status: newStatus };
+    if (newStatus === 'done') {
+      updates.completed_at = new Date().toISOString();
+    }
+    
+    const { data, error } = await supabase
+      .from('tasks')
+      .update(updates)
+      .eq('id', taskId)
+      .select()
+      .single();
+    
+    if (error) throw error;
+    console.log(`✅ Task status updated to: ${newStatus}`);
+    console.log(`   Task: ${data.title}`);
+  } else {
+    // Get task details
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .eq('id', taskId)
+      .single();
+    
+    if (error) throw error;
+    
+    console.log('\n📋 TASK DETAILS\n');
+    console.log(`Title: ${data.title}`);
+    console.log(`ID: ${data.id}`);
+    console.log(`Status: ${data.status}`);
+    console.log(`Priority: ${data.priority}`);
+    console.log(`Description: ${data.description || 'None'}`);
+    console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
+    console.log(`Created: ${data.created_at}`);
+  }
+}
+
+async function sendMessage() {
+  const taskId = getArg('task');
+  const content = getArg('content');
+  const agentName = getArg('agent');
+  
+  if (!taskId || !content) {
+    console.error('Usage: mc message --task <task-id> --content <text> [--agent <name>]');
+    process.exit(1);
+  }
+  
+  // Parse mentions from content
+  const mentionRegex = /@(\w+)/g;
+  const mentionNames: string[] = [];
+  let match;
+  while ((match = mentionRegex.exec(content)) !== null) {
+    mentionNames.push(match[1]);
+  }
+  
+  // Get mentioned agent IDs
+  const mentions: string[] = [];
+  for (const name of mentionNames) {
+    try {
+      const agent = await getAgentByName(name);
+      mentions.push(agent.id);
+    } catch {
+      // Ignore unknown mentions
+    }
+  }
+  
+  // Get sender agent ID if specified
+  let fromAgentId: string | null = null;
+  if (agentName) {
+    try {
+      const agent = await getAgentByName(agentName);
+      fromAgentId = agent.id;
+    } catch {
+      // Ignore
+    }
+  }
+  
+  const { data, error } = await supabase
+    .from('messages')
+    .insert({
+      task_id: taskId,
+      content: content,
+      from_agent_id: fromAgentId,
+      mentions: mentions,
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  console.log(`✅ Message sent to task ${taskId}`);
+  console.log(`   Content: ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}`);
+}
+
+async function sendHeartbeat() {
+  const agentName = getArg('agent');
+  
+  if (!agentName) {
+    console.error('Usage: mc heartbeat --agent <name>');
+    process.exit(1);
+  }
+  
+  const agent = await getAgentByName(agentName);
+  
+  const { error } = await supabase
+    .from('agents')
+    .update({ 
+      last_heartbeat: new Date().toISOString(),
+      status: 'active'
+    })
+    .eq('id', agent.id);
+  
+  if (error) throw error;
+  console.log(`💓 Heartbeat sent for ${agentName}`);
+}
+
+async function showStatus() {
+  const { data, error } = await supabase
+    .from('agents')
+    .select('name, status, role, last_heartbeat')
+    .order('name');
+  
+  if (error) throw error;
+  
+  console.log('\n🤖 AGENT STATUS\n');
+  for (const agent of data || []) {
+    const status = agent.status.toUpperCase().padEnd(10);
+    const lastHb = agent.last_heartbeat 
+      ? new Date(agent.last_heartbeat).toLocaleString()
+      : 'Never';
+    console.log(`[${status}] ${agent.name.padEnd(10)} - ${agent.role}`);
+    console.log(`           Last heartbeat: ${lastHb}`);
+  }
+}
+
+async function showActivity() {
+  const limit = parseInt(getArg('limit') || '10', 10);
+  
+  const { data, error } = await supabase
+    .from('activities')
+    .select('*, tasks(title), agents(name)')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  
+  if (error) throw error;
+  
+  console.log('\n📜 RECENT ACTIVITY\n');
+  for (const activity of data || []) {
+    const time = new Date(activity.created_at).toLocaleString();
+    const task = activity.tasks?.title || 'N/A';
+    console.log(`[${time}] ${activity.type}`);
+    console.log(`   ${activity.message}`);
+    console.log(`   Task: ${task}`);
+    console.log('');
+  }
+}
+
+function showHelp() {
+  console.log(`
+Mission Control CLI (mc)
+
+Commands:
+  mc tasks [--mine] [--agent <name>]    List tasks
+  mc task <id> [--status <status>]      Get or update a task
+  mc message --task <id> --content <text> [--agent <name>]  Send a message
+  mc heartbeat --agent <name>           Send heartbeat
+  mc status                             Show all agent status
+  mc activity [--limit <n>]             Show recent activity
+
+Task Statuses:
+  inbox, assigned, in_progress, review, done, blocked
+
+Examples:
+  mc tasks --mine --agent friday
+  mc task abc-123 --status in_progress
+  mc message --task abc-123 --content "Done!" --agent friday
+  mc heartbeat --agent friday
+`);
+}
+
+// Main
+async function main() {
+  try {
+    switch (command) {
+      case 'tasks':
+        await listTasks();
+        break;
+      case 'task':
+        await getTask();
+        break;
+      case 'message':
+        await sendMessage();
+        break;
+      case 'heartbeat':
+        await sendHeartbeat();
+        break;
+      case 'status':
+        await showStatus();
+        break;
+      case 'activity':
+        await showActivity();
+        break;
+      case 'help':
+      case '--help':
+      case '-h':
+        showHelp();
+        break;
+      default:
+        console.error(`Unknown command: ${command}`);
+        showHelp();
+        process.exit(1);
+    }
+  } catch (err) {
+    console.error('Error:', (err as Error).message);
+    process.exit(1);
+  }
+}
+
+main();

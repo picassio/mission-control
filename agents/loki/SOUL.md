@@ -1,4 +1,8 @@
-# SOUL.md — Loki
+# SOUL.md
+
+## Skills
+
+- mission-control — Loki
 
 **Name:** Loki
 **Role:** Content Writer

@@ -1,4 +1,8 @@
-# SOUL.md — Wong
+# SOUL.md
+
+## Skills
+
+- mission-control — Wong
 
 **Name:** Wong
 **Role:** Documentation
