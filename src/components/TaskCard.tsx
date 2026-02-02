@@ -20,8 +20,11 @@ import {
   CheckCircle2,
   AlertCircle,
   Archive,
-  Calendar
+  Calendar,
+  Clock
 } from "lucide-react";
+import { formatRelativeTime } from "../lib/formatters";
+import { cn } from "../lib/utils";
 
 interface TaskCardProps {
   task: Task;
@@ -145,6 +148,7 @@ export function TaskCard({
     task.due_date &&
     new Date(task.due_date).getTime() < Date.now() &&
     task.status !== "done";
+  const isArchived = task.status === "archived";
 
   const priorityConfig = PRIORITY_CONFIG[task.priority];
   const statusConfig = STATUS_CONFIG[task.status];
@@ -152,14 +156,15 @@ export function TaskCard({
   return (
     <div
       onClick={onClick}
-      className={`task-card cursor-pointer ${compact ? "p-3" : "p-4"} group relative overflow-hidden`}
+      className={cn(
+        "task-card cursor-pointer group relative overflow-hidden",
+        compact ? "p-3" : "p-4",
+        isArchived && "archived"
+      )}
+      data-priority={task.priority}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && onClick?.()}
-      style={{
-        borderLeftWidth: "3px",
-        borderLeftColor: priorityConfig.color,
-      }}
     >
       {/* Priority glow effect on hover */}
       <div 
@@ -233,8 +238,9 @@ export function TaskCard({
 
       {/* Footer */}
       <div className="flex items-center justify-between gap-2">
-        {/* Assignees */}
-        <div className="flex items-center">
+        {/* Left side: Assignees + Time */}
+        <div className="flex items-center gap-3">
+          {/* Assignees */}
           {assignedAgents.length > 0 ? (
             <div className="flex -space-x-2">
               {assignedAgents.slice(0, 3).map((agent, index) => (
@@ -265,9 +271,17 @@ export function TaskCard({
               Unassigned
             </span>
           )}
+
+          {/* Relative time - always show on non-compact */}
+          {!compact && task.created_at && (
+            <span className="task-card-time">
+              <Clock className="w-3 h-3" />
+              {formatRelativeTime(task.created_at)}
+            </span>
+          )}
         </div>
 
-        {/* Due date / Tags */}
+        {/* Right side: Due date / Tags */}
         <div className="flex items-center gap-2">
           {isOverdue && (
             <span 
@@ -307,6 +321,11 @@ export function TaskCard({
                   {tag}
                 </span>
               ))}
+              {task.tags.length > 2 && (
+                <span className="text-[10px] text-text-muted">
+                  +{task.tags.length - 2}
+                </span>
+              )}
             </div>
           )}
         </div>
