@@ -88,13 +88,15 @@ async function createTask() {
   const description = getArg('description') || getArg('desc');
   const priority = getArg('priority') || 'medium';
   const assigneeName = getArg('assignee') || getArg('assign');
+  const creatorAgentName = getArg('agent') || getArg('from');
   const tagsStr = getArg('tags');
   const status = getArg('status') || 'inbox';
   
   if (!title) {
-    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--tags <tags>] [--status <status>]');
+    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>]');
     console.error('\nPriorities: low, medium, high, critical');
     console.error('Statuses: inbox, assigned, in_progress, review, done, blocked');
+    console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
     process.exit(1);
   }
   
@@ -132,6 +134,17 @@ async function createTask() {
   
   const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()) : [];
   
+  // Get creator agent ID if specified
+  let agentCreatorId: string | null = null;
+  if (creatorAgentName) {
+    try {
+      const creator = await getAgentByName(creatorAgentName);
+      agentCreatorId = creator.id;
+    } catch {
+      console.error(`Warning: Creator agent not found: ${creatorAgentName}`);
+    }
+  }
+  
   const { data, error } = await supabase
     .from('tasks')
     .insert({
@@ -140,6 +153,7 @@ async function createTask() {
       priority,
       status: finalStatus,
       assignee_ids: assigneeIds.length > 0 ? assigneeIds : null,
+      agent_creator_id: agentCreatorId,
       tags: tags.length > 0 ? tags : null,
     })
     .select()
@@ -151,6 +165,9 @@ async function createTask() {
   console.log(`   ID: ${data.id}`);
   console.log(`   Status: ${data.status}`);
   console.log(`   Priority: ${data.priority}`);
+  if (creatorAgentName) {
+    console.log(`   Created by: ${creatorAgentName}`);
+  }
   if (assigneeIds.length > 0) {
     console.log(`   Assignees: ${assigneeName}`);
   }
@@ -180,10 +197,10 @@ async function getTask() {
       process.exit(1);
     }
     
-    // Get task first to check creator
+    // Get task first to check creator (both human and agent)
     const { data: existingTask } = await supabase
       .from('tasks')
-      .select('*, creator:creator_id(id, name)')
+      .select('*, creator:creator_id(id, name), agent_creator:agent_creator_id(id, name)')
       .eq('id', taskId)
       .single();
     
@@ -205,8 +222,9 @@ async function getTask() {
     
     // Warn if marking done without posting results
     if (newStatus === 'done') {
-      // Check if there are any messages on this task from the completing agent
       const agentName = getArg('agent');
+      
+      // Check if there are any messages on this task from the completing agent
       if (agentName) {
         try {
           const agent = await getAgentByName(agentName);
@@ -225,6 +243,31 @@ async function getTask() {
         }
       } else {
         console.log(`   💡 Tip: Use --agent <name> to track who completed the task`);
+      }
+      
+      // Auto-notify the agent creator when task is completed
+      if (existingTask?.agent_creator?.id) {
+        const creatorName = existingTask.agent_creator.name;
+        const completedBy = agentName || 'Someone';
+        const notifyMessage = `✅ Task completed by ${completedBy}! @${creatorName} — "${data.title}" is done.`;
+        
+        try {
+          let fromAgentId = null;
+          if (agentName) {
+            const agent = await getAgentByName(agentName).catch(() => null);
+            fromAgentId = agent?.id;
+          }
+          
+          await supabase.from('messages').insert({
+            task_id: taskId,
+            content: notifyMessage,
+            from_agent_id: fromAgentId,
+            mentions: [existingTask.agent_creator.id],
+          });
+          console.log(`   📢 Notified task creator: @${creatorName}`);
+        } catch {
+          // Notification failed, but task status was updated successfully
+        }
       }
     }
   } else {
@@ -568,12 +611,19 @@ TASK PRIORITIES:
 
 EXAMPLES:
   mc tasks --mine --agent friday
-  mc task create --title "Fix login bug" --priority high --assignee friday
+  mc task create --title "Fix login bug" --priority high --assignee friday --agent jarvis
   mc task create --title "Research AI trends" --desc "Find latest papers" --assignee vision,shuri --tags research,ai
   mc task abc-123 --status in_progress
   mc message --task abc-123 --content "Done!" --agent friday
+  mc task abc-123 --status done --agent friday    # Auto-notifies task creator
   mc doc create --title "Research Report" --content "..." --type research --agent vision
   mc docs --type deliverable
+
+WORKFLOW:
+  1. Create task: mc task create --title "..." --agent <you> --assignee <them>
+  2. Assignee works and posts results: mc message --task <id> --content "..." --agent <them>
+  3. Assignee marks done: mc task <id> --status done --agent <them>
+  4. Creator gets notified automatically via @mention
 `);
 }
 

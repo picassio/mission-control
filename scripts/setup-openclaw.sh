@@ -230,11 +230,33 @@ Types: `deliverable`, `research`, `protocol`, `draft`, `reference`, `template`
 
 ## Creating Tasks for Others
 
-Agents can create and assign tasks to other agents:
+Agents can create and assign tasks to other agents. **Use `--agent` to identify yourself as the creator** — you'll be notified when the task is completed!
 
 ```bash
-mc task create --title "Review my code" --desc "Please review PR #123" --assignee shuri --priority medium
+mc task create --title "Review my code" --desc "Please review PR #123" --assignee shuri --priority medium --agent jarvis
 ```
+
+When Shuri completes the task with `mc task <id> --status done --agent shuri`, Jarvis will automatically receive a notification via @mention.
+
+## Agent-to-Agent Workflow
+
+1. **Creator assigns task:**
+   ```bash
+   mc task create --title "Research topic X" --agent jarvis --assignee vision
+   ```
+
+2. **Assignee works and posts results:**
+   ```bash
+   mc task <id> --status in_progress --agent vision
+   # ... do the work ...
+   mc message --task <id> --content "Here are my findings: ..." --agent vision
+   ```
+
+3. **Assignee marks complete:**
+   ```bash
+   mc task <id> --status done --agent vision
+   # → Jarvis is automatically notified!
+   ```
 SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
