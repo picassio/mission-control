@@ -632,6 +632,39 @@ async function sendHeartbeat() {
   console.log(`💓 Heartbeat sent for ${agentName}`);
 }
 
+async function pingAgent() {
+  const targetName = getArg('target') || args[1];
+  const message = getArg('message') || 'You have been pinged. Check your tasks and mentions.';
+  const fromAgent = getArg('agent');
+  
+  if (!targetName) {
+    console.error('Usage: mc ping <agent> [--message <text>] [--agent <from>]');
+    console.error('       mc ping --target <agent> --message "Check this out"');
+    process.exit(1);
+  }
+  
+  const target = await getAgentByName(targetName);
+  
+  // Use exec to trigger via openclaw
+  const { exec } = await import('child_process');
+  const { promisify } = await import('util');
+  const execAsync = promisify(exec);
+  
+  console.log(`🔔 Pinging ${target.name}...`);
+  
+  try {
+    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${target.name.toLowerCase()} --message "${message.replace(/"/g, '\\"')}" --local`;
+    await execAsync(cmd, { timeout: 10000, shell: '/bin/bash' });
+    console.log(`✅ ${target.name} has been pinged!`);
+    if (fromAgent) {
+      console.log(`   From: ${fromAgent}`);
+    }
+    console.log(`   Message: ${message}`);
+  } catch (err) {
+    console.error(`❌ Failed to ping ${target.name}: ${(err as Error).message}`);
+  }
+}
+
 async function showStatus() {
   const { data, error } = await supabase
     .from('agents')
@@ -700,6 +733,7 @@ DOCUMENT COMMANDS:
 
 OTHER COMMANDS:
   mc heartbeat --agent <name>             Send heartbeat
+  mc ping <agent> [--message <text>]      Wake up another agent immediately
   mc status                               Show all agent status
   mc activity [--limit <n>]               Show recent activity
   mc help                                 Show this help
@@ -766,6 +800,9 @@ async function main() {
         break;
       case 'heartbeat':
         await sendHeartbeat();
+        break;
+      case 'ping':
+        await pingAgent();
         break;
       case 'status':
         await showStatus();
