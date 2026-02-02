@@ -287,6 +287,24 @@ async function getTask() {
     console.log(`Description: ${data.description || 'None'}`);
     console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
     console.log(`Created: ${data.created_at}`);
+    
+    // Also show recent messages if any
+    const { data: messages } = await supabase
+      .from('messages')
+      .select('*, from_agent:from_agent_id(name)')
+      .eq('task_id', taskId)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    
+    if (messages && messages.length > 0) {
+      console.log(`\n💬 Recent Messages (${messages.length}):\n`);
+      for (const msg of messages.reverse()) {
+        const time = new Date(msg.created_at).toLocaleTimeString();
+        const from = msg.from_agent?.name || 'System';
+        console.log(`   [${time}] ${from}: ${msg.content.substring(0, 100)}${msg.content.length > 100 ? '...' : ''}`);
+      }
+      console.log(`\n   → Use 'mc messages --task ${taskId}' for full messages`);
+    }
   }
 }
 
@@ -340,6 +358,89 @@ async function sendMessage() {
   
   if (error) throw error;
   console.log(`✅ Message sent to task ${taskId}`);
+}
+
+async function listMessages() {
+  const taskId = getArg('task');
+  const limit = parseInt(getArg('limit') || '10', 10);
+  
+  if (!taskId) {
+    console.error('Usage: mc messages --task <task-id> [--limit <n>]');
+    process.exit(1);
+  }
+  
+  const { data: task } = await supabase
+    .from('tasks')
+    .select('title')
+    .eq('id', taskId)
+    .single();
+  
+  const { data, error } = await supabase
+    .from('messages')
+    .select('*, from_agent:from_agent_id(name)')
+    .eq('task_id', taskId)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  
+  if (error) throw error;
+  
+  console.log(`\n💬 MESSAGES for: ${task?.title || taskId}\n`);
+  
+  if (!data || data.length === 0) {
+    console.log('No messages yet.');
+    return;
+  }
+  
+  for (const msg of data) {
+    const time = new Date(msg.created_at).toLocaleString();
+    const from = msg.from_agent?.name || 'System';
+    console.log(`[${time}] ${from}:`);
+    console.log(`   ${msg.content}`);
+    if (msg.mentions?.length > 0) {
+      console.log(`   (mentions: ${msg.mentions.length} agent(s))`);
+    }
+    console.log('');
+  }
+}
+
+async function listMentions() {
+  const agentName = getArg('agent');
+  const limit = parseInt(getArg('limit') || '10', 10);
+  const unreadOnly = hasFlag('unread');
+  
+  if (!agentName) {
+    console.error('Usage: mc mentions --agent <name> [--limit <n>] [--unread]');
+    process.exit(1);
+  }
+  
+  const agent = await getAgentByName(agentName);
+  
+  // Find messages where this agent is mentioned
+  const { data, error } = await supabase
+    .from('messages')
+    .select('*, from_agent:from_agent_id(name), tasks(id, title)')
+    .contains('mentions', [agent.id])
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  
+  if (error) throw error;
+  
+  console.log(`\n📢 MENTIONS for @${agentName}\n`);
+  
+  if (!data || data.length === 0) {
+    console.log('No mentions found.');
+    return;
+  }
+  
+  for (const msg of data) {
+    const time = new Date(msg.created_at).toLocaleString();
+    const from = msg.from_agent?.name || 'System';
+    const taskTitle = msg.tasks?.title || 'Unknown task';
+    console.log(`[${time}] From: ${from}`);
+    console.log(`   Task: ${taskTitle}`);
+    console.log(`   ${msg.content}`);
+    console.log('');
+  }
 }
 
 // === DOCUMENT COMMANDS ===
@@ -585,6 +686,9 @@ TASK COMMANDS:
 MESSAGE COMMANDS:
   mc message --task <id> --content <text> [--agent <name>]
                                           Send a message/comment
+  mc messages --task <id> [--limit <n>]   View messages on a task
+  mc mentions --agent <name> [--limit <n>]
+                                          View @mentions for an agent
 
 DOCUMENT COMMANDS:
   mc docs [--type <type>] [--task <id>]   List documents
@@ -624,6 +728,8 @@ WORKFLOW:
   2. Assignee works and posts results: mc message --task <id> --content "..." --agent <them>
   3. Assignee marks done: mc task <id> --status done --agent <them>
   4. Creator gets notified automatically via @mention
+  5. Check mentions: mc mentions --agent <you>
+  6. View task messages: mc messages --task <id>
 `);
 }
 
@@ -639,6 +745,12 @@ async function main() {
         break;
       case 'message':
         await sendMessage();
+        break;
+      case 'messages':
+        await listMessages();
+        break;
+      case 'mentions':
+        await listMentions();
         break;
       case 'docs':
         await listDocs();
