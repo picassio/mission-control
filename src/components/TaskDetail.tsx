@@ -28,6 +28,7 @@ import {
   Clock,
   Calendar,
   GitBranch,
+  Archive,
 } from "lucide-react";
 
 interface TaskDetailProps {
@@ -87,6 +88,13 @@ const STATUS_CONFIG: Record<
     bgColor: "rgba(239, 68, 68, 0.15)",
     borderColor: "rgba(239, 68, 68, 0.3)",
     icon: <AlertCircle className="w-4 h-4" />,
+  },
+  archived: {
+    label: "Archived",
+    color: "#64748b",
+    bgColor: "rgba(100, 116, 139, 0.15)",
+    borderColor: "rgba(100, 116, 139, 0.3)",
+    icon: <Archive className="w-4 h-4" />,
   },
 };
 

@@ -21,7 +21,8 @@ export type TaskStatus =
   | "in_progress"
   | "review"
   | "done"
-  | "blocked";
+  | "blocked"
+  | "archived";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type DocumentType =
   | "deliverable"

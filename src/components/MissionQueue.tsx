@@ -21,6 +21,8 @@ interface MissionQueueProps {
   onTaskSelect: (taskId: string) => void;
 }
 
+import { Archive } from "lucide-react";
+
 // Column display configuration with Lucide icons
 const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
   inbox: { label: "Inbox", icon: <Inbox className="w-4 h-4" />, color: "gray" },
@@ -29,9 +31,10 @@ const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; colo
   review: { label: "Review", icon: <Eye className="w-4 h-4" />, color: "purple" },
   done: { label: "Done", icon: <CheckCircle2 className="w-4 h-4" />, color: "green" },
   blocked: { label: "Blocked", icon: <AlertCircle className="w-4 h-4" />, color: "red" },
+  archived: { label: "Archived", icon: <Archive className="w-4 h-4" />, color: "slate" },
 };
 
-// Visible statuses in order
+// Visible statuses in order (archived is separate, collapsed by default)
 const VISIBLE_STATUSES = [
   "inbox",
   "assigned",
@@ -120,6 +123,12 @@ const STATUS_CONFIG: Record<TaskStatus, {
     color: "#ef4444", 
     bgColor: "rgba(239, 68, 68, 0.15)",
     icon: <AlertCircle className="w-3 h-3" />
+  },
+  archived: {
+    label: "Archived",
+    color: "#64748b",
+    bgColor: "rgba(100, 116, 139, 0.15)",
+    icon: <Archive className="w-3 h-3" />
   },
 };
 
@@ -221,6 +230,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       review: kanban.review.filter(filterTask),
       done: kanban.done.filter(filterTask),
       blocked: kanban.blocked.filter(filterTask),
+      archived: kanban.archived?.filter(filterTask) || [],
     };
   }, [kanban, searchQuery, priorityFilter, assigneeFilter]);
 
@@ -282,6 +292,14 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
               isTouchDevice={isTouchDevice}
             />
           ))}
+          
+          {/* Archived Column - Collapsible */}
+          <ArchivedColumn
+            tasks={filteredKanban?.archived || []}
+            agents={agents || []}
+            onTaskSelect={onTaskSelect}
+            isLoading={kanbanLoading}
+          />
         </div>
       </div>
 
@@ -474,6 +492,134 @@ function FiltersPanel({
       >
         Clear Filters
       </button>
+    </div>
+  );
+}
+
+// Archived Column - Collapsible
+interface ArchivedColumnProps {
+  tasks: Task[];
+  agents: Agent[];
+  onTaskSelect: (taskId: string) => void;
+  isLoading?: boolean;
+}
+
+function ArchivedColumn({
+  tasks,
+  agents,
+  onTaskSelect,
+  isLoading,
+}: ArchivedColumnProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const config = COLUMN_CONFIG.archived;
+  
+  // Don't show if no archived tasks and not loading
+  if (!isLoading && tasks.length === 0) {
+    return null;
+  }
+
+  return (
+    <div
+      className="flex flex-col animate-fade-in"
+      style={{
+        width: isExpanded ? "var(--spacing-column-width)" : "60px",
+        transition: "width 0.3s ease",
+      }}
+    >
+      {/* Column Header - Clickable to expand/collapse */}
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="flex items-center justify-between mb-4 w-full text-left hover:opacity-80 transition-opacity"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-[--color-text-muted]">{config.icon}</span>
+          {isExpanded && (
+            <span className="text-xs font-bold text-[--color-text-muted] uppercase tracking-wider">
+              {config.label}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600">
+            {tasks.length}
+          </span>
+          <span className="text-[--color-text-muted] text-xs">
+            {isExpanded ? "◀" : "▶"}
+          </span>
+        </div>
+      </button>
+
+      {/* Tasks - Only show when expanded */}
+      {isExpanded && (
+        <div className="flex-1 space-y-3 overflow-y-auto pr-1 pb-4">
+          {isLoading ? (
+            <>
+              <div className="shimmer h-20 rounded-xl" />
+              <div className="shimmer h-20 rounded-xl" />
+            </>
+          ) : (
+            tasks.map((task) => (
+              <ArchivedTaskCard
+                key={task.id}
+                task={task}
+                agents={agents}
+                onClick={() => onTaskSelect(task.id)}
+              />
+            ))
+          )}
+        </div>
+      )}
+      
+      {/* Collapsed state - show count only */}
+      {!isExpanded && tasks.length > 0 && (
+        <div className="flex-1 flex flex-col items-center pt-4 text-[--color-text-muted]">
+          <Archive className="w-5 h-5 mb-2 opacity-50" />
+          <span className="text-xs writing-mode-vertical" style={{ writingMode: "vertical-rl" }}>
+            {tasks.length} archived
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Simplified card for archived tasks
+function ArchivedTaskCard({
+  task,
+  agents,
+  onClick,
+}: {
+  task: Task;
+  agents: Agent[];
+  onClick: () => void;
+}) {
+  const assignees = task.assignee_ids
+    .map((id) => agents.find((a) => a.id === id))
+    .filter(Boolean);
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => e.key === "Enter" && onClick()}
+      className="p-3 bg-[--color-bg-card] rounded-lg border border-[--color-border] opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+    >
+      <p className="text-sm text-[--color-text-secondary] line-clamp-2 mb-2">
+        {task.title}
+      </p>
+      <div className="flex items-center justify-between text-xs text-[--color-text-muted]">
+        <div className="flex items-center gap-1">
+          {assignees.slice(0, 2).map((agent) => (
+            <span key={agent?.id} title={agent?.name}>
+              {agent?.avatar_emoji}
+            </span>
+          ))}
+        </div>
+        <span>
+          {task.updated_at && new Date(task.updated_at).toLocaleDateString()}
+        </span>
+      </div>
     </div>
   );
 }

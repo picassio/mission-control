@@ -15,6 +15,7 @@ export interface KanbanBoard {
   review: Task[];
   done: Task[];
   blocked: Task[];
+  archived: Task[];
 }
 
 export const tasksApi = {
@@ -69,6 +70,7 @@ export const tasksApi = {
       review: [],
       done: [],
       blocked: [],
+      archived: [],
     };
 
     for (const task of data as Task[]) {
@@ -239,6 +241,7 @@ export const tasksApi = {
       review: 0,
       done: 0,
       blocked: 0,
+      archived: 0,
     };
 
     for (const task of data as { status: TaskStatus }[]) {
@@ -246,6 +249,58 @@ export const tasksApi = {
     }
 
     return counts;
+  },
+
+  /**
+   * Archive a single task
+   */
+  async archive(id: string): Promise<Task> {
+    return this.update(id, { 
+      status: "archived" as TaskStatus,
+    });
+  },
+
+  /**
+   * Auto-archive old done tasks
+   * Archives tasks that have been done for more than the configured days
+   */
+  async autoArchive(days?: number): Promise<{ archived: number }> {
+    // Get archive threshold from config if not provided
+    let archiveDays = days;
+    if (archiveDays === undefined) {
+      const { data: config } = await supabase
+        .from("config")
+        .select("value")
+        .eq("key", "task_archive_days")
+        .single();
+      const configValue = (config as { value?: unknown } | null)?.value;
+      archiveDays = configValue ? Number(configValue) : 3;
+    }
+
+    // Calculate cutoff date
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - archiveDays);
+
+    // Archive old done tasks
+    const { data, error } = await supabase
+      .from("tasks")
+      .update({ 
+        status: "archived" as TaskStatus,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq("status", "done")
+      .lt("updated_at", cutoffDate.toISOString())
+      .select();
+
+    if (error) throw error;
+    return { archived: data?.length || 0 };
+  },
+
+  /**
+   * Restore archived task back to done
+   */
+  async unarchive(id: string): Promise<Task> {
+    return this.update(id, { status: "done" as TaskStatus });
   },
 
   /**

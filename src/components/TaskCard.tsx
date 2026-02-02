@@ -19,6 +19,7 @@ import {
   Eye,
   CheckCircle2,
   AlertCircle,
+  Archive,
   Calendar
 } from "lucide-react";
 
@@ -121,6 +122,13 @@ const STATUS_CONFIG: Record<TaskStatus, {
     bgColor: "rgba(239, 68, 68, 0.15)",
     borderColor: "rgba(239, 68, 68, 0.3)",
     icon: <AlertCircle className="w-3 h-3" />
+  },
+  archived: {
+    label: "Archived",
+    color: "#64748b",
+    bgColor: "rgba(100, 116, 139, 0.15)",
+    borderColor: "rgba(100, 116, 139, 0.3)",
+    icon: <Archive className="w-3 h-3" />
   },
 };
 
