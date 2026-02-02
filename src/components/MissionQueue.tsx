@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useKanban, useAgents, useTasks } from "../hooks";
 import type { Task, Agent } from "../lib/database.types";
 
@@ -19,9 +20,19 @@ const COLUMN_LABELS: Record<string, string> = {
 const VISIBLE_STATUSES = ["inbox", "assigned", "in_progress", "review", "done"] as const;
 
 export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
-  const { data: kanban, loading: kanbanLoading } = useKanban();
+  const { data: kanban, loading: kanbanLoading, refetch: refetchKanban } = useKanban();
   const { data: agents } = useAgents();
-  const { data: tasks } = useTasks();
+  const { data: tasks, refetch: refetchTasks } = useTasks();
+
+  // Listen for task-created events to refresh data
+  useEffect(() => {
+    const handleTaskCreated = () => {
+      refetchKanban();
+      refetchTasks();
+    };
+    window.addEventListener('task-created', handleTaskCreated);
+    return () => window.removeEventListener('task-created', handleTaskCreated);
+  }, [refetchKanban, refetchTasks]);
 
   const totalTasks = tasks?.length || 0;
   const activeTasks = tasks?.filter(t =>
@@ -130,21 +141,16 @@ function KanbanColumn({ status: _status, label, tasks, agents, onTaskSelect, isL
           </div>
         ) : (
           // Task cards
-          tasks.map((task, index) => (
-            <div
-              key={task.id}
-              className="animate-fade-in opacity-0"
-              style={{
-                animationDelay: `${animationDelay + (index * 0.03)}s`,
-                animationFillMode: 'forwards'
-              }}
-            >
+          tasks.map((task) => (
               <TaskCard
+                key={task.id}
                 task={task}
                 agents={agents}
-                onClick={() => onTaskSelect(task.id)}
+                onClick={() => {
+                  console.log('TaskCard onClick called for:', task.id);
+                  onTaskSelect(task.id);
+                }}
               />
-            </div>
           ))
         )}
       </div>
@@ -159,6 +165,11 @@ interface TaskCardProps {
 }
 
 function TaskCard({ task, agents, onClick }: TaskCardProps) {
+  const handleClick = () => {
+    console.log('Task clicked:', task.id, task.title);
+    onClick();
+  };
+
   const getAgentInfo = (agentId: string) => {
     const agent = agents.find((a) => a.id === agentId);
     return agent ? { name: agent.name?.toUpperCase(), emoji: agent.avatar_emoji } : null;
@@ -171,10 +182,12 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
   const assignee = task.assignee_ids.length > 0 ? getAgentInfo(task.assignee_ids[0]) : null;
 
   return (
-    <div
-      onClick={onClick}
-      className="task-card rounded-lg p-4 cursor-pointer group"
+    <button
+      type="button"
+      onClick={handleClick}
+      className="task-card rounded-lg p-4 cursor-pointer group w-full text-left"
       data-priority={task.priority}
+      aria-label={`View task: ${task.title}`}
     >
       {/* Title */}
       <h3 className="text-[13px] font-medium text-[--color-text-primary] leading-snug mb-3 group-hover:text-[--color-accent-primary] transition-colors">
@@ -218,6 +231,6 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
           <span className="badge-status review">REVIEW</span>
         )}
       </div>
-    </div>
+    </button>
   );
 }

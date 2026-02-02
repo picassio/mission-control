@@ -66,6 +66,11 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
       setAssigneeIds([]);
       setTags("");
       onClose();
+      
+      // Force page data refresh (workaround for realtime subscription issue)
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('task-created'));
+      }, 100);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create task");
     }

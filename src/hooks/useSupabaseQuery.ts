@@ -8,7 +8,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 
 interface UseSupabaseQueryOptions<T> {
   queryFn: () => Promise<T>;
-  subscribeFn?: (callback: (data: unknown) => void) => RealtimeChannel;
+  subscribeFn?: (callback: (data: unknown, event?: string) => void) => RealtimeChannel;
   onRealtimeUpdate?: (current: T, newData: unknown, event?: string) => T;
   enabled?: boolean;
 }
@@ -90,10 +90,14 @@ export function useSupabaseQuery<T>({
 
     // Set up realtime subscription
     if (subscribeFnRef.current && onRealtimeUpdateRef.current) {
-      subscriptionRef.current = subscribeFnRef.current((newData) => {
+      subscriptionRef.current = subscribeFnRef.current((newData, event) => {
         setData(current => {
-          if (current === null) return current;
-          return onRealtimeUpdateRef.current!(current, newData);
+          // For initial null state, refetch instead of trying to update
+          if (current === null) {
+            doFetch();
+            return current;
+          }
+          return onRealtimeUpdateRef.current!(current, newData, event);
         });
       });
     }
