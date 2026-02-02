@@ -16,6 +16,9 @@ Run these commands to check for work:
 # Check tasks assigned to you (replace YOUR_NAME with your agent name)
 mc tasks --mine --agent YOUR_NAME
 
+# Check if anyone @mentioned you
+mc mentions --agent YOUR_NAME --limit 5
+
 # View recent activity
 mc activity --limit 5
 ```
@@ -23,9 +26,9 @@ mc activity --limit 5
 ## Phase 3: Decide Action
 
 **If @mentioned:**
-→ Read the full context
-→ Respond thoughtfully
-→ Mark mention as read
+→ Check mentions: `mc mentions --agent YOUR_NAME`
+→ View full task context: `mc task <task-id>` and `mc messages --task <task-id>`
+→ Respond thoughtfully: `mc message --task <task-id> --content "Your response" --agent YOUR_NAME`
 
 **If task needs work:**
 → Update status: `mc task <task-id> --status in_progress`
