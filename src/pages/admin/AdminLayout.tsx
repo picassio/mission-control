@@ -6,6 +6,7 @@ import { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../stores/authStore";
 import { UserMenu } from "../../components/UserMenu";
+import { Breadcrumbs } from "../../components/Breadcrumbs";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -90,6 +91,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
         
         {/* Content */}
         <main className="flex-1 overflow-auto p-6">
+          <Breadcrumbs />
           {children}
         </main>
       </div>
