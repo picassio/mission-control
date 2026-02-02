@@ -2,7 +2,7 @@
  * Modal for creating new tasks.
  */
 
-import { useState, FormEvent } from "react";
+import { useState, useEffect, FormEvent } from "react";
 import { useAgents, useTaskMutations, useAuth } from "../hooks";
 import type { TaskPriority } from "../lib/database.types";
 import { Spinner } from "./LoadingStates";
@@ -23,6 +23,19 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [tags, setTags] = useState("");
   const [error, setError] = useState<string | null>(null);
+  
+  // Handle Escape key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
   
   if (!isOpen) return null;
   
@@ -70,6 +83,9 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
     <div 
       className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-task-title"
     >
       <div 
         className="bg-[--color-bg-card] rounded-lg border border-[--color-border] w-full max-w-lg max-h-[90vh] overflow-y-auto"
@@ -77,7 +93,7 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-[--color-border]">
-          <h2 className="text-lg font-semibold">Create New Task</h2>
+          <h2 id="create-task-title" className="text-lg font-semibold">Create New Task</h2>
           <button 
             onClick={onClose}
             className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors"

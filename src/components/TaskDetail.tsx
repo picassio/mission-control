@@ -24,6 +24,17 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const { updateAsync } = useTaskMutations();
   const { user } = useAuth();
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   // Load messages
   useEffect(() => {
     if (taskId) {
@@ -92,6 +103,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="task-detail-title"
     >
       <div
         className="bg-[--color-bg-card] rounded-xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col"
@@ -100,6 +114,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         {/* Header */}
         <TaskDetailHeader
           title={taskDetails.title}
+          titleId="task-detail-title"
           createdAt={taskDetails.created_at}
           onClose={onClose}
         />
@@ -152,15 +167,16 @@ function TaskDetailSkeleton({ onClose }: { onClose: () => void }) {
 
 interface TaskDetailHeaderProps {
   title: string;
+  titleId?: string;
   createdAt: string;
   onClose: () => void;
 }
 
-function TaskDetailHeader({ title, createdAt, onClose }: TaskDetailHeaderProps) {
+function TaskDetailHeader({ title, titleId, createdAt, onClose }: TaskDetailHeaderProps) {
   return (
     <div className="px-6 py-4 border-b border-[--color-border] flex items-start justify-between">
       <div className="flex-1 pr-4">
-        <h2 className="text-lg font-semibold text-[--color-text-primary]">
+        <h2 id={titleId} className="text-lg font-semibold text-[--color-text-primary]">
           {title}
         </h2>
         <p className="text-sm text-[--color-text-secondary] mt-1">
@@ -170,6 +186,7 @@ function TaskDetailHeader({ title, createdAt, onClose }: TaskDetailHeaderProps) 
       <button
         onClick={onClose}
         className="p-2 hover:bg-[--color-bg-muted] rounded-lg transition-colors"
+        aria-label="Close task details"
       >
         <CloseIcon />
       </button>
