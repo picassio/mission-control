@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import { useTaskWithDetails, useTaskMutations, useAgents } from "../hooks";
 import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "./Toast";
 import { formatDateTime } from "../lib/utils";
 import type { TaskStatus } from "../lib/database.types";
 
@@ -58,6 +59,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const { data: agents } = useAgents();
   const { updateAsync } = useTaskMutations();
   const { user } = useAuth();
+  const toast = useToast();
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -92,8 +94,13 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const handleStatusChange = async (status: TaskStatus) => {
     try {
       await updateAsync({ id: taskId, updates: { status } });
+      toast.success(
+        "Status updated",
+        `Task moved to ${STATUS_CONFIG[status].label}`,
+      );
     } catch (error) {
       console.error("Failed to update status:", error);
+      toast.error("Failed to update status", "Please try again");
     }
   };
 
@@ -124,8 +131,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         mentions: mentionedAgents.map((a) => a.id),
       });
       setNewComment("");
+      toast.success("Comment added");
     } catch (error) {
       console.error("Failed to post comment:", error);
+      toast.error("Failed to post comment", "Please try again");
     } finally {
       setIsSubmitting(false);
     }
