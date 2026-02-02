@@ -47,6 +47,12 @@ export interface AuthState {
 // Track if initialization has started to prevent multiple calls
 let initializationStarted = false;
 
+// Debug logging (disable in production)
+const DEBUG_AUTH = import.meta.env.DEV;
+const logAuth = (...args: unknown[]) => {
+  if (DEBUG_AUTH) console.log("[AuthStore]", ...args);
+};
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, _get) => ({
@@ -82,21 +88,26 @@ export const useAuthStore = create<AuthState>()(
       initialize: async () => {
         // Prevent multiple initialization calls
         if (initializationStarted) {
+          logAuth("initialize() skipped - already started");
           return;
         }
         initializationStarted = true;
+        logAuth("initialize() starting...");
 
         // Always set loading true at start of initialization
         set({ isLoading: true });
 
         try {
           const user = await authApi.getUser();
+          logAuth("initialize() got user:", user?.email || "null");
           set({
             user: user as AuthUser | null,
             isAuthenticated: !!user,
             isLoading: false,
           });
-        } catch {
+          logAuth("initialize() complete, isAuthenticated:", !!user);
+        } catch (err) {
+          logAuth("initialize() error:", err);
           // On error, clear any stale auth state
           set({
             user: null,

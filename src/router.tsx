@@ -30,9 +30,17 @@ const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 // Route Guards
 // ============================================
 
+// Debug logging
+const DEBUG_ROUTER = import.meta.env.DEV;
+const logRouter = (...args: unknown[]) => {
+  if (DEBUG_ROUTER) console.log("[Router]", ...args);
+};
+
 function ProtectedRoute({ children }: { children?: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
+
+  logRouter("ProtectedRoute:", { isLoading, isAuthenticated });
 
   // Wait for auth state to be determined before redirecting
   if (isLoading) {
@@ -40,6 +48,7 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
   }
 
   if (!isAuthenticated) {
+    logRouter("ProtectedRoute: redirecting to /login");
     return <Navigate to="/login" replace />;
   }
 
@@ -71,12 +80,15 @@ function GuestRoute({ children }: { children?: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
 
+  logRouter("GuestRoute:", { isLoading, isAuthenticated });
+
   // Wait for auth state to be determined before redirecting
   if (isLoading) {
     return <LoadingPage message="Loading..." />;
   }
 
   if (isAuthenticated) {
+    logRouter("GuestRoute: redirecting to /");
     return <Navigate to="/" replace />;
   }
 
