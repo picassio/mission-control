@@ -235,23 +235,17 @@ function AgentListItem({
         isSelected ? "selected" : ""
       } ${isFocused ? "bg-[--color-bg-hover]" : ""}`}
     >
-      {/* Avatar - Tactical diamond style */}
+      {/* Avatar */}
       <div className="relative flex-shrink-0">
         <div
-          className="w-9 h-9 flex items-center justify-center text-lg border border-[--color-border]"
-          style={{
-            clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-            background: "var(--color-bg-muted)",
-            boxShadow: isSelected ? "var(--glow-primary)" : "none",
-          }}
+          className="w-9 h-9 flex items-center justify-center text-lg bg-[--color-bg-muted] rounded-lg"
           aria-hidden="true"
         >
           {agent.avatar_emoji}
         </div>
-        {/* Status indicator - diamond */}
+        {/* Status indicator */}
         <div
-          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${statusStyles.dot} ${status === "active" ? "status-pulse" : ""}`}
-          style={{ clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)" }}
+          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[--color-bg-sidebar] ${statusStyles.dot} ${status === "active" ? "animate-pulse" : ""}`}
           aria-hidden="true"
         />
       </div>
@@ -259,36 +253,22 @@ function AgentListItem({
       {/* Info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
-          <span
-            className="text-[--color-text-sidebar] font-semibold text-[13px] truncate"
-            style={{ fontFamily: "var(--font-body)", letterSpacing: "0.02em" }}
-          >
+          <span className="text-[--color-text-sidebar] font-medium text-sm truncate">
             {agent.name}
           </span>
           <span
-            className={`text-[7px] px-1.5 py-0.5 font-medium tracking-widest ${levelBadge.className}`}
-            style={{
-              fontFamily: "var(--font-mono)",
-              clipPath:
-                "polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)",
-            }}
+            className={`text-[10px] px-1.5 py-0.5 font-medium rounded ${levelBadge.className}`}
             aria-label={`Level: ${levelBadge.label}`}
           >
             {levelBadge.label}
           </span>
         </div>
-        <div className="tactical-label text-[9px] truncate mb-1 opacity-60">
+        <div className="text-xs text-[--color-text-muted] truncate">
           {agent.role}
         </div>
-        <div className="flex items-center gap-2">
-          <div
-            className={`w-1.5 h-1.5 ${statusStyles.dot}`}
-            style={{ clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)" }}
-          />
-          <span
-            className={`text-[9px] tracking-widest ${statusStyles.text}`}
-            style={{ fontFamily: "var(--font-mono)" }}
-          >
+        <div className="flex items-center gap-1.5 mt-1">
+          <div className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot}`} />
+          <span className={`text-[10px] ${statusStyles.text}`}>
             {STATUS_TEXT[status]}
           </span>
         </div>
