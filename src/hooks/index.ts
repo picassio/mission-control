@@ -47,3 +47,9 @@ export { useAuth, useRequireAuth, useRequireRole } from "./useAuth";
 
 // Utility hooks
 export { useIsMobile, useIsTouchDevice } from "./useIsMobile";
+export { 
+  useKeyboardShortcuts, 
+  useKeyboardShortcutsHelp,
+  COMMON_SHORTCUTS,
+  type KeyboardShortcut 
+} from "./useKeyboardShortcuts";

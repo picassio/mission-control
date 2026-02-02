@@ -2,8 +2,8 @@
  * Main dashboard page — Premium Command Center
  */
 
-import { useState, useEffect, useCallback, memo } from "react";
-import { useAgents, useTasks } from "../hooks";
+import { useState, useEffect, useCallback, useMemo, memo } from "react";
+import { useAgents, useTasks, useKeyboardShortcuts, type KeyboardShortcut } from "../hooks";
 import { useNavigate } from "react-router-dom";
 
 import { AgentsSidebar } from "../components/AgentsSidebar";
@@ -15,6 +15,7 @@ import { UserMenu } from "../components/UserMenu";
 import { CreateTaskModal } from "../components/CreateTaskModal";
 import { MobileNav, FloatingActionButton } from "../components/MobileNav";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { KeyboardShortcutsModal } from "../components/KeyboardShortcutsModal";
 import type { Agent } from "../lib/database.types";
 import { formatClockTime, formatClockDate } from "../lib/utils";
 import { useIsAdmin } from "../stores/authStore";
@@ -53,7 +54,37 @@ export function DashboardPage() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts using the new hook
+  const shortcuts = useMemo<KeyboardShortcut[]>(() => [
+    {
+      key: 'n',
+      description: 'Create new task',
+      category: 'Tasks',
+      handler: () => setShowCreateTask(true),
+    },
+    {
+      key: 'shift+?',
+      description: 'Show keyboard shortcuts',
+      category: 'Help',
+      handler: () => setShowShortcuts(true),
+    },
+    {
+      key: 'escape',
+      description: 'Close modal / Clear selection',
+      category: 'General',
+      allowInInput: true,
+      handler: () => {
+        if (selectedTaskId) setSelectedTaskId(null);
+        else if (selectedAgent) setSelectedAgent(null);
+        else if (showCreateTask) setShowCreateTask(false);
+        else if (showShortcuts) setShowShortcuts(false);
+      },
+    },
+  ], [selectedTaskId, selectedAgent, showCreateTask, showShortcuts]);
+
+  useKeyboardShortcuts({ shortcuts });
+
+  // Legacy keyboard handler for additional shortcuts
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       // Don't trigger if typing in an input
@@ -61,21 +92,6 @@ export function DashboardPage() {
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       ) {
-        return;
-      }
-
-      // Ctrl/Cmd + N: New task
-      if ((e.ctrlKey || e.metaKey) && e.key === "n") {
-        e.preventDefault();
-        setShowCreateTask(true);
-        return;
-      }
-
-      // Escape: Close modals
-      if (e.key === "Escape") {
-        if (selectedTaskId) setSelectedTaskId(null);
-        else if (selectedAgent) setSelectedAgent(null);
-        else if (showCreateTask) setShowCreateTask(false);
         return;
       }
 
@@ -365,93 +381,6 @@ function OnlineIndicator() {
       <span className="text-xs font-bold text-[--color-accent-success] uppercase tracking-wider hidden sm:inline">
         Online
       </span>
-    </div>
-  );
-}
-
-interface KeyboardShortcutsModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-function KeyboardShortcutsModal({
-  isOpen,
-  onClose,
-}: KeyboardShortcutsModalProps) {
-  if (!isOpen) return null;
-
-  const shortcuts = [
-    { keys: ["Ctrl", "N"], description: "Create new task" },
-    { keys: ["Esc"], description: "Close modal / deselect" },
-    { keys: ["?"], description: "Show this help" },
-  ];
-
-  return (
-    <div
-      className="modal-overlay"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="shortcuts-title"
-    >
-      <div
-        className="modal-content max-w-md w-full mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h2 id="shortcuts-title" className="modal-title">
-            Keyboard Shortcuts
-          </h2>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[--color-text-muted] hover:text-[--color-text-primary] hover:bg-[--color-bg-hover] transition-all"
-            aria-label="Close shortcuts help"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="p-6 space-y-4">
-          {shortcuts.map((shortcut, index) => (
-            <div key={index} className="flex items-center justify-between py-2">
-              <span className="text-[--color-text-secondary] text-sm">
-                {shortcut.description}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {shortcut.keys.map((key, i) => (
-                  <span key={i} className="flex items-center">
-                    <kbd className="px-2.5 py-1.5 text-xs font-mono font-bold bg-[--color-bg-muted] border border-[--color-border] rounded-lg text-[--color-text-primary] shadow-sm">
-                      {key}
-                    </kbd>
-                    {i < shortcut.keys.length - 1 && (
-                      <span className="mx-1.5 text-[--color-text-muted]">
-                        +
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="p-4 border-t border-[--color-border] text-center bg-[--color-bg-hover]">
-          <span className="text-sm text-[--color-text-muted]">
-            Press{" "}
-            <kbd className="px-2 py-1 text-xs font-mono font-bold bg-[--color-bg-muted] border border-[--color-border] rounded">
-              Esc
-            </kbd>{" "}
-            to close
-          </span>
-        </div>
-      </div>
     </div>
   );
 }
