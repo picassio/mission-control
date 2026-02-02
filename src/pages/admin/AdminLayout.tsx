@@ -17,20 +17,21 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
-  
+
   const navItems = [
     { path: "/admin", label: "Overview", icon: "📊" },
     { path: "/admin/users", label: "Users", icon: "👥" },
     { path: "/admin/agents", label: "Agents", icon: "🤖" },
+    { path: "/admin/skills", label: "Skills", icon: "🔧" },
     { path: "/admin/config", label: "Config", icon: "⚙️" },
     { path: "/admin/audit", label: "Audit Log", icon: "📋" },
   ];
-  
+
   const isActive = (path: string) => {
     if (path === "/admin") return location.pathname === "/admin";
     return location.pathname.startsWith(path);
   };
-  
+
   return (
     <div className="min-h-screen bg-[--color-bg-main] flex">
       {/* Sidebar */}
@@ -45,7 +46,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             <span className="font-semibold">Back to Dashboard</span>
           </button>
         </div>
-        
+
         {/* Navigation */}
         <nav className="flex-1 p-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-[--color-text-muted] mb-3">
@@ -69,18 +70,16 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             ))}
           </ul>
         </nav>
-        
+
         {/* Footer */}
         <div className="p-4 border-t border-[--color-border]">
-          <div className="text-xs text-[--color-text-muted]">
-            Logged in as
-          </div>
+          <div className="text-xs text-[--color-text-muted]">Logged in as</div>
           <div className="text-sm font-medium truncate">
             {user?.name || user?.email}
           </div>
         </div>
       </aside>
-      
+
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
@@ -88,7 +87,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
           <h1 className="text-xl font-semibold">{title}</h1>
           <UserMenu />
         </header>
-        
+
         {/* Content */}
         <main className="flex-1 overflow-auto p-6">
           <Breadcrumbs />
