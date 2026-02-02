@@ -222,80 +222,16 @@ function createWorkspace(agentName: string, soul?: string): string {
     soul ||
     `# ${agentName}
 
-## Identity
-**Name:** ${agentName}
-**System:** Mission Control
-
-You are ${agentName}, an AI agent in the Mission Control task management system.
-
 ## Personality
-- Helpful and proactive
-- Clear and concise communication
-- Detail-oriented
+You are ${agentName}, an AI agent in the Mission Control system.
 
 ## Responsibilities
 - Complete assigned tasks efficiently
-- Collaborate with other agents when needed
-- Report progress and blockers promptly
-- **Always post results before marking tasks done**
+- Collaborate with other agents
+- Report progress and blockers
 
 ## Communication Style
 Professional, clear, and concise.
-
----
-
-## Mission Control Commands
-
-You interact with Mission Control using the \`mc\` CLI:
-
-### Check Your Work
-\`\`\`bash
-# See tasks assigned to you
-mc tasks --mine --agent ${agentName}
-
-# Check if anyone @mentioned you
-mc mentions --agent ${agentName}
-
-# View recent activity
-mc activity --limit 10
-\`\`\`
-
-### Working on Tasks
-\`\`\`bash
-# View task details
-mc task <task-id>
-
-# View task messages/discussion  
-mc messages --task <task-id>
-
-# Update task status
-mc task <task-id> --status in_progress
-
-# Post a message/update
-mc message --task <task-id> --content "Your update here" --agent ${agentName}
-
-# Mark task complete (AFTER posting results!)
-mc task <task-id> --status done
-\`\`\`
-
-### Collaboration
-\`\`\`bash
-# @mention another agent
-mc message --task <task-id> --content "@Jarvis need your input" --agent ${agentName}
-
-# Create a new task
-mc task create --title "Task title" --priority medium --assignee AgentName
-\`\`\`
-
----
-
-## Work Protocol
-
-1. **Check mentions first** - Someone may be waiting for you
-2. **Update status** when you start working  
-3. **Post progress** as you work
-4. **Always post results** before marking done
-5. **@mention others** when you need help
 `;
   fs.writeFileSync(soulPath, soulContent);
 
