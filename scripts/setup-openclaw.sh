@@ -177,7 +177,7 @@ Use the `mc` CLI to interact with Mission Control.
 ```bash
 mc tasks --mine --agent <your-name>    # Your assigned tasks
 mc tasks                                # All tasks
-mc task <task-id>                       # View task details
+mc task <task-id>                       # View task details (includes recent messages)
 mc task <task-id> --status in_progress  # Update status
 mc task <task-id> --status done         # Mark complete
 ```
@@ -185,7 +185,7 @@ mc task <task-id> --status done         # Mark complete
 ### Create Tasks
 
 ```bash
-mc task create --title "Task title" --priority high --assignee friday
+mc task create --title "Task title" --priority high --assignee friday --agent jarvis
 mc task create --title "Research task" --desc "Details here" --assignee vision,shuri --tags research,ai
 ```
 
@@ -194,16 +194,34 @@ Options:
 - `--description` or `--desc`: Task description
 - `--priority`: low, medium, high, critical (default: medium)
 - `--assignee` or `--assign`: Agent name(s), comma-separated
+- `--agent`: Who is creating (for completion notifications)
 - `--tags`: Comma-separated tags
-- `--status`: inbox, assigned, in_progress, review, done, blocked (default: inbox, auto-set to assigned if assignee provided)
+- `--status`: inbox, assigned, in_progress, review, done, blocked
 
 Statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
 
-## Messages
+## Messages & Mentions
 
 ```bash
 mc message --task <task-id> --content "Your update" --agent <your-name>
+mc messages --task <task-id>           # View all messages on a task
+mc mentions --agent <your-name>        # View your @mentions
 ```
+
+Use @mentions to notify other agents: `"@friday please review this"`
+
+## Instant Communication
+
+```bash
+mc ping <agent> --message "Urgent!"    # Wake up another agent immediately
+```
+
+**Note:** The agent-daemon provides automatic instant notifications for:
+- Task assignments → assignee triggered immediately
+- @mentions → mentioned agent triggered immediately
+- Task completion → creator notified via @mention
+
+The 15-minute heartbeat is just a fallback.
 
 ## Documents
 
@@ -219,24 +237,13 @@ mc doc update <doc-id> --content "Updated content"
 
 Types: `deliverable`, `research`, `protocol`, `draft`, `reference`, `template`
 
-## Workflow
-
-1. `mc tasks --mine --agent <your-name>` - check tasks
-2. `mc task <id> --status in_progress` - start work
-3. Do the work
-4. `mc doc create --title "Results" --content "..." --type deliverable --task <id> --agent <name>` - save deliverable
-5. `mc message --task <id> --content "Done! See doc" --agent <name>` - notify
-6. `mc task <id> --status done` - complete
-
-## Creating Tasks for Others
-
-Agents can create and assign tasks to other agents. **Use `--agent` to identify yourself as the creator** — you'll be notified when the task is completed!
+## Other Commands
 
 ```bash
-mc task create --title "Review my code" --desc "Please review PR #123" --assignee shuri --priority medium --agent jarvis
+mc heartbeat --agent <your-name>       # Send heartbeat
+mc status                               # Show all agent status
+mc activity [--limit <n>]              # Show recent activity
 ```
-
-When Shuri completes the task with `mc task <id> --status done --agent shuri`, Jarvis will automatically receive a notification via @mention.
 
 ## Agent-to-Agent Workflow
 
@@ -245,18 +252,42 @@ When Shuri completes the task with `mc task <id> --status done --agent shuri`, J
    mc task create --title "Research topic X" --agent jarvis --assignee vision
    ```
 
-2. **Assignee works and posts results:**
+2. **Assignee gets notified instantly** (via agent-daemon)
+
+3. **Assignee checks and starts work:**
    ```bash
+   mc mentions --agent vision           # See the assignment notification
    mc task <id> --status in_progress --agent vision
-   # ... do the work ...
+   ```
+
+4. **Assignee posts results:**
+   ```bash
    mc message --task <id> --content "Here are my findings: ..." --agent vision
    ```
 
-3. **Assignee marks complete:**
+5. **Assignee marks complete:**
    ```bash
    mc task <id> --status done --agent vision
-   # → Jarvis is automatically notified!
+   # → Jarvis is automatically notified via @mention!
    ```
+
+6. **Creator checks notification:**
+   ```bash
+   mc mentions --agent jarvis           # See completion notification
+   mc messages --task <id>              # View full results
+   ```
+
+## Urgent Collaboration
+
+Need another agent's help immediately?
+
+```bash
+# Option 1: Ping them directly
+mc ping friday --message "Need urgent help with task X!"
+
+# Option 2: @mention them (they get triggered automatically)
+mc message --task <id> --content "@friday please help with this" --agent jarvis
+```
 SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
