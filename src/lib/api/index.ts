@@ -5,6 +5,14 @@
 
 export { agentsApi } from "./agents";
 export { skillsApi } from "./skills";
+export { agentSyncApi } from "./agentSync";
+export type {
+  CreateAgentRequest as SyncCreateAgentRequest,
+  UpdateAgentRequest as SyncUpdateAgentRequest,
+  AgentSyncStatus,
+  SyncResult,
+  SkillsSyncResult,
+} from "./agentSync";
 export { tasksApi, type KanbanBoard } from "./tasks";
 export { messagesApi, type MessageWithAgent } from "./messages";
 export { activitiesApi, type ActivityWithRelations } from "./activities";
