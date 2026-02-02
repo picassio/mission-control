@@ -30,6 +30,7 @@ const execAsync = promisify(exec);
 const PORT = parseInt(process.env.AGENT_API_PORT || "3002");
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const OPENCLAW_CONFIG = path.join(
   process.env.HOME || "~",
   ".openclaw",
@@ -37,12 +38,93 @@ const OPENCLAW_CONFIG = path.join(
 );
 const AGENTS_DIR = process.env.AGENTS_DIR || path.join(process.cwd(), "agents");
 
+// Optional: API token for script access (alternative to JWT)
+const API_TOKEN = process.env.AGENT_API_TOKEN;
+
 if (!SUPABASE_URL || !SUPABASE_KEY) {
   console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   process.exit(1);
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Create a client for verifying user JWTs
+const supabaseAuth = SUPABASE_ANON_KEY 
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+// ==================== Auth ====================
+
+interface AuthResult {
+  authenticated: boolean;
+  isAdmin: boolean;
+  userId?: string;
+  error?: string;
+}
+
+async function verifyAuth(req: Request): Promise<AuthResult> {
+  const authHeader = req.headers.get("Authorization");
+  
+  if (!authHeader) {
+    // Check for API token (for script access)
+    if (API_TOKEN) {
+      const tokenHeader = req.headers.get("X-API-Token");
+      if (tokenHeader === API_TOKEN) {
+        return { authenticated: true, isAdmin: true };
+      }
+    }
+    return { authenticated: false, isAdmin: false, error: "Missing Authorization header" };
+  }
+
+  // Extract Bearer token
+  const token = authHeader.replace("Bearer ", "");
+  if (!token) {
+    return { authenticated: false, isAdmin: false, error: "Invalid Authorization header" };
+  }
+
+  // Check if it's the API token
+  if (API_TOKEN && token === API_TOKEN) {
+    return { authenticated: true, isAdmin: true };
+  }
+
+  // Verify JWT with Supabase
+  if (!supabaseAuth) {
+    return { authenticated: false, isAdmin: false, error: "Auth not configured" };
+  }
+
+  try {
+    const { data: { user }, error } = await supabaseAuth.auth.getUser(token);
+    
+    if (error || !user) {
+      return { authenticated: false, isAdmin: false, error: error?.message || "Invalid token" };
+    }
+
+    // Check if user is admin in our users table
+    const { data: dbUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    const isAdmin = dbUser?.role === "admin";
+
+    return { 
+      authenticated: true, 
+      isAdmin,
+      userId: user.id,
+    };
+  } catch (err) {
+    return { authenticated: false, isAdmin: false, error: (err as Error).message };
+  }
+}
+
+function unauthorizedResponse(message: string): Response {
+  return Response.json({ error: message }, { status: 401 });
+}
+
+function forbiddenResponse(message: string): Response {
+  return Response.json({ error: message }, { status: 403 });
+}
 
 // ==================== Types ====================
 
@@ -690,7 +772,7 @@ const server = Bun.serve({
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Token",
     };
 
     // Handle OPTIONS (CORS preflight)
@@ -708,10 +790,37 @@ const server = Bun.serve({
 
     // Routes
     try {
+      // Public endpoints (no auth required)
       if (url.pathname === "/health" && method === "GET") {
         return respond(
           Response.json({ status: "ok", timestamp: new Date().toISOString() }),
         );
+      }
+
+      // Protected endpoints (require admin auth)
+      const protectedPaths = [
+        "/api/agents/create",
+        "/api/agents/update", 
+        "/api/agents/delete",
+        "/api/agents/sync",
+        "/api/agents/sync-one",
+        "/api/skills/sync",
+      ];
+
+      // Status endpoint requires auth but not admin
+      const authRequiredPaths = ["/api/agents/status", ...protectedPaths];
+
+      if (authRequiredPaths.some(p => url.pathname === p)) {
+        const auth = await verifyAuth(req);
+        
+        if (!auth.authenticated) {
+          return respond(unauthorizedResponse(auth.error || "Unauthorized"));
+        }
+
+        // Admin-only endpoints
+        if (protectedPaths.includes(url.pathname) && !auth.isAdmin) {
+          return respond(forbiddenResponse("Admin access required"));
+        }
       }
 
       if (url.pathname === "/api/agents/create" && method === "POST") {

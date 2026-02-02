@@ -64,14 +64,27 @@ export interface SkillsSyncResult {
   error?: string;
 }
 
+import { supabase } from "../supabase";
+
+async function getAuthHeader(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.access_token) {
+    return { Authorization: `Bearer ${session.access_token}` };
+  }
+  return {};
+}
+
 async function fetchApi<T>(
   endpoint: string,
   options?: RequestInit,
 ): Promise<T> {
+  const authHeader = await getAuthHeader();
+  
   const response = await fetch(`${AGENT_API_URL}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...authHeader,
       ...options?.headers,
     },
   });
