@@ -17,10 +17,20 @@ const COLUMN_LABELS: Record<string, string> = {
 };
 
 // Visible statuses in order
-const VISIBLE_STATUSES = ["inbox", "assigned", "in_progress", "review", "done"] as const;
+const VISIBLE_STATUSES = [
+  "inbox",
+  "assigned",
+  "in_progress",
+  "review",
+  "done",
+] as const;
 
 export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
-  const { data: kanban, loading: kanbanLoading, refetch: refetchKanban } = useKanban();
+  const {
+    data: kanban,
+    loading: kanbanLoading,
+    refetch: refetchKanban,
+  } = useKanban();
   const { data: agents } = useAgents();
   const { data: tasks, refetch: refetchTasks } = useTasks();
 
@@ -30,14 +40,14 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       refetchKanban();
       refetchTasks();
     };
-    window.addEventListener('task-created', handleTaskCreated);
-    return () => window.removeEventListener('task-created', handleTaskCreated);
+    window.addEventListener("task-created", handleTaskCreated);
+    return () => window.removeEventListener("task-created", handleTaskCreated);
   }, [refetchKanban, refetchTasks]);
 
   const totalTasks = tasks?.length || 0;
-  const activeTasks = tasks?.filter(t =>
-    t.status === "in_progress" || t.status === "assigned"
-  ).length || 0;
+  const activeTasks =
+    tasks?.filter((t) => t.status === "in_progress" || t.status === "assigned")
+      .length || 0;
 
   return (
     <div className="flex-1 flex flex-col min-w-0 border-r border-[--color-border] relative z-10">
@@ -75,22 +85,38 @@ function QueueHeader({ totalTasks, activeTasks }: QueueHeaderProps) {
     <div className="px-6 py-4 border-b border-[--color-border] bg-[--color-bg-card] relative">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-accent-primary]">
-            <rect x="3" y="3" width="7" height="7"/>
-            <rect x="14" y="3" width="7" height="7"/>
-            <rect x="14" y="14" width="7" height="7"/>
-            <rect x="3" y="14" width="7" height="7"/>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="text-[--color-accent-primary]"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
           </svg>
-          <h2 className="tactical-label text-[--color-text-secondary]">MISSION QUEUE</h2>
+          <h2 className="tactical-label text-[--color-text-secondary]">
+            MISSION QUEUE
+          </h2>
         </div>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="mono text-xs text-[--color-text-muted]">{totalTasks}</span>
+            <span className="mono text-xs text-[--color-text-muted]">
+              {totalTasks}
+            </span>
             <span className="tactical-label">TOTAL</span>
           </div>
           <div className="flex items-center gap-2 px-2 py-1 rounded bg-[rgba(0,240,255,0.08)] border border-[rgba(0,240,255,0.15)]">
-            <span className="mono text-sm font-semibold text-[--color-accent-primary]">{activeTasks}</span>
-            <span className="tactical-label text-[--color-accent-primary]">ACTIVE</span>
+            <span className="mono text-sm font-semibold text-[--color-accent-primary]">
+              {activeTasks}
+            </span>
+            <span className="tactical-label text-[--color-accent-primary]">
+              ACTIVE
+            </span>
           </div>
         </div>
       </div>
@@ -110,14 +136,22 @@ interface KanbanColumnProps {
   animationDelay?: number;
 }
 
-function KanbanColumn({ status: _status, label, tasks, agents, onTaskSelect, isLoading, animationDelay = 0 }: KanbanColumnProps) {
+function KanbanColumn({
+  status: _status,
+  label,
+  tasks,
+  agents,
+  onTaskSelect,
+  isLoading,
+  animationDelay = 0,
+}: KanbanColumnProps) {
   return (
     <div
       className="flex flex-col animate-fade-in opacity-0"
       style={{
         width: "var(--spacing-column-width)",
         animationDelay: `${animationDelay}s`,
-        animationFillMode: 'forwards'
+        animationFillMode: "forwards",
       }}
     >
       {/* Column Header */}
@@ -137,20 +171,19 @@ function KanbanColumn({ status: _status, label, tasks, agents, onTaskSelect, isL
         ) : tasks.length === 0 ? (
           // Empty state
           <div className="text-center py-8 px-4 rounded-lg border border-dashed border-[--color-border] bg-[--color-bg-card]">
-            <div className="text-[--color-text-muted] mono text-xs">NO TASKS</div>
+            <div className="text-[--color-text-muted] mono text-xs">
+              NO TASKS
+            </div>
           </div>
         ) : (
           // Task cards
           tasks.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                agents={agents}
-                onClick={() => {
-                  console.log('TaskCard onClick called for:', task.id);
-                  onTaskSelect(task.id);
-                }}
-              />
+            <TaskCard
+              key={task.id}
+              task={task}
+              agents={agents}
+              onClick={() => onTaskSelect(task.id)}
+            />
           ))
         )}
       </div>
@@ -165,42 +198,45 @@ interface TaskCardProps {
 }
 
 function TaskCard({ task, agents, onClick }: TaskCardProps) {
-  const handleClick = () => {
-    console.log('Task clicked:', task.id, task.title);
-    onClick();
-  };
-
   const getAgentInfo = (agentId: string) => {
     const agent = agents.find((a) => a.id === agentId);
-    return agent ? { name: agent.name?.toUpperCase(), emoji: agent.avatar_emoji } : null;
+    return agent
+      ? { name: agent.name?.toUpperCase(), emoji: agent.avatar_emoji }
+      : null;
   };
 
   const formatTag = (tag: string) => {
     return tag.split("-").join(" ").toUpperCase();
   };
 
-  const assignee = task.assignee_ids.length > 0 ? getAgentInfo(task.assignee_ids[0]) : null;
+  const assignee =
+    task.assignee_ids.length > 0 ? getAgentInfo(task.assignee_ids[0]) : null;
+
+  const handleTaskClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onClick();
+  };
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={handleTaskClick}
+      onKeyDown={(e) => e.key === "Enter" && onClick()}
       className="task-card rounded-lg p-4 cursor-pointer group w-full text-left"
       data-priority={task.priority}
       aria-label={`View task: ${task.title}`}
     >
       {/* Title */}
-      <h3 className="text-[13px] font-medium text-[--color-text-primary] leading-snug mb-3 group-hover:text-[--color-accent-primary] transition-colors">
+      <h3 className="text-[13px] font-medium text-[--color-text-primary] leading-snug mb-3 group-hover:text-[--color-accent-primary] transition-colors pointer-events-none">
         {task.title}
       </h3>
 
       {/* Tags */}
       {task.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          <span className="tag tag-primary">
-            {formatTag(task.tags[0])}
-          </span>
-          {task.tags.slice(1, 2).map(tag => (
+        <div className="flex flex-wrap gap-1.5 mb-3 pointer-events-none">
+          <span className="tag tag-primary">{formatTag(task.tags[0])}</span>
+          {task.tags.slice(1, 2).map((tag) => (
             <span key={tag} className="tag tag-secondary">
               {formatTag(tag)}
             </span>
@@ -209,7 +245,7 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
       )}
 
       {/* Footer: Assignee & Status */}
-      <div className="flex items-center justify-between pt-2 border-t border-[--color-border]">
+      <div className="flex items-center justify-between pt-2 border-t border-[--color-border] pointer-events-none">
         {assignee ? (
           <div className="flex items-center gap-2">
             <span className="text-sm">{assignee.emoji}</span>
@@ -218,7 +254,9 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
             </span>
           </div>
         ) : (
-          <span className="mono text-[10px] text-[--color-text-muted] tracking-wide">UNASSIGNED</span>
+          <span className="mono text-[10px] text-[--color-text-muted] tracking-wide">
+            UNASSIGNED
+          </span>
         )}
 
         {task.status === "assigned" && (
@@ -231,6 +269,6 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
           <span className="badge-status review">REVIEW</span>
         )}
       </div>
-    </button>
+    </div>
   );
 }
