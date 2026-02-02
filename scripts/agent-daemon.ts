@@ -2,7 +2,7 @@
 /**
  * Agent Daemon
  * 
- * Listens to Supabase realtime and triggers OpenClaw heartbeats when:
+ * Listens to Supabase realtime and triggers OpenClaw agents when:
  * 1. Tasks are assigned to agents (immediate)
  * 2. Agents are mentioned in messages (immediate)
  * 
@@ -19,7 +19,6 @@ import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
-// Configuration from environment
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -32,7 +31,6 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
-// Agent cache
 interface Agent {
   id: string;
   name: string;
@@ -54,51 +52,65 @@ async function loadAgents() {
   console.log(`📂 Loaded ${agents.size} agents`);
 }
 
-// Trigger OpenClaw heartbeat
-async function triggerHeartbeat(reason: string): Promise<void> {
+// Trigger specific agent with a direct message
+async function triggerAgent(agentName: string, taskId: string, taskTitle: string): Promise<void> {
+  const agentId = agentName.toLowerCase();
+  console.log(`\n🔔 Triggering ${agentName} for task: ${taskTitle}`);
+  
   try {
-    // Escape the reason for shell
-    const escapedReason = reason.replace(/"/g, '\\"').replace(/\n/g, ' ');
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw system event --text "${escapedReason}" --mode now`;
+    const message = `You have a new task assigned. Work on it now:
+1. mc task ${taskId} --status in_progress
+2. Do the work described in the task
+3. mc message --task ${taskId} --content "Your results here" --agent ${agentId}
+4. mc task ${taskId} --status done`;
+
+    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, ' ')}" --local`;
     
-    const { stdout } = await execAsync(cmd, { 
-      timeout: 10000,
+    // Run in background, don't wait
+    exec(cmd, { 
+      timeout: 120000,
       shell: '/bin/bash'
+    }, (err, stdout, stderr) => {
+      if (err) {
+        console.error(`   ❌ Agent ${agentName} error:`, err.message);
+      } else {
+        console.log(`   ✅ Agent ${agentName} completed`);
+      }
     });
     
-    if (stdout.trim() === 'ok') {
-      console.log(`   ✅ Heartbeat triggered`);
-    }
+    console.log(`   → Agent ${agentName} triggered (running in background)`);
   } catch (err) {
-    console.error(`   ❌ Trigger failed:`, (err as Error).message);
+    console.error(`   ❌ Failed to trigger ${agentName}:`, (err as Error).message);
   }
 }
 
-// Handle task assignment
 async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTitle: string) {
   for (const agentId of assigneeIds) {
     const agent = agents.get(agentId);
-    if (!agent) continue;
-    
-    console.log(`\n🔔 Triggering ${agent.name} for: ${taskTitle}`);
-    const reason = `Task assigned to ${agent.name}: ${taskTitle}. Run: mc tasks --mine --agent ${agent.name.toLowerCase()}`;
-    await triggerHeartbeat(reason);
+    if (!agent) {
+      console.warn(`   ⚠️ Unknown agent ID: ${agentId}`);
+      continue;
+    }
+    await triggerAgent(agent.name, taskId, taskTitle);
   }
 }
 
-// Handle mention
-async function handleMention(mentionedAgentIds: string[], taskTitle: string, content: string) {
+async function handleMention(mentionedAgentIds: string[], taskId: string, taskTitle: string, content: string) {
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
     if (!agent) continue;
     
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
-    const reason = `@mentioned in ${taskTitle}: ${content.substring(0, 80)}`;
-    await triggerHeartbeat(reason);
+    const agentNameLower = agent.name.toLowerCase();
+    const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
+    
+    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"')}" --local`;
+    
+    exec(cmd, { timeout: 120000, shell: '/bin/bash' });
+    console.log(`   → Agent ${agent.name} triggered`);
   }
 }
 
-// Set up realtime listeners
 async function setupRealtimeListeners() {
   console.log('\n📡 Setting up realtime listeners...');
   
@@ -146,7 +158,7 @@ async function setupRealtimeListeners() {
         if (message.mentions?.length > 0) {
           const { data: task } = await supabase.from('tasks').select('title').eq('id', message.task_id).single();
           console.log(`\n💬 Mention in: ${task?.title || 'task'}`);
-          await handleMention(message.mentions, task?.title || 'task', message.content);
+          await handleMention(message.mentions, message.task_id, task?.title || 'task', message.content);
         }
       }
     )
@@ -158,6 +170,7 @@ async function setupRealtimeListeners() {
 async function main() {
   console.log('🚀 Agent Daemon starting...');
   console.log(`   Supabase: ${SUPABASE_URL}`);
+  console.log(`   Mode: Direct agent trigger on task assignment`);
   
   await loadAgents();
   await setupRealtimeListeners();
