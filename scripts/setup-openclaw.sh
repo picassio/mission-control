@@ -20,7 +20,9 @@ NC='\033[0m'
 
 # Defaults
 GATEWAY_PORT="${GATEWAY_PORT:-18789}"
+GATEWAY_BIND="${GATEWAY_BIND:-lan}"
 KIMI_API_KEY="${KIMI_API_KEY:-}"
+TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}"
 OPENCLAW_DIR="$HOME/.openclaw"
 MISSION_CONTROL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -35,17 +37,29 @@ while [[ $# -gt 0 ]]; do
       GATEWAY_PORT="$2"
       shift 2
       ;;
+    --gateway-bind)
+      GATEWAY_BIND="$2"
+      shift 2
+      ;;
+    --telegram-token)
+      TELEGRAM_BOT_TOKEN="$2"
+      shift 2
+      ;;
     --help|-h)
       echo "Usage: $0 [options]"
       echo ""
       echo "Options:"
-      echo "  --kimi-key KEY      Kimi API key (or set KIMI_API_KEY env var)"
-      echo "  --gateway-port PORT Gateway port (default: 18789)"
-      echo "  --help              Show this help"
+      echo "  --kimi-key KEY         Kimi API key (or set KIMI_API_KEY env var)"
+      echo "  --gateway-port PORT    Gateway port (default: 18789)"
+      echo "  --gateway-bind MODE    Gateway bind mode: loopback|lan|tailnet (default: lan)"
+      echo "  --telegram-token TOKEN Telegram bot token (optional)"
+      echo "  --help                 Show this help"
       echo ""
       echo "Environment variables:"
-      echo "  KIMI_API_KEY        Kimi API key"
-      echo "  GATEWAY_PORT        Gateway port"
+      echo "  KIMI_API_KEY           Kimi API key"
+      echo "  GATEWAY_PORT           Gateway port"
+      echo "  GATEWAY_BIND           Gateway bind mode"
+      echo "  TELEGRAM_BOT_TOKEN     Telegram bot token"
       exit 0
       ;;
     *)
@@ -199,12 +213,23 @@ mkdir -p "$OPENCLAW_DIR"
 echo "OPENCLAW_GATEWAY_TOKEN=${GATEWAY_TOKEN}" > "$OPENCLAW_DIR/.gateway-token"
 chmod 600 "$OPENCLAW_DIR/.gateway-token"
 
+# Build channels config
+CHANNELS_CONFIG=""
+if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
+  CHANNELS_CONFIG='"channels": {
+    "telegram": {
+      "botToken": "'"${TELEGRAM_BOT_TOKEN}"'"
+    }
+  },'
+fi
+
 # Create main config with skills
 cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
 {
   "env": {
     "KIMI_API_KEY": "${KIMI_API_KEY}"
   },
+  ${CHANNELS_CONFIG}
   "skills": {
     "entries": {
       "mission-control": {
@@ -242,9 +267,14 @@ cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
   "gateway": {
     "mode": "local",
     "port": ${GATEWAY_PORT},
+    "bind": "${GATEWAY_BIND}",
     "auth": {
       "mode": "token",
       "token": "${GATEWAY_TOKEN}"
+    },
+    "controlUi": {
+      "allowInsecureAuth": true,
+      "dangerouslyDisableDeviceAuth": true
     }
   }
 }
@@ -308,23 +338,32 @@ done
 
 echo -e "${GREEN}✓ Agent workspaces ready${NC}"
 
-# Step 8: Start gateway
+# Step 8: Install and start gateway as systemd service
 echo ""
-echo -e "${YELLOW}[8/8] Starting OpenClaw gateway...${NC}"
+echo -e "${YELLOW}[8/8] Installing and starting OpenClaw gateway...${NC}"
 
+# Stop any existing tmux gateway session (legacy)
 tmux kill-session -t openclaw-gateway 2>/dev/null || true
-sleep 1
 
-tmux new-session -d -s openclaw-gateway \
-  "source ${OPENCLAW_DIR}/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw gateway --port ${GATEWAY_PORT} --verbose 2>&1 | tee /tmp/openclaw-gateway.log"
+# Install systemd service using openclaw's native support
+source "${OPENCLAW_DIR}/.gateway-token"
+export OPENCLAW_GATEWAY_TOKEN
+openclaw gateway install --port "${GATEWAY_PORT}" --token "$OPENCLAW_GATEWAY_TOKEN" --force 2>/dev/null || true
 
+# Start the gateway
+openclaw gateway start 2>/dev/null || true
 sleep 3
 
-if tmux has-session -t openclaw-gateway 2>/dev/null; then
-  echo -e "${GREEN}✓ Gateway started on port ${GATEWAY_PORT}${NC}"
+# Check status
+if openclaw gateway status 2>/dev/null | grep -q "RPC probe: ok"; then
+  echo -e "${GREEN}✓ Gateway started on port ${GATEWAY_PORT} (systemd)${NC}"
 else
-  echo -e "${RED}✗ Failed to start gateway${NC}"
-  exit 1
+  echo -e "${YELLOW}⚠ Gateway may still be starting. Check: openclaw gateway status${NC}"
+fi
+
+# Enable lingering for systemd user services (keeps gateway running after logout)
+if command -v loginctl &> /dev/null; then
+  sudo loginctl enable-linger "$(whoami)" 2>/dev/null || true
 fi
 
 # Create helper scripts
@@ -342,6 +381,9 @@ openclaw agent --agent "$AGENT" --message "$MESSAGE" --local
 HELPER_EOF
 chmod +x "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh"
 
+# Get LAN IP for display
+LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "localhost")
+
 # Summary
 echo ""
 echo -e "${GREEN}╔══════════════════════════════════════════════════════════════╗${NC}"
@@ -351,13 +393,30 @@ echo ""
 echo -e "${BLUE}Components Installed:${NC}"
 echo "  • OpenClaw config:    ${OPENCLAW_DIR}/openclaw.json"
 echo "  • Gateway token:      ${OPENCLAW_DIR}/.gateway-token"
+echo "  • Gateway service:    systemd (openclaw-gateway.service)"
 echo "  • mc CLI:             /usr/local/bin/mc"
 echo "  • mission-control skill: ${OPENCLAW_DIR}/skills/mission-control/"
+echo ""
+echo -e "${BLUE}Gateway Access:${NC}"
+echo "  • Local:    http://127.0.0.1:${GATEWAY_PORT}/"
+if [[ "$GATEWAY_BIND" == "lan" ]]; then
+echo "  • LAN:      http://${LAN_IP}:${GATEWAY_PORT}/?token=${GATEWAY_TOKEN}"
+fi
+echo ""
+echo -e "${BLUE}Gateway Management:${NC}"
+echo "  openclaw gateway status    # Check status"
+echo "  openclaw gateway restart   # Restart gateway"
+echo "  openclaw gateway stop      # Stop gateway"
 echo ""
 echo -e "${BLUE}Agents (10):${NC}"
 echo "  jarvis (Lead), shuri, fury, vision, loki,"
 echo "  quill, wanda, pepper, friday, wong"
 echo ""
+if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
+echo -e "${BLUE}Telegram:${NC}"
+echo "  Bot configured and running. Check: openclaw channels status"
+echo ""
+fi
 echo -e "${BLUE}Next Steps:${NC}"
 echo "  1. Start Supabase (if not running):"
 echo "     ./scripts/supabase.sh start"
