@@ -5,6 +5,7 @@ import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
 import { formatDateTime } from "../lib/utils";
+import { formatRelativeTime } from "../lib/formatters";
 import { MentionInput } from "./MentionInput";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
 import {
@@ -29,6 +30,9 @@ import {
   Calendar,
   GitBranch,
   Archive,
+  Pencil,
+  Trash2,
+  Check,
 } from "lucide-react";
 
 interface TaskDetailProps {
@@ -403,21 +407,17 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 </h2>
               )}
 
-              <div className="flex items-center gap-4 mt-3 text-xs text-[--color-text-muted]">
-                <span className="flex items-center gap-1.5">
+              <div className="flex items-center gap-4 mt-3 text-xs text-text-muted flex-wrap">
+                <span className="flex items-center gap-1.5" title={formatDateTime(new Date(taskDetails.created_at).getTime())}>
                   <Calendar className="w-3.5 h-3.5" />
-                  Created{" "}
-                  {formatDateTime(new Date(taskDetails.created_at).getTime())}
+                  Created {formatRelativeTime(taskDetails.created_at)}
                 </span>
                 {taskDetails.updated_at !== taskDetails.created_at && (
                   <>
-                    <span className="w-1 h-1 rounded-full bg-[--color-text-muted]" />
-                    <span className="flex items-center gap-1.5">
+                    <span className="w-1 h-1 rounded-full bg-text-muted" />
+                    <span className="flex items-center gap-1.5" title={formatDateTime(new Date(taskDetails.updated_at).getTime())}>
                       <Clock className="w-3.5 h-3.5" />
-                      Updated{" "}
-                      {formatDateTime(
-                        new Date(taskDetails.updated_at).getTime(),
-                      )}
+                      Updated {formatRelativeTime(taskDetails.updated_at)}
                     </span>
                   </>
                 )}
@@ -430,14 +430,14 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   <button
                     onClick={handleCancelEdit}
                     disabled={isSaving}
-                    className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors disabled:opacity-50"
+                    className="btn btn-ghost text-sm"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSaveEdit}
                     disabled={isSaving}
-                    className="px-3 py-1.5 text-sm rounded-lg bg-[--color-accent-primary] text-white hover:brightness-110 transition-all disabled:opacity-50 flex items-center gap-1"
+                    className="btn btn-primary text-sm"
                   >
                     {isSaving ? (
                       <>
@@ -445,7 +445,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                         Saving...
                       </>
                     ) : (
-                      "Save"
+                      <>
+                        <Check className="w-4 h-4" />
+                        Save
+                      </>
                     )}
                   </button>
                 </>
@@ -453,15 +456,17 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 <>
                   <button
                     onClick={handleStartEdit}
-                    className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors flex items-center gap-1"
+                    className="btn btn-secondary text-sm"
                   >
-                    ✏️ Edit
+                    <Pencil className="w-4 h-4" />
+                    Edit
                   </button>
                   <button
                     onClick={() => setShowDeleteConfirm(true)}
-                    className="px-3 py-1.5 text-sm rounded-lg border border-red-300 text-red-600 hover:bg-red-50 transition-colors flex items-center gap-1"
+                    className="btn btn-danger text-sm"
                   >
-                    🗑️ Delete
+                    <Trash2 className="w-4 h-4" />
+                    Delete
                   </button>
                 </>
               )}

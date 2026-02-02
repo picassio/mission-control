@@ -2,6 +2,8 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents, useTasks, useIsTouchDevice } from "../hooks";
 import { BulkActions } from "./BulkActions";
 import { SwipeableTaskCard } from "./SwipeableTaskCard";
+import { cn } from "../lib/utils";
+import { formatRelativeTime } from "../lib/formatters";
 import type { Task, Agent, TaskPriority, TaskStatus } from "../lib/database.types";
 import { 
   Inbox, 
@@ -14,7 +16,12 @@ import {
   SignalHigh,
   SignalMedium,
   SignalLow,
-  Calendar
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Filter,
+  X
 } from "lucide-react";
 
 interface MissionQueueProps {
@@ -334,42 +341,38 @@ function QueueHeader({
   hasActiveFilters,
 }: QueueHeaderProps) {
   return (
-    <div className="px-4 py-3 border-b border-[--color-border] bg-[--color-bg-card]">
+    <div className="px-4 py-3 border-b border-border bg-bg-card">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <h2 className="text-sm font-bold text-[--color-text-primary] uppercase tracking-wider">
+          <h2 className="text-sm font-bold text-text-primary uppercase tracking-wider">
             Mission Queue
           </h2>
           <div className="flex items-center gap-3 text-xs">
-            <span className="text-[--color-accent-primary] font-bold">{activeTasks} Active</span>
-            <span className="text-[--color-text-muted]">·</span>
-            <span className="text-[--color-text-muted]">{totalTasks} Total</span>
+            <span className="text-accent-500 font-bold">{activeTasks} Active</span>
+            <span className="text-text-muted">·</span>
+            <span className="text-text-muted">{totalTasks} Total</span>
           </div>
         </div>
 
         {/* Search */}
         <div className="flex-1 max-w-xs">
           <div className="relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[--color-text-muted]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <circle cx="11" cy="11" r="7" strokeWidth={2} />
-              <path
-                strokeLinecap="round"
-                strokeWidth={2}
-                d="M21 21l-4.35-4.35"
-              />
-            </svg>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
             <input
               type="text"
               placeholder="Search missions..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="input pl-10 py-2 text-sm input-search"
+              className="input pl-10 py-2 text-sm w-full"
             />
+            {searchQuery && (
+              <button
+                onClick={() => onSearchChange("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -377,29 +380,18 @@ function QueueHeader({
           {/* Filter Toggle */}
           <button
             onClick={onToggleFilters}
-            className={`relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={cn(
+              "relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all",
               showFilters || hasActiveFilters
-                ? "bg-[--color-accent-primary] text-white shadow-lg shadow-[--color-accent-primary]/30"
-                : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-[--color-bg-hover]"
-            }`}
+                ? "bg-accent-500 text-white shadow-lg shadow-accent-500/30"
+                : "bg-bg-muted text-text-secondary hover:text-text-primary hover:bg-bg-hover"
+            )}
             title="Toggle filters"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-              />
-            </svg>
+            <Filter className="w-4 h-4" />
             <span className="hidden sm:inline">Filters</span>
             {hasActiveFilters && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[--color-accent-warning] rounded-full border-2 border-[--color-bg-card]" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-warning-500 rounded-full border-2 border-bg-card animate-pulse" />
             )}
           </button>
         </div>
@@ -518,64 +510,96 @@ function ArchivedColumn({
     return null;
   }
 
+  // Calculate fill percentage based on task count (max at 20 tasks)
+  const fillPercent = Math.min(tasks.length / 20, 1) * 100;
+
   return (
     <div
-      className="flex flex-col animate-fade-in"
+      className={cn(
+        "flex flex-col animate-fade-in relative",
+        !isExpanded && "rounded-xl overflow-hidden"
+      )}
       style={{
-        width: isExpanded ? "var(--spacing-column-width)" : "60px",
-        transition: "width 0.3s ease",
+        width: isExpanded ? "var(--spacing-column-width)" : "56px",
+        transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
       }}
     >
+      {/* Collapsed gradient fill background */}
+      {!isExpanded && (
+        <div 
+          className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-base-700/50 to-transparent transition-all duration-500"
+          style={{ height: `${fillPercent}%` }}
+        />
+      )}
+
       {/* Column Header - Clickable to expand/collapse */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center justify-between mb-4 w-full text-left hover:opacity-80 transition-opacity"
+        className={cn(
+          "flex items-center gap-2 mb-4 w-full text-left transition-all group",
+          isExpanded ? "justify-between" : "justify-center flex-col py-2"
+        )}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-[--color-text-muted]">{config.icon}</span>
-          {isExpanded && (
-            <span className="text-xs font-bold text-[--color-text-muted] uppercase tracking-wider">
-              {config.label}
+        {isExpanded ? (
+          <>
+            <div className="flex items-center gap-2">
+              <span className="text-text-muted">{config.icon}</span>
+              <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
+                {config.label}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold px-2 py-1 rounded-full bg-base-700 text-text-muted">
+                {tasks.length}
+              </span>
+              <ChevronLeft className="w-4 h-4 text-text-muted group-hover:text-text-primary transition-colors" />
+            </div>
+          </>
+        ) : (
+          <>
+            <ChevronRight className="w-4 h-4 text-text-muted group-hover:text-text-primary transition-colors" />
+            <span className="text-xs font-bold px-2 py-1 rounded-full bg-base-700 text-text-muted">
+              {tasks.length}
             </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600">
-            {tasks.length}
-          </span>
-          <span className="text-[--color-text-muted] text-xs">
-            {isExpanded ? "◀" : "▶"}
-          </span>
-        </div>
+          </>
+        )}
       </button>
 
-      {/* Tasks - Only show when expanded */}
+      {/* Expanded: Tasks list */}
       {isExpanded && (
-        <div className="flex-1 space-y-3 overflow-y-auto pr-1 pb-4">
+        <div className="flex-1 space-y-3 overflow-y-auto pr-1 pb-4 animate-fade-in">
           {isLoading ? (
             <>
               <div className="shimmer h-20 rounded-xl" />
               <div className="shimmer h-20 rounded-xl" />
             </>
           ) : (
-            tasks.map((task) => (
-              <ArchivedTaskCard
+            tasks.map((task, index) => (
+              <div 
                 key={task.id}
-                task={task}
-                agents={agents}
-                onClick={() => onTaskSelect(task.id)}
-              />
+                className="animate-fade-in"
+                style={{ animationDelay: `${index * 0.03}s` }}
+              >
+                <ArchivedTaskCard
+                  task={task}
+                  agents={agents}
+                  onClick={() => onTaskSelect(task.id)}
+                />
+              </div>
             ))
           )}
         </div>
       )}
       
-      {/* Collapsed state - show count only */}
+      {/* Collapsed: Vertical label */}
       {!isExpanded && tasks.length > 0 && (
-        <div className="flex-1 flex flex-col items-center pt-4 text-[--color-text-muted]">
-          <Archive className="w-5 h-5 mb-2 opacity-50" />
-          <span className="text-xs writing-mode-vertical" style={{ writingMode: "vertical-rl" }}>
-            {tasks.length} archived
+        <div className="flex-1 flex flex-col items-center justify-center text-text-muted relative z-10">
+          <Archive className="w-5 h-5 mb-3 opacity-50" />
+          <span 
+            className="text-xs font-medium tracking-wider whitespace-nowrap"
+            style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}
+          >
+            ARCHIVED
           </span>
         </div>
       )}
@@ -603,21 +627,29 @@ function ArchivedTaskCard({
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(e) => e.key === "Enter" && onClick()}
-      className="p-3 bg-[--color-bg-card] rounded-lg border border-[--color-border] opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+      className={cn(
+        "p-3 rounded-lg border border-dashed cursor-pointer transition-all",
+        "bg-bg-card border-border opacity-60",
+        "hover:opacity-100 hover:border-solid hover:border-base-500"
+      )}
     >
-      <p className="text-sm text-[--color-text-secondary] line-clamp-2 mb-2">
+      <p className="text-sm text-text-secondary line-clamp-2 mb-2">
         {task.title}
       </p>
-      <div className="flex items-center justify-between text-xs text-[--color-text-muted]">
+      <div className="flex items-center justify-between text-xs text-text-muted">
         <div className="flex items-center gap-1">
-          {assignees.slice(0, 2).map((agent) => (
-            <span key={agent?.id} title={agent?.name}>
-              {agent?.avatar_emoji}
-            </span>
-          ))}
+          {assignees.length > 0 ? (
+            assignees.slice(0, 2).map((agent) => (
+              <span key={agent?.id} title={agent?.name}>
+                {agent?.avatar_emoji}
+              </span>
+            ))
+          ) : (
+            <span className="text-text-muted">—</span>
+          )}
         </div>
-        <span>
-          {task.updated_at && new Date(task.updated_at).toLocaleDateString()}
+        <span className="task-card-time">
+          {task.updated_at ? formatRelativeTime(task.updated_at) : "—"}
         </span>
       </div>
     </div>
@@ -651,14 +683,46 @@ function KanbanColumn({
   onToggleSelection,
   isTouchDevice,
 }: KanbanColumnProps) {
-  const colorClasses: Record<string, string> = {
-    gray: "bg-[--color-tag-gray-bg] text-[--color-tag-gray-text]",
-    orange: "bg-[--color-tag-orange-bg] text-[--color-tag-orange-text]",
-    blue: "bg-[--color-tag-blue-bg] text-[--color-tag-blue-text]",
-    purple: "bg-[--color-tag-purple-bg] text-[--color-tag-purple-text]",
-    green: "bg-[--color-tag-green-bg] text-[--color-tag-green-text]",
-    red: "bg-[--color-tag-red-bg] text-[--color-tag-red-text]",
+  const colorConfig: Record<string, { bg: string; text: string; border: string; glow: string }> = {
+    gray: { 
+      bg: "bg-base-700/50", 
+      text: "text-base-300", 
+      border: "border-base-600",
+      glow: "rgba(107, 114, 128, 0.3)"
+    },
+    orange: { 
+      bg: "bg-warning-500/10", 
+      text: "text-warning-400", 
+      border: "border-warning-500/30",
+      glow: "rgba(245, 158, 11, 0.3)"
+    },
+    blue: { 
+      bg: "bg-info-500/10", 
+      text: "text-info-400", 
+      border: "border-info-500/30",
+      glow: "rgba(59, 130, 246, 0.3)"
+    },
+    purple: { 
+      bg: "bg-secondary-500/10", 
+      text: "text-secondary-400", 
+      border: "border-secondary-500/30",
+      glow: "rgba(168, 85, 247, 0.3)"
+    },
+    green: { 
+      bg: "bg-success-500/10", 
+      text: "text-success-400", 
+      border: "border-success-500/30",
+      glow: "rgba(16, 185, 129, 0.3)"
+    },
+    red: { 
+      bg: "bg-error-500/10", 
+      text: "text-error-400", 
+      border: "border-error-500/30",
+      glow: "rgba(239, 68, 68, 0.3)"
+    },
   };
+
+  const colors = colorConfig[config.color] || colorConfig.gray;
 
   return (
     <div
@@ -669,15 +733,26 @@ function KanbanColumn({
         animationFillMode: "forwards",
       }}
     >
-      {/* Column Header */}
-      <div className="flex items-center justify-between mb-4">
+      {/* Column Header with color accent */}
+      <div className="flex items-center justify-between mb-4 pb-3 border-b border-border relative">
+        {/* Color bar at top */}
+        <div 
+          className="absolute top-0 left-0 right-0 h-0.5 rounded-full"
+          style={{ 
+            background: `linear-gradient(90deg, ${colors.glow}, transparent)`,
+          }}
+        />
+        
         <div className="flex items-center gap-2">
-          <span className="text-[--color-text-secondary]">{config.icon}</span>
-          <span className="text-xs font-bold text-[--color-text-secondary] uppercase tracking-wider">
+          <span className={colors.text}>{config.icon}</span>
+          <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
             {config.label}
           </span>
         </div>
-        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${colorClasses[config.color]}`}>
+        <span className={cn(
+          "text-xs font-bold px-2.5 py-1 rounded-full",
+          colors.bg, colors.text
+        )}>
           {tasks.length}
         </span>
       </div>
