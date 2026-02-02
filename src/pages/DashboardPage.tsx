@@ -2,7 +2,7 @@
  * Main dashboard page — Premium Command Center
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, memo } from "react";
 import { useAgents, useTasks } from "../hooks";
 import { useNavigate } from "react-router-dom";
 
@@ -33,7 +33,7 @@ export function DashboardPage() {
   }
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
-  const [currentTime, setCurrentTime] = useState(new Date());
+  // Clock state removed - moved to isolated Clock component to prevent full dashboard re-renders
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [showCreateTask, setShowCreateTask] = useState(false);
@@ -42,15 +42,6 @@ export function DashboardPage() {
 
   const { data: agents } = useAgents();
   const { data: tasks } = useTasks();
-
-  // Update clock every second
-  useEffect(() => {
-    const timer = setInterval(
-      () => setCurrentTime(new Date()),
-      CLOCK_UPDATE_INTERVAL,
-    );
-    return () => clearInterval(timer);
-  }, []);
 
   // Responsive sidebar collapse
   useEffect(() => {
@@ -244,7 +235,7 @@ export function DashboardPage() {
             )}
 
             <div className="hidden md:block">
-              <Clock time={currentTime} />
+              <Clock />
             </div>
             <OnlineIndicator />
             <ThemeToggle />
@@ -343,11 +334,18 @@ function StatDisplay({ value, label, color = "default" }: StatDisplayProps) {
   );
 }
 
-interface ClockProps {
-  time: Date;
-}
+/**
+ * Clock component with its own state to prevent parent re-renders.
+ * Memoized to prevent unnecessary re-renders from parent.
+ */
+const Clock = memo(function Clock() {
+  const [time, setTime] = useState(new Date());
 
-function Clock({ time }: ClockProps) {
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), CLOCK_UPDATE_INTERVAL);
+    return () => clearInterval(timer);
+  }, []);
+
   return (
     <div className="text-right px-3 py-1.5 bg-[--color-bg-muted] rounded-xl">
       <div className="text-lg font-bold text-[--color-text-primary] font-mono tracking-tight">
@@ -358,7 +356,7 @@ function Clock({ time }: ClockProps) {
       </div>
     </div>
   );
-}
+});
 
 function OnlineIndicator() {
   return (
