@@ -148,7 +148,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const { data: taskDetails, loading: taskLoading, refetch } =
     useTaskWithDetails(taskId);
   const { data: agents } = useAgents();
-  const { updateAsync } = useTaskMutations();
+  const { updateAsync, deleteAsync } = useTaskMutations();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { user } = useAuth();
   const toast = useToast();
   
@@ -259,6 +261,21 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         ? prev.filter((id) => id !== agentId)
         : [...prev, agentId]
     );
+  };
+  
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteAsync(taskId);
+      toast.success("Task Deleted", "Task has been removed");
+      onClose();
+    } catch (error) {
+      console.error("Failed to delete task:", error);
+      toast.error("Failed to delete", "Please try again");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
   };
 
   const handleSubmitComment = async (e: React.FormEvent) => {
@@ -425,12 +442,20 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   </button>
                 </>
               ) : (
-                <button
-                  onClick={handleStartEdit}
-                  className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors flex items-center gap-1"
-                >
-                  ✏️ Edit
-                </button>
+                <>
+                  <button
+                    onClick={handleStartEdit}
+                    className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors flex items-center gap-1"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="px-3 py-1.5 text-sm rounded-lg border border-red-300 text-red-600 hover:bg-red-50 transition-colors flex items-center gap-1"
+                  >
+                    🗑️ Delete
+                  </button>
+                </>
               )}
               <button
                 onClick={onClose}
@@ -792,6 +817,54 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
           </form>
         </div>
       </div>
+      
+      {/* Delete Confirmation Dialog */}
+      {showDeleteConfirm && (
+        <div 
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setShowDeleteConfirm(false)}
+        >
+          <div 
+            className="bg-[--color-bg-card] rounded-xl w-full max-w-md overflow-hidden border border-[--color-border] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center">
+              <div className="w-14 h-14 mx-auto rounded-full bg-red-500/20 flex items-center justify-center text-2xl mb-4">
+                🗑️
+              </div>
+              <h3 className="text-lg font-semibold text-[--color-text-primary] mb-2">
+                Delete Task?
+              </h3>
+              <p className="text-sm text-[--color-text-secondary]">
+                Are you sure you want to delete &quot;{taskDetails.title}&quot;? This action cannot be undone.
+              </p>
+            </div>
+            <div className="px-6 pb-6 flex gap-3">
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-border] transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
