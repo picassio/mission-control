@@ -5,13 +5,14 @@ import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
 import { formatDateTime } from "../lib/utils";
+import { MentionInput } from "./MentionInput";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
-import { 
-  Inbox, 
-  UserCheck, 
-  Zap, 
-  Eye, 
-  CheckCircle2, 
+import {
+  Inbox,
+  UserCheck,
+  Zap,
+  Eye,
+  CheckCircle2,
   AlertCircle,
   AlertTriangle,
   SignalHigh,
@@ -26,7 +27,7 @@ import {
   MessageSquare,
   Clock,
   Calendar,
-  GitBranch
+  GitBranch,
 } from "lucide-react";
 
 interface TaskDetailProps {
@@ -37,87 +38,96 @@ interface TaskDetailProps {
 // Enhanced status configuration with Lucide icons
 const STATUS_CONFIG: Record<
   TaskStatus,
-  { label: string; color: string; bgColor: string; borderColor: string; icon: React.ReactNode }
+  {
+    label: string;
+    color: string;
+    bgColor: string;
+    borderColor: string;
+    icon: React.ReactNode;
+  }
 > = {
-  inbox: { 
-    label: "Inbox", 
-    color: "#6b7280", 
+  inbox: {
+    label: "Inbox",
+    color: "#6b7280",
     bgColor: "rgba(107, 114, 128, 0.15)",
     borderColor: "rgba(107, 114, 128, 0.3)",
-    icon: <Inbox className="w-4 h-4" />
+    icon: <Inbox className="w-4 h-4" />,
   },
   assigned: {
     label: "Assigned",
     color: "#f59e0b",
     bgColor: "rgba(245, 158, 11, 0.15)",
     borderColor: "rgba(245, 158, 11, 0.3)",
-    icon: <UserCheck className="w-4 h-4" />
+    icon: <UserCheck className="w-4 h-4" />,
   },
   in_progress: {
     label: "In Progress",
     color: "#3b82f6",
     bgColor: "rgba(59, 130, 246, 0.15)",
     borderColor: "rgba(59, 130, 246, 0.3)",
-    icon: <Zap className="w-4 h-4" />
+    icon: <Zap className="w-4 h-4" />,
   },
   review: {
     label: "Review",
     color: "#a855f7",
     bgColor: "rgba(168, 85, 247, 0.15)",
     borderColor: "rgba(168, 85, 247, 0.3)",
-    icon: <Eye className="w-4 h-4" />
+    icon: <Eye className="w-4 h-4" />,
   },
-  done: { 
-    label: "Done", 
-    color: "#10b981", 
+  done: {
+    label: "Done",
+    color: "#10b981",
     bgColor: "rgba(16, 185, 129, 0.15)",
     borderColor: "rgba(16, 185, 129, 0.3)",
-    icon: <CheckCircle2 className="w-4 h-4" />
+    icon: <CheckCircle2 className="w-4 h-4" />,
   },
   blocked: {
     label: "Blocked",
     color: "#ef4444",
     bgColor: "rgba(239, 68, 68, 0.15)",
     borderColor: "rgba(239, 68, 68, 0.3)",
-    icon: <AlertCircle className="w-4 h-4" />
+    icon: <AlertCircle className="w-4 h-4" />,
   },
 };
 
 // Enhanced priority configuration with Lucide icons
-const PRIORITY_CONFIG: Record<TaskPriority, { 
-  label: string; 
-  color: string; 
-  bgColor: string;
-  borderColor: string;
-  icon: React.ReactNode;
-}> = {
-  urgent: { 
-    label: "Urgent", 
+const PRIORITY_CONFIG: Record<
+  TaskPriority,
+  {
+    label: string;
+    color: string;
+    bgColor: string;
+    borderColor: string;
+    icon: React.ReactNode;
+  }
+> = {
+  urgent: {
+    label: "Urgent",
     color: "#ef4444",
     bgColor: "rgba(239, 68, 68, 0.15)",
     borderColor: "rgba(239, 68, 68, 0.3)",
-    icon: <AlertTriangle className="w-4 h-4" />
+    icon: <AlertTriangle className="w-4 h-4" />,
   },
-  high: { 
-    label: "High", 
+  high: {
+    label: "High",
     color: "#f59e0b",
     bgColor: "rgba(245, 158, 11, 0.15)",
     borderColor: "rgba(245, 158, 11, 0.3)",
-    icon: <SignalHigh className="w-4 h-4" />
+    icon: <SignalHigh className="w-4 h-4" />,
   },
-  medium: { 
-    label: "Medium", 
+  medium: {
+    label: "Medium",
     color: "#6366f1",
     bgColor: "rgba(99, 102, 241, 0.15)",
     borderColor: "rgba(99, 102, 241, 0.3)",
-    icon: <SignalMedium className="w-4 h-4" />
+    icon: <SignalMedium className="w-4 h-4" />,
   },
-  low: { 
-    label: "Low", 
+  low: {
+    label: "Low",
     color: "#6b7280",
     bgColor: "rgba(107, 114, 128, 0.15)",
     borderColor: "rgba(107, 114, 128, 0.3)",
-    icon: <SignalLow className="w-4 h-4" />
+    icon: <SignalLow className="w-4 h-4" />,
   },
 };
 
@@ -235,71 +245,75 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         className="modal-content w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
         style={{
           borderLeftWidth: "4px",
-          borderLeftColor: priorityConfig.color
+          borderLeftColor: priorityConfig.color,
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div 
+        <div
           className="px-6 py-5 border-b border-[--color-border]"
           style={{
-            background: `linear-gradient(135deg, ${priorityConfig.bgColor} 0%, var(--color-bg-card) 50%)`
+            background: `linear-gradient(135deg, ${priorityConfig.bgColor} 0%, var(--color-bg-card) 50%)`,
           }}
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 mb-3">
                 {/* Status Badge */}
-                <span 
+                <span
                   className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-lg"
                   style={{
                     backgroundColor: statusConfig.bgColor,
                     color: statusConfig.color,
-                    border: `1px solid ${statusConfig.borderColor}`
+                    border: `1px solid ${statusConfig.borderColor}`,
                   }}
                 >
                   {statusConfig.icon}
                   {statusConfig.label}
                 </span>
-                
+
                 {/* Priority Badge */}
-                <span 
+                <span
                   className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-lg"
                   style={{
                     backgroundColor: priorityConfig.bgColor,
                     color: priorityConfig.color,
-                    border: `1px solid ${priorityConfig.borderColor}`
+                    border: `1px solid ${priorityConfig.borderColor}`,
                   }}
                 >
                   {priorityConfig.icon}
                   {priorityConfig.label}
                 </span>
               </div>
-              
+
               <h2
                 id="task-detail-title"
                 className="text-2xl font-bold text-[--color-text-primary] leading-tight"
               >
                 {taskDetails.title}
               </h2>
-              
+
               <div className="flex items-center gap-4 mt-3 text-xs text-[--color-text-muted]">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5" />
-                  Created {formatDateTime(new Date(taskDetails.created_at).getTime())}
+                  Created{" "}
+                  {formatDateTime(new Date(taskDetails.created_at).getTime())}
                 </span>
                 {taskDetails.updated_at !== taskDetails.created_at && (
                   <>
                     <span className="w-1 h-1 rounded-full bg-[--color-text-muted]" />
                     <span className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />
-                      Updated {formatDateTime(new Date(taskDetails.updated_at).getTime())}
+                      Updated{" "}
+                      {formatDateTime(
+                        new Date(taskDetails.updated_at).getTime(),
+                      )}
                     </span>
                   </>
                 )}
               </div>
             </div>
-            
+
             <button
               onClick={onClose}
               className="p-2.5 hover:bg-[--color-bg-hover] rounded-xl transition-all hover:scale-105 text-[--color-text-muted] hover:text-[--color-text-primary]"
@@ -315,7 +329,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
           <div className="p-6 space-y-6">
             {/* Description */}
             <section className="bg-[--color-bg-hover]/50 rounded-xl p-4 border border-[--color-border-subtle]">
-              <SectionHeader icon={<FileText className="w-4 h-4" />} title="Description" />
+              <SectionHeader
+                icon={<FileText className="w-4 h-4" />}
+                title="Description"
+              />
               <div className="mt-3 prose prose-sm prose-invert max-w-none">
                 {taskDetails.description ? (
                   <ReactMarkdown
@@ -351,21 +368,30 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                         </li>
                       ),
                       h1: ({ children }) => (
-                        <h1 className="text-lg font-bold mb-2 text-[--color-text-primary]">{children}</h1>
+                        <h1 className="text-lg font-bold mb-2 text-[--color-text-primary]">
+                          {children}
+                        </h1>
                       ),
                       h2: ({ children }) => (
-                        <h2 className="text-base font-bold mb-2 text-[--color-text-primary]">{children}</h2>
+                        <h2 className="text-base font-bold mb-2 text-[--color-text-primary]">
+                          {children}
+                        </h2>
                       ),
                       h3: ({ children }) => (
-                        <h3 className="text-sm font-bold mb-2 text-[--color-text-primary]">{children}</h3>
+                        <h3 className="text-sm font-bold mb-2 text-[--color-text-primary]">
+                          {children}
+                        </h3>
                       ),
                       a: ({ href, children }) => (
-                        <a href={href} className="text-[--color-accent-primary] hover:underline">
+                        <a
+                          href={href}
+                          className="text-[--color-accent-primary] hover:underline"
+                        >
                           {children}
                         </a>
                       ),
                       blockquote: ({ children }) => (
-                        <blockquote 
+                        <blockquote
                           className="border-l-2 pl-3 italic text-[--color-text-secondary] my-3"
                           style={{ borderLeftColor: priorityConfig.color }}
                         >
@@ -392,7 +418,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 
             {/* Status Selector */}
             <section>
-              <SectionHeader icon={<GitBranch className="w-4 h-4" />} title="Update Status" />
+              <SectionHeader
+                icon={<GitBranch className="w-4 h-4" />}
+                title="Update Status"
+              />
               <div className="flex flex-wrap gap-2 mt-3">
                 {(Object.keys(STATUS_CONFIG) as TaskStatus[]).map((status) => {
                   const config = STATUS_CONFIG[status];
@@ -407,11 +436,19 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                           : "hover:opacity-80"
                       }`}
                       style={{
-                        backgroundColor: isActive ? config.bgColor : "var(--color-bg-muted)",
-                        color: isActive ? config.color : "var(--color-text-muted)",
+                        backgroundColor: isActive
+                          ? config.bgColor
+                          : "var(--color-bg-muted)",
+                        color: isActive
+                          ? config.color
+                          : "var(--color-text-muted)",
                         border: `1px solid ${isActive ? config.borderColor : "var(--color-border)"}`,
-                        boxShadow: isActive ? `0 4px 12px ${config.bgColor}` : "none",
-                        ["--tw-ring-color" as string]: isActive ? config.color : "transparent"
+                        boxShadow: isActive
+                          ? `0 4px 12px ${config.bgColor}`
+                          : "none",
+                        ["--tw-ring-color" as string]: isActive
+                          ? config.color
+                          : "transparent",
                       }}
                     >
                       {config.icon}
@@ -424,7 +461,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 
             {/* Assignees */}
             <section>
-              <SectionHeader icon={<Users className="w-4 h-4" />} title="Assignees" />
+              <SectionHeader
+                icon={<Users className="w-4 h-4" />}
+                title="Assignees"
+              />
               <div className="flex flex-wrap gap-3 mt-3">
                 {assignees.length > 0 ? (
                   assignees.map((agent) => (
@@ -434,7 +474,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     >
                       <span className="text-2xl">{agent.avatar_emoji}</span>
                       <div>
-                        <div className="text-sm font-bold text-[--color-text-primary]">{agent.name}</div>
+                        <div className="text-sm font-bold text-[--color-text-primary]">
+                          {agent.name}
+                        </div>
                         <div className="text-[11px] text-[--color-text-muted] uppercase tracking-wider">
                           {agent.role}
                         </div>
@@ -444,7 +486,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 ) : (
                   <div className="flex items-center gap-2 px-4 py-3 bg-[--color-bg-muted]/50 rounded-xl border border-dashed border-[--color-border]">
                     <Users className="w-5 h-5 text-[--color-text-muted]" />
-                    <span className="text-sm text-[--color-text-muted]">No agents assigned</span>
+                    <span className="text-sm text-[--color-text-muted]">
+                      No agents assigned
+                    </span>
                   </div>
                 )}
               </div>
@@ -453,15 +497,18 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             {/* Tags */}
             {taskDetails.tags.length > 0 && (
               <section>
-                <SectionHeader icon={<Tag className="w-4 h-4" />} title="Tags" />
+                <SectionHeader
+                  icon={<Tag className="w-4 h-4" />}
+                  title="Tags"
+                />
                 <div className="flex flex-wrap gap-2 mt-3">
                   {taskDetails.tags.map((tag, index) => (
                     <span
                       key={tag}
                       className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg flex items-center gap-1"
                       style={{
-                        backgroundColor: `var(--color-tag-${['blue', 'purple', 'green', 'orange'][index % 4]}-bg)`,
-                        color: `var(--color-tag-${['blue', 'purple', 'green', 'orange'][index % 4]}-text)`
+                        backgroundColor: `var(--color-tag-${["blue", "purple", "green", "orange"][index % 4]}-bg)`,
+                        color: `var(--color-tag-${["blue", "purple", "green", "orange"][index % 4]}-text)`,
                       }}
                     >
                       <Tag className="w-3 h-3" />
@@ -474,9 +521,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 
             {/* Comments */}
             <section>
-              <SectionHeader 
-                icon={<MessageSquare className="w-4 h-4" />} 
-                title={`Comments (${messages.length})`} 
+              <SectionHeader
+                icon={<MessageSquare className="w-4 h-4" />}
+                title={`Comments (${messages.length})`}
               />
               <div className="mt-3 space-y-3">
                 {loadingMessages ? (
@@ -486,8 +533,12 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[--color-bg-muted] flex items-center justify-center">
                       <MessageSquare className="w-6 h-6 text-[--color-text-muted]" />
                     </div>
-                    <p className="text-sm font-medium text-[--color-text-secondary]">No comments yet</p>
-                    <p className="text-xs text-[--color-text-muted] mt-1">Start the conversation!</p>
+                    <p className="text-sm font-medium text-[--color-text-secondary]">
+                      No comments yet
+                    </p>
+                    <p className="text-xs text-[--color-text-muted] mt-1">
+                      Start the conversation!
+                    </p>
                   </div>
                 ) : (
                   messages.map((message) => (
@@ -503,12 +554,12 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         <div className="px-6 py-4 border-t border-[--color-border] bg-[--color-bg-hover]/50">
           <form onSubmit={handleSubmitComment} className="flex gap-3">
             <div className="flex-1 relative">
-              <textarea
+              <MentionInput
                 value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
+                onChange={setNewComment}
                 placeholder={
                   user
-                    ? "Add a comment... (Markdown supported, @name to mention)"
+                    ? "Add a comment... (Markdown supported, type @ to mention)"
                     : "Sign in to comment"
                 }
                 disabled={!user}
@@ -521,7 +572,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 }}
               />
               <p className="absolute bottom-2 right-3 text-[10px] text-[--color-text-muted]">
-                Ctrl+Enter to send
+                Ctrl+Enter to send • Type @ to mention
               </p>
             </div>
             <button
@@ -549,7 +600,13 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   );
 }
 
-function SectionHeader({ icon, title }: { icon: React.ReactNode; title: string }) {
+function SectionHeader({
+  icon,
+  title,
+}: {
+  icon: React.ReactNode;
+  title: string;
+}) {
   return (
     <h3 className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-[--color-text-muted] uppercase">
       <span className="text-[--color-text-secondary]">{icon}</span>
@@ -567,8 +624,8 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
     <div className="flex gap-3 p-4 bg-[--color-bg-hover]/50 rounded-xl border border-[--color-border] hover:border-[--color-accent-primary]/20 transition-colors">
       <div
         className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0 border-2 ${
-          isAgent 
-            ? "bg-[--color-accent-primary]/10 border-[--color-accent-primary]/30" 
+          isAgent
+            ? "bg-[--color-accent-primary]/10 border-[--color-accent-primary]/30"
             : "bg-[--color-bg-muted] border-[--color-border]"
         }`}
       >
@@ -584,11 +641,11 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
             {authorName}
           </span>
           {isAgent && (
-            <span 
+            <span
               className="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider flex items-center gap-1"
               style={{
                 backgroundColor: "var(--color-tag-purple-bg)",
-                color: "var(--color-tag-purple-text)"
+                color: "var(--color-tag-purple-text)",
               }}
             >
               <Zap className="w-3 h-3" />
@@ -631,7 +688,10 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
                 <li className="text-[--color-text-primary]">{children}</li>
               ),
               a: ({ href, children }) => (
-                <a href={href} className="text-[--color-accent-primary] hover:underline">
+                <a
+                  href={href}
+                  className="text-[--color-accent-primary] hover:underline"
+                >
                   {children}
                 </a>
               ),
