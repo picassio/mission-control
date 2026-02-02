@@ -1,5 +1,5 @@
 /**
- * Task card component - mobile responsive.
+ * Task card component — Premium design with modern Lucide icons
  */
 
 import type {
@@ -8,6 +8,19 @@ import type {
   TaskStatus,
   TaskPriority,
 } from "../lib/database.types";
+import { 
+  AlertTriangle, 
+  SignalHigh, 
+  SignalMedium, 
+  SignalLow,
+  Inbox,
+  UserCheck,
+  Zap,
+  Eye,
+  CheckCircle2,
+  AlertCircle,
+  Calendar
+} from "lucide-react";
 
 interface TaskCardProps {
   task: Task;
@@ -15,6 +28,101 @@ interface TaskCardProps {
   onClick?: () => void;
   compact?: boolean;
 }
+
+// Priority configuration with Lucide icons
+const PRIORITY_CONFIG: Record<TaskPriority, { 
+  label: string; 
+  icon: React.ReactNode; 
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  glowColor: string;
+}> = {
+  urgent: { 
+    label: "Urgent", 
+    icon: <AlertTriangle className="w-3 h-3" />, 
+    color: "#ef4444",
+    bgColor: "rgba(239, 68, 68, 0.1)",
+    borderColor: "rgba(239, 68, 68, 0.3)",
+    glowColor: "rgba(239, 68, 68, 0.2)"
+  },
+  high: { 
+    label: "High", 
+    icon: <SignalHigh className="w-3 h-3" />, 
+    color: "#f59e0b",
+    bgColor: "rgba(245, 158, 11, 0.1)",
+    borderColor: "rgba(245, 158, 11, 0.3)",
+    glowColor: "rgba(245, 158, 11, 0.2)"
+  },
+  medium: { 
+    label: "Medium", 
+    icon: <SignalMedium className="w-3 h-3" />, 
+    color: "#6366f1",
+    bgColor: "rgba(99, 102, 241, 0.1)",
+    borderColor: "rgba(99, 102, 241, 0.3)",
+    glowColor: "rgba(99, 102, 241, 0.2)"
+  },
+  low: { 
+    label: "Low", 
+    icon: <SignalLow className="w-3 h-3" />, 
+    color: "#6b7280",
+    bgColor: "rgba(107, 114, 128, 0.1)",
+    borderColor: "rgba(107, 114, 128, 0.3)",
+    glowColor: "rgba(107, 114, 128, 0.2)"
+  },
+};
+
+// Status configuration with Lucide icons
+const STATUS_CONFIG: Record<TaskStatus, {
+  label: string;
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  icon: React.ReactNode;
+}> = {
+  inbox: { 
+    label: "Inbox", 
+    color: "#6b7280", 
+    bgColor: "rgba(107, 114, 128, 0.15)",
+    borderColor: "rgba(107, 114, 128, 0.3)",
+    icon: <Inbox className="w-3 h-3" />
+  },
+  assigned: { 
+    label: "Assigned", 
+    color: "#f59e0b", 
+    bgColor: "rgba(245, 158, 11, 0.15)",
+    borderColor: "rgba(245, 158, 11, 0.3)",
+    icon: <UserCheck className="w-3 h-3" />
+  },
+  in_progress: { 
+    label: "In Progress", 
+    color: "#3b82f6", 
+    bgColor: "rgba(59, 130, 246, 0.15)",
+    borderColor: "rgba(59, 130, 246, 0.3)",
+    icon: <Zap className="w-3 h-3" />
+  },
+  review: { 
+    label: "Review", 
+    color: "#a855f7", 
+    bgColor: "rgba(168, 85, 247, 0.15)",
+    borderColor: "rgba(168, 85, 247, 0.3)",
+    icon: <Eye className="w-3 h-3" />
+  },
+  done: { 
+    label: "Done", 
+    color: "#10b981", 
+    bgColor: "rgba(16, 185, 129, 0.15)",
+    borderColor: "rgba(16, 185, 129, 0.3)",
+    icon: <CheckCircle2 className="w-3 h-3" />
+  },
+  blocked: { 
+    label: "Blocked", 
+    color: "#ef4444", 
+    bgColor: "rgba(239, 68, 68, 0.15)",
+    borderColor: "rgba(239, 68, 68, 0.3)",
+    icon: <AlertCircle className="w-3 h-3" />
+  },
+};
 
 export function TaskCard({
   task,
@@ -30,82 +138,123 @@ export function TaskCard({
     new Date(task.due_date).getTime() < Date.now() &&
     task.status !== "done";
 
+  const priorityConfig = PRIORITY_CONFIG[task.priority];
+  const statusConfig = STATUS_CONFIG[task.status];
+
   return (
     <div
       onClick={onClick}
-      data-priority={task.priority}
-      className={`task-card cursor-pointer ${compact ? "p-3" : "p-3.5"} relative`}
+      className={`task-card cursor-pointer ${compact ? "p-3" : "p-4"} group relative overflow-hidden`}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && onClick?.()}
+      style={{
+        borderLeftWidth: "3px",
+        borderLeftColor: priorityConfig.color,
+      }}
     >
+      {/* Priority glow effect on hover */}
+      <div 
+        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
+        style={{
+          background: `linear-gradient(135deg, ${priorityConfig.glowColor} 0%, transparent 50%)`
+        }}
+      />
+
+      {/* Subtle top gradient line */}
+      <div 
+        className="absolute top-0 left-4 right-4 h-px opacity-0 group-hover:opacity-100 transition-opacity"
+        style={{
+          background: `linear-gradient(90deg, transparent, ${priorityConfig.color}40, transparent)`
+        }}
+      />
+
       {/* Tactical ID label */}
-      <div className="absolute top-1 right-3 tactical-label text-[8px] opacity-40">
-        {task.id.slice(0, 8).toUpperCase()}
+      <div className="absolute top-3 right-3 text-[10px] font-mono text-[--color-text-muted] opacity-40 uppercase tracking-wider">
+        #{task.id.slice(0, 6).toUpperCase()}
       </div>
 
       {/* Header: Priority + Status */}
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <PriorityBadge priority={task.priority} />
-        <StatusBadge status={task.status} />
+      <div className="flex items-center justify-between gap-2 mb-3 pr-16">
+        <span 
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider"
+          style={{
+            backgroundColor: priorityConfig.bgColor,
+            color: priorityConfig.color,
+            border: `1px solid ${priorityConfig.borderColor}`
+          }}
+        >
+          {priorityConfig.icon}
+          <span className="hidden sm:inline">{priorityConfig.label}</span>
+        </span>
+        
+        <span 
+          className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
+          style={{
+            backgroundColor: statusConfig.bgColor,
+            color: statusConfig.color
+          }}
+        >
+          {statusConfig.icon}
+          {statusConfig.label}
+        </span>
       </div>
 
       {/* Title */}
       <h3
-        className={`font-semibold text-[--color-text-primary] line-clamp-2 ${compact ? "text-sm" : "text-[14px]"}`}
-        style={{
-          fontFamily: "var(--font-body)",
-          lineHeight: "1.4",
-          letterSpacing: "0.02em",
-        }}
+        className={`font-semibold text-[--color-text-primary] line-clamp-2 mb-2 group-hover:text-[--color-accent-primary] transition-colors ${compact ? "text-sm" : "text-[15px]"}`}
+        style={{ lineHeight: "1.4" }}
       >
         {task.title}
       </h3>
 
       {/* Description (non-compact only) */}
       {!compact && task.description && (
-        <p
-          className="text-[13px] text-[--color-text-secondary] line-clamp-2 mt-1.5"
-          style={{ fontFamily: "var(--font-body)", lineHeight: "1.4" }}
-        >
+        <p className="text-[13px] text-[--color-text-secondary] line-clamp-2 mb-3" style={{ lineHeight: "1.5" }}>
           {task.description}
         </p>
       )}
 
-      {/* Tactical divider */}
-      <div className="h-px bg-gradient-to-r from-[--color-accent-primary] via-[--color-border] to-transparent opacity-30 mt-3 mb-2" />
+      {/* Divider */}
+      <div 
+        className="h-px mb-3"
+        style={{
+          background: `linear-gradient(90deg, ${priorityConfig.color}30, var(--color-border) 50%, transparent)`
+        }}
+      />
 
       {/* Footer */}
       <div className="flex items-center justify-between gap-2">
-        {/* Assignees - Tactical style */}
-        <div className="flex -space-x-1">
-          {assignedAgents.slice(0, 3).map((agent) => (
-            <div
-              key={agent.id}
-              title={agent.name}
-              className="w-6 h-6 flex items-center justify-center text-[10px] border border-[--color-border]"
-              style={{
-                backgroundColor: "var(--color-bg-muted)",
-                clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-              }}
-            >
-              {agent.avatar_emoji}
+        {/* Assignees */}
+        <div className="flex items-center">
+          {assignedAgents.length > 0 ? (
+            <div className="flex -space-x-2">
+              {assignedAgents.slice(0, 3).map((agent, index) => (
+                <div
+                  key={agent.id}
+                  title={agent.name}
+                  className="w-7 h-7 flex items-center justify-center text-sm rounded-full border-2 border-[--color-bg-card] shadow-sm transition-transform group-hover:scale-110"
+                  style={{ 
+                    zIndex: 3 - index,
+                    backgroundColor: "var(--color-bg-muted)"
+                  }}
+                >
+                  {agent.avatar_emoji}
+                </div>
+              ))}
+              {assignedAgents.length > 3 && (
+                <div 
+                  className="w-7 h-7 border-2 border-[--color-bg-card] rounded-full flex items-center justify-center text-[10px] font-bold text-[--color-text-muted] shadow-sm"
+                  style={{ backgroundColor: "var(--color-bg-muted)" }}
+                >
+                  +{assignedAgents.length - 3}
+                </div>
+              )}
             </div>
-          ))}
-          {assignedAgents.length > 3 && (
-            <div
-              className="w-6 h-6 bg-[--color-bg-muted] flex items-center justify-center text-[9px] border border-[--color-border] text-[--color-text-muted]"
-              style={{
-                fontFamily: "var(--font-mono)",
-                clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-              }}
-            >
-              +{assignedAgents.length - 3}
-            </div>
-          )}
-          {assignedAgents.length === 0 && (
-            <span className="tactical-label text-[9px] opacity-50">
-              NO ASSIGN
+          ) : (
+            <span className="flex items-center gap-1 text-[11px] font-medium text-[--color-text-muted] uppercase tracking-wider">
+              <UserCheck className="w-3 h-3" />
+              Unassigned
             </span>
           )}
         </div>
@@ -113,33 +262,39 @@ export function TaskCard({
         {/* Due date / Tags */}
         <div className="flex items-center gap-2">
           {isOverdue && (
-            <span
-              className="alert-critical text-[9px] text-[--color-accent-danger] px-2 py-0.5"
+            <span 
+              className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider"
               style={{
-                fontFamily: "var(--font-mono)",
-                letterSpacing: "0.1em",
-                clipPath:
-                  "polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)",
+                backgroundColor: "rgba(239, 68, 68, 0.15)",
+                color: "#ef4444"
               }}
             >
-              OVERDUE
+              <AlertTriangle className="w-3 h-3" />
+              Overdue
             </span>
           )}
           {task.due_date && !isOverdue && task.status !== "done" && (
-            <span
-              className="tactical-label text-[9px]"
-              style={{ fontFamily: "var(--font-mono)" }}
+            <span 
+              className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-md"
+              style={{
+                backgroundColor: "var(--color-bg-muted)",
+                color: "var(--color-text-muted)"
+              }}
             >
-              T-{formatDueDate(new Date(task.due_date).getTime())}
+              <Calendar className="w-3 h-3" />
+              {formatDueDate(new Date(task.due_date).getTime())}
             </span>
           )}
           {task.tags && task.tags.length > 0 && (
             <div className="hidden sm:flex gap-1">
               {task.tags.slice(0, 2).map((tag) => (
-                <span
-                  key={tag}
-                  className="tag-secondary"
-                  style={{ fontFamily: "var(--font-mono)" }}
+                <span 
+                  key={tag} 
+                  className="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider"
+                  style={{
+                    backgroundColor: "var(--color-tag-gray-bg)",
+                    color: "var(--color-tag-gray-text)"
+                  }}
                 >
                   {tag}
                 </span>
@@ -150,42 +305,6 @@ export function TaskCard({
       </div>
     </div>
   );
-}
-
-function PriorityBadge({ priority }: { priority: TaskPriority }) {
-  const styles = {
-    low: "badge-priority low",
-    medium: "badge-priority medium",
-    high: "badge-priority high",
-    urgent: "badge-priority urgent",
-  };
-
-  const icons = {
-    low: "◇",
-    medium: "◆",
-    high: "▲",
-    urgent: "⚡",
-  };
-
-  return (
-    <span className={styles[priority]}>
-      <span>{icons[priority]}</span>
-      <span className="hidden sm:inline capitalize">{priority}</span>
-    </span>
-  );
-}
-
-function StatusBadge({ status }: { status: TaskStatus }) {
-  const labels: Record<TaskStatus, string> = {
-    inbox: "Inbox",
-    assigned: "Assigned",
-    in_progress: "In Progress",
-    review: "Review",
-    blocked: "Blocked",
-    done: "Done",
-  };
-
-  return <span className={`badge-status ${status}`}>{labels[status]}</span>;
 }
 
 function formatDueDate(timestamp: number): string {

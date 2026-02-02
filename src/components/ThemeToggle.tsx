@@ -1,5 +1,5 @@
 /**
- * Theme Toggle Component
+ * Theme Toggle Component — Premium design
  * Switch between light, dark, and system themes
  */
 
@@ -89,13 +89,13 @@ export function ThemeToggle({
   return (
     <button
       onClick={cycleTheme}
-      className={`flex items-center gap-2 p-2 rounded-lg hover:bg-[--color-bg-muted] transition-colors ${className}`}
+      className={`flex items-center gap-2 p-2.5 rounded-xl hover:bg-[--color-bg-hover] transition-all hover:scale-105 ${className}`}
       title={`Theme: ${getLabel()} (click to change)`}
       aria-label={`Current theme: ${getLabel()}. Click to change.`}
     >
-      {getIcon()}
+      <span className="text-[--color-text-secondary]">{getIcon()}</span>
       {showLabel && (
-        <span className="text-sm text-[--color-text-secondary]">
+        <span className="text-sm font-medium text-[--color-text-secondary]">
           {getLabel()}
         </span>
       )}
@@ -175,14 +175,14 @@ export function ThemeSelector() {
         <button
           key={t.value}
           onClick={() => setTheme(t.value)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all ${
             theme === t.value
-              ? "border-[--color-accent-primary] bg-[--color-accent-primary]/10 text-[--color-accent-primary]"
-              : "border-[--color-border] hover:border-[--color-text-muted]"
+              ? "border-[--color-accent-primary] bg-[--color-accent-primary]/10 text-[--color-accent-primary] shadow-md shadow-[--color-accent-primary]/10"
+              : "border-[--color-border] hover:border-[--color-text-muted] text-[--color-text-secondary]"
           }`}
         >
           {t.icon}
-          <span className="text-sm">{t.label}</span>
+          <span className="text-sm font-semibold">{t.label}</span>
         </button>
       ))}
     </div>

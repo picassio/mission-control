@@ -1,5 +1,5 @@
 /**
- * Main dashboard page - the command center view.
+ * Main dashboard page — Premium Command Center
  */
 
 import { useState, useEffect, useCallback } from "react";
@@ -116,7 +116,7 @@ export function DashboardPage() {
 
       {/* Left Sidebar - Agents (collapsible on mobile) */}
       <aside
-        className={`${sidebarCollapsed ? "hidden" : "block"} md:block`}
+        className={`${sidebarCollapsed ? "hidden" : "block"} md:block transition-all duration-300`}
         aria-label="Agents sidebar"
       >
         <AgentsSidebar agents={agents || []} onAgentSelect={setSelectedAgent} />
@@ -129,11 +129,11 @@ export function DashboardPage() {
           className="main-header h-16 flex items-center justify-between px-4 md:px-6 relative z-10"
           role="banner"
         >
-          <div className="flex items-center gap-4 md:gap-8">
+          <div className="flex items-center gap-4 md:gap-6">
             {/* Mobile menu toggle */}
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="md:hidden p-2 hover:bg-[--color-bg-hover] rounded-md transition-colors"
+              className="md:hidden p-2.5 hover:bg-[--color-bg-hover] rounded-lg transition-all hover:scale-105"
               aria-label={
                 sidebarCollapsed
                   ? "Open agents sidebar"
@@ -143,8 +143,8 @@ export function DashboardPage() {
               aria-controls="agents-sidebar"
             >
               <svg
-                width="18"
-                height="18"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -154,17 +154,17 @@ export function DashboardPage() {
               </svg>
             </button>
 
-            {/* Logo - Clean Modern */}
+            {/* Logo - Premium Design */}
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[--color-accent-primary] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[--color-accent-primary] flex items-center justify-center shadow-lg shadow-[--color-accent-primary]/30">
                 <svg
-                  width="18"
-                  height="18"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.5"
-                  className="text-black"
+                  className="text-white"
                 >
                   <circle cx="12" cy="12" r="10" />
                   <circle cx="12" cy="12" r="3" />
@@ -174,38 +174,40 @@ export function DashboardPage() {
               <h1 className="logo-text hidden sm:block">Mission Control</h1>
             </div>
 
-            {/* Stats */}
+            {/* Stats - Enhanced Design */}
             <div
               className="hidden md:flex items-center gap-6 ml-4 pl-6 border-l border-[--color-border]"
               role="status"
               aria-live="polite"
             >
-              <StatDisplay value={activeAgentsCount} label="Agents Active" />
-              <StatDisplay value={tasksInQueue} label="Tasks in Queue" />
+              <StatDisplay value={activeAgentsCount} label="Active Agents" color="success" />
+              <StatDisplay value={tasksInQueue} label="Tasks Pending" color="warning" />
             </div>
 
-            {/* Create Task Button */}
+            {/* Create Task Button - Premium Style */}
             <button
               onClick={() => setShowCreateTask(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[--color-accent-primary] text-black font-semibold text-sm rounded-lg hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[--color-accent-primary] hover:bg-[--color-accent-primary-hover] text-white font-semibold text-sm rounded-xl transition-all hover:scale-[1.02] hover:shadow-lg hover:shadow-[--color-accent-primary]/30 ml-2"
               aria-label="Create new task (Ctrl+N)"
               title="Create new task (Ctrl+N)"
             >
-              <span className="text-lg font-bold">+</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               <span className="hidden sm:inline">New Task</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-3 md:gap-4">
-            {/* Admin link */}
+          <div className="flex items-center gap-2 md:gap-3">
+            {/* Admin link - Premium */}
             {isAdmin && (
               <button
                 onClick={() => navigate("/admin")}
-                className="btn-ghost hidden sm:flex"
+                className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-[--color-bg-hover] transition-all"
               >
                 <svg
-                  width="14"
-                  height="14"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -228,9 +230,9 @@ export function DashboardPage() {
         </header>
 
         {/* Mobile Stats Bar */}
-        <div className="sm:hidden flex items-center justify-around py-2 bg-[--color-bg-card] border-b border-[--color-border]">
-          <StatDisplay value={activeAgentsCount} label="Active" />
-          <StatDisplay value={tasksInQueue} label="In Queue" />
+        <div className="md:hidden flex items-center justify-around py-3 bg-[--color-bg-card] border-b border-[--color-border]">
+          <StatDisplay value={activeAgentsCount} label="Active" color="success" />
+          <StatDisplay value={tasksInQueue} label="Pending" color="warning" />
         </div>
 
         {/* Content Area */}
@@ -290,15 +292,26 @@ export function DashboardPage() {
 interface StatDisplayProps {
   value: number;
   label: string;
+  color?: "default" | "success" | "warning" | "danger" | "info";
 }
 
-function StatDisplay({ value, label }: StatDisplayProps) {
+function StatDisplay({ value, label, color = "default" }: StatDisplayProps) {
+  const colorClasses = {
+    default: "text-[--color-text-primary]",
+    success: "text-[--color-accent-success]",
+    warning: "text-[--color-accent-warning]",
+    danger: "text-[--color-accent-danger]",
+    info: "text-[--color-accent-primary]",
+  };
+
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xl font-semibold text-[--color-text-primary]">
+    <div className="flex items-center gap-2.5">
+      <span className={`text-xl font-bold ${colorClasses[color]}`}>
         {value}
       </span>
-      <span className="text-xs text-[--color-text-muted]">{label}</span>
+      <span className="text-xs font-medium text-[--color-text-muted] uppercase tracking-wider">
+        {label}
+      </span>
     </div>
   );
 }
@@ -309,11 +322,11 @@ interface ClockProps {
 
 function Clock({ time }: ClockProps) {
   return (
-    <div className="text-right">
-      <div className="text-lg font-medium text-[--color-text-primary] font-mono">
+    <div className="text-right px-3 py-1.5 bg-[--color-bg-muted] rounded-xl">
+      <div className="text-lg font-bold text-[--color-text-primary] font-mono tracking-tight">
         {formatClockTime(time)}
       </div>
-      <div className="text-xs text-[--color-text-muted]">
+      <div className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-wider">
         {formatClockDate(time)}
       </div>
     </div>
@@ -322,9 +335,9 @@ function Clock({ time }: ClockProps) {
 
 function OnlineIndicator() {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 bg-[--color-bg-muted] rounded-lg">
-      <div className="status-dot online" />
-      <span className="text-xs font-medium text-[--color-status-working]">
+    <div className="flex items-center gap-2 px-3 py-1.5 bg-[--color-tag-green-bg] rounded-xl border border-[--color-tag-green-bg]">
+      <div className="w-2 h-2 rounded-full bg-[--color-accent-success] animate-pulse" />
+      <span className="text-xs font-bold text-[--color-accent-success] uppercase tracking-wider hidden sm:inline">
         Online
       </span>
     </div>
@@ -357,21 +370,21 @@ function KeyboardShortcutsModal({
       aria-labelledby="shortcuts-title"
     >
       <div
-        className="modal-content max-w-md"
+        className="modal-content max-w-md w-full mx-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="shortcuts-title" className="text-lg font-semibold">
+          <h2 id="shortcuts-title" className="modal-title">
             Keyboard Shortcuts
           </h2>
           <button
             onClick={onClose}
-            className="btn-ghost p-1"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[--color-text-muted] hover:text-[--color-text-primary] hover:bg-[--color-bg-hover] transition-all"
             aria-label="Close shortcuts help"
           >
             <svg
-              width="20"
-              height="20"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -381,20 +394,20 @@ function KeyboardShortcutsModal({
             </svg>
           </button>
         </div>
-        <div className="p-4 space-y-3">
+        <div className="p-6 space-y-4">
           {shortcuts.map((shortcut, index) => (
-            <div key={index} className="flex items-center justify-between">
-              <span className="text-[--color-text-secondary]">
+            <div key={index} className="flex items-center justify-between py-2">
+              <span className="text-[--color-text-secondary] text-sm">
                 {shortcut.description}
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 {shortcut.keys.map((key, i) => (
-                  <span key={i}>
-                    <kbd className="px-2 py-1 text-xs font-mono bg-[--color-bg-muted] border border-[--color-border] rounded">
+                  <span key={i} className="flex items-center">
+                    <kbd className="px-2.5 py-1.5 text-xs font-mono font-bold bg-[--color-bg-muted] border border-[--color-border] rounded-lg text-[--color-text-primary] shadow-sm">
                       {key}
                     </kbd>
                     {i < shortcut.keys.length - 1 && (
-                      <span className="mx-1 text-[--color-text-muted]">+</span>
+                      <span className="mx-1.5 text-[--color-text-muted]">+</span>
                     )}
                   </span>
                 ))}
@@ -402,10 +415,10 @@ function KeyboardShortcutsModal({
             </div>
           ))}
         </div>
-        <div className="p-4 border-t border-[--color-border] text-center">
+        <div className="p-4 border-t border-[--color-border] text-center bg-[--color-bg-hover]">
           <span className="text-sm text-[--color-text-muted]">
             Press{" "}
-            <kbd className="px-1.5 py-0.5 text-xs font-mono bg-[--color-bg-muted] border border-[--color-border] rounded">
+            <kbd className="px-2 py-1 text-xs font-mono font-bold bg-[--color-bg-muted] border border-[--color-border] rounded">
               Esc
             </kbd>{" "}
             to close

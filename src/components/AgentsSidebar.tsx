@@ -8,25 +8,25 @@ interface AgentsSidebarProps {
 
 // Status text mapping
 const STATUS_TEXT = {
-  active: "WORKING",
-  blocked: "BLOCKED",
-  idle: "STANDBY",
-  offline: "OFFLINE",
+  active: "Online",
+  blocked: "Blocked",
+  idle: "Standby",
+  offline: "Offline",
 } as const;
 
 // Level badge configuration
 const LEVEL_BADGES = {
   lead: {
-    label: "LEAD",
-    className: "bg-[--color-badge-lead-bg] text-[--color-badge-lead-text]",
+    label: "Lead",
+    className: "badge-lead",
   },
   specialist: {
     label: "SPC",
-    className: "bg-[--color-badge-spc-bg] text-[--color-badge-spc-text]",
+    className: "badge-spc",
   },
   intern: {
     label: "INT",
-    className: "bg-[--color-badge-int-bg] text-[--color-badge-int-text]",
+    className: "badge-int",
   },
 } as const;
 
@@ -65,20 +65,24 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
   ) => {
     const styles = {
       active: {
-        text: "text-[--color-status-working]",
-        dot: "bg-[--color-status-working]",
+        text: "text-[--color-accent-success]",
+        dot: "bg-[--color-accent-success]",
+        glow: "shadow-[--color-accent-success]/50",
       },
       blocked: {
-        text: "text-[--color-status-blocked]",
-        dot: "bg-[--color-status-blocked]",
+        text: "text-[--color-accent-danger]",
+        dot: "bg-[--color-accent-danger]",
+        glow: "shadow-[--color-accent-danger]/50",
       },
       idle: {
-        text: "text-[--color-status-standby]",
-        dot: "bg-[--color-status-standby]",
+        text: "text-[--color-accent-warning]",
+        dot: "bg-[--color-accent-warning]",
+        glow: "shadow-[--color-accent-warning]/50",
       },
       offline: {
         text: "text-[--color-text-muted]",
         dot: "bg-[--color-text-muted]",
+        glow: "",
       },
     };
     return styles[status];
@@ -123,26 +127,26 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
       aria-label="Agents list"
     >
       {/* Sidebar Header */}
-      <div className="p-4 border-b border-[--color-border]">
+      <div className="p-4 border-b border-[--color-border] bg-[--gradient-subtle]">
         <div className="flex items-center justify-between">
           <h2
-            className="text-sm font-semibold text-[--color-text-primary]"
+            className="text-sm font-bold text-[--color-text-primary] uppercase tracking-wider"
             id="agents-list-label"
           >
-            Agents
+            Team Agents
           </h2>
-          <span className="text-xs font-medium text-[--color-text-muted] bg-[--color-bg-muted] px-2 py-0.5 rounded-full">
+          <span className="text-xs font-bold text-[--color-text-muted] bg-[--color-bg-muted] px-2.5 py-1 rounded-full">
             {agents.length}
           </span>
         </div>
       </div>
 
       {/* Search Input */}
-      <div className="px-3 py-3">
+      <div className="px-3 py-3 border-b border-[--color-border-subtle]">
         <div className="relative">
           <svg
-            width="14"
-            height="14"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -158,7 +162,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="input pl-9 py-2 text-sm"
+            className="input pl-10 py-2.5 text-sm bg-[--color-bg-main]"
             aria-label="Search agents by name or role"
           />
         </div>
@@ -167,7 +171,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
       {/* Agents List */}
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto px-2 space-y-1"
+        className="flex-1 overflow-y-auto p-2 space-y-1"
         role="listbox"
         aria-labelledby="agents-list-label"
         aria-activedescendant={
@@ -177,8 +181,14 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
         }
       >
         {filteredAgents.length === 0 ? (
-          <div className="text-center py-8 text-[--color-text-sidebar-muted] text-sm">
-            No agents found
+          <div className="text-center py-10 px-4">
+            <div className="text-3xl mb-3 opacity-30">🔍</div>
+            <div className="text-sm text-[--color-text-muted]">
+              No agents found
+            </div>
+            <div className="text-xs text-[--color-text-muted] mt-1 opacity-60">
+              Try a different search
+            </div>
           </div>
         ) : (
           filteredAgents.map((agent, index) => {
@@ -201,6 +211,20 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
           })
         )}
       </div>
+
+      {/* Footer info */}
+      <div className="p-3 border-t border-[--color-border] text-center">
+        <div className="flex items-center justify-center gap-4 text-[10px] text-[--color-text-muted] uppercase tracking-wider">
+          <span className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[--color-accent-success]" />
+            {agents.filter(a => getAgentStatus(a) === 'active').length} Online
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[--color-accent-warning]" />
+            {agents.filter(a => getAgentStatus(a) === 'idle').length} Standby
+          </span>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -208,7 +232,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
 interface AgentListItemProps {
   agent: Agent;
   status: "active" | "blocked" | "idle" | "offline";
-  statusStyles: { text: string; dot: string };
+  statusStyles: { text: string; dot: string; glow: string };
   levelBadge: { label: string; className: string };
   isSelected?: boolean;
   isFocused?: boolean;
@@ -231,21 +255,19 @@ function AgentListItem({
       role="option"
       aria-selected={isSelected}
       aria-label={`${agent.name}, ${agent.role}, status: ${STATUS_TEXT[status]}`}
-      className={`agent-item w-full flex items-center gap-3 px-3 py-3 cursor-pointer text-left ${
-        isSelected ? "selected" : ""
-      } ${isFocused ? "bg-[--color-bg-hover]" : ""}`}
+      className={`agent-item w-full text-left ${isSelected ? "selected" : ""} ${isFocused ? "bg-[--color-bg-hover]" : ""}`}
     >
-      {/* Avatar */}
+      {/* Avatar with status indicator */}
       <div className="relative flex-shrink-0">
         <div
-          className="w-9 h-9 flex items-center justify-center text-lg bg-[--color-bg-muted] rounded-lg"
+          className="w-10 h-10 flex items-center justify-center text-lg rounded-xl bg-[--color-bg-muted] border border-[--color-border] shadow-sm"
           aria-hidden="true"
         >
           {agent.avatar_emoji}
         </div>
         {/* Status indicator */}
         <div
-          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[--color-bg-sidebar] ${statusStyles.dot} ${status === "active" ? "animate-pulse" : ""}`}
+          className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[2.5px] border-[--color-bg-sidebar] ${statusStyles.dot} ${status === "active" ? `shadow-sm ${statusStyles.glow}` : ""}`}
           aria-hidden="true"
         />
       </div>
@@ -253,22 +275,22 @@ function AgentListItem({
       {/* Info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
-          <span className="text-[--color-text-sidebar] font-medium text-sm truncate">
+          <span className="text-[--color-text-sidebar] font-semibold text-sm truncate">
             {agent.name}
           </span>
           <span
-            className={`text-[10px] px-1.5 py-0.5 font-medium rounded ${levelBadge.className}`}
+            className={`badge ${levelBadge.className}`}
             aria-label={`Level: ${levelBadge.label}`}
           >
             {levelBadge.label}
           </span>
         </div>
-        <div className="text-xs text-[--color-text-muted] truncate">
+        <div className="text-xs text-[--color-text-muted] truncate font-medium">
           {agent.role}
         </div>
         <div className="flex items-center gap-1.5 mt-1">
-          <div className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot}`} />
-          <span className={`text-[10px] ${statusStyles.text}`}>
+          <div className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot} ${status === "active" ? "animate-pulse" : ""}`} />
+          <span className={`text-[11px] font-medium ${statusStyles.text}`}>
             {STATUS_TEXT[status]}
           </span>
         </div>
@@ -276,3 +298,5 @@ function AgentListItem({
     </button>
   );
 }
+
+export default AgentsSidebar;

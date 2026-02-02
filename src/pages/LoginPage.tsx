@@ -1,10 +1,23 @@
 /**
- * Login page with email/password authentication.
- * Tactical command center aesthetic.
+ * Login page — Premium authentication experience
  */
 
 import { useState, FormEvent } from "react";
 import { useAuth } from "../stores/authStore";
+import { 
+  Shield, 
+  Mail, 
+  Lock, 
+  Eye, 
+  EyeOff, 
+  ArrowRight, 
+  Loader2,
+  AlertCircle,
+  X,
+  Activity,
+  Command,
+  CheckCircle2
+} from "lucide-react";
 
 interface LoginPageProps {
   onSwitchToRegister: () => void;
@@ -16,6 +29,7 @@ export function LoginPage({ onSwitchToRegister }: LoginPageProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -24,126 +38,182 @@ export function LoginPage({ onSwitchToRegister }: LoginPageProps) {
 
   return (
     <div className="min-h-screen bg-[--color-bg-main] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background grid effect */}
-      <div className="absolute inset-0 opacity-30">
+      {/* Animated Background */}
+      <div className="absolute inset-0">
+        {/* Gradient orbs */}
+        <div 
+          className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl animate-pulse"
+          style={{
+            background: 'radial-gradient(circle, rgba(99, 102, 241, 0.4) 0%, transparent 70%)',
+            animationDuration: '4s'
+          }}
+        />
+        <div 
+          className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full opacity-15 blur-3xl animate-pulse"
+          style={{
+            background: 'radial-gradient(circle, rgba(168, 85, 247, 0.4) 0%, transparent 70%)',
+            animationDuration: '5s',
+            animationDelay: '1s'
+          }}
+        />
+        
+        {/* Grid pattern */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 opacity-[0.02]"
           style={{
             backgroundImage: `
-              linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px)
+              linear-gradient(rgba(99, 102, 241, 0.5) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(99, 102, 241, 0.5) 1px, transparent 1px)
             `,
-            backgroundSize: '50px 50px'
+            backgroundSize: '60px 60px'
           }}
         />
       </div>
 
-      {/* Radial glow */}
-      <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full pointer-events-none"
-        style={{
-          background: 'radial-gradient(circle, rgba(0,240,255,0.08) 0%, transparent 70%)'
-        }}
-      />
-
-      <div className="w-full max-w-md relative z-10 animate-fade-in">
-        {/* Header */}
-        <div className="text-center mb-8">
-          {/* Logo */}
-          <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[--color-accent-primary] to-[--color-accent-secondary] flex items-center justify-center shadow-2xl" style={{ boxShadow: '0 0 40px rgba(0,240,255,0.4)' }}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-bg-main]">
-              <circle cx="12" cy="12" r="10"/>
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
-            </svg>
+      {/* Main Content */}
+      <div className="w-full max-w-md relative z-10">
+        {/* Logo & Header */}
+        <div className="text-center mb-8 animate-fade-in">
+          {/* Animated Logo */}
+          <div className="relative inline-block mb-6">
+            <div 
+              className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center relative"
+              style={{
+                background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                boxShadow: '0 20px 60px rgba(99, 102, 241, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1) inset'
+              }}
+            >
+              <Shield className="w-10 h-10 text-white" />
+              
+              {/* Glow effect */}
+              <div 
+                className="absolute -inset-4 rounded-3xl -z-10 opacity-50 blur-2xl animate-pulse"
+                style={{ 
+                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.5), rgba(168, 85, 247, 0.3))',
+                  animationDuration: '3s'
+                }}
+              />
+            </div>
+            
+            {/* Orbiting dots */}
+            <div className="absolute inset-0 -m-4">
+              <div className="absolute top-0 left-1/2 w-2 h-2 bg-[--color-accent-primary] rounded-full animate-spin" style={{ transformOrigin: '50% 40px', animationDuration: '8s' }} />
+              <div className="absolute top-0 left-1/2 w-1.5 h-1.5 bg-[--color-accent-secondary] rounded-full animate-spin" style={{ transformOrigin: '50% 48px', animationDuration: '12s', animationDirection: 'reverse' }} />
+            </div>
           </div>
 
-          <h1 className="logo-text text-2xl mb-2">MISSION CONTROL</h1>
-          <p className="tactical-label text-[--color-text-muted]">
-            SECURE ACCESS TERMINAL
+          <h1 className="text-3xl font-bold text-[--color-text-primary] mb-2 tracking-tight">
+            Mission Control
+          </h1>
+          <p className="text-[--color-text-secondary] text-sm flex items-center justify-center gap-2">
+            <Command className="w-4 h-4" />
+            AI Agent Team Coordination System
           </p>
         </div>
 
         {/* Login Card */}
-        <div className="glass-card rounded-xl p-8 shadow-2xl border-[--color-border-glow]">
+        <div 
+          className="rounded-2xl p-8 animate-slide-up"
+          style={{
+            background: 'rgba(17, 19, 24, 0.8)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset'
+          }}
+        >
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Error Message */}
             {error && (
-              <div className="bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] text-[--color-accent-danger] px-4 py-3 rounded-lg text-sm flex items-center justify-between animate-fade-in">
-                <div className="flex items-center gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10"/>
-                    <path d="M12 8v4M12 16h.01"/>
-                  </svg>
-                  <span className="mono text-xs">{error}</span>
-                </div>
+              <div 
+                className="px-4 py-3 rounded-xl text-sm flex items-center gap-3 animate-fade-in"
+                style={{
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.2)',
+                  color: '#ef4444'
+                }}
+              >
+                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                <span className="flex-1">{error}</span>
                 <button
                   type="button"
                   onClick={clearError}
-                  className="text-[--color-accent-danger] hover:opacity-70 transition-opacity"
+                  className="hover:opacity-70 transition-opacity"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 6L6 18M6 6l12 12"/>
-                  </svg>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {/* Email Field */}
-            <div>
+            <div className="relative">
               <label
                 htmlFor="email"
-                className="tactical-label block mb-2"
+                className="block text-xs font-bold text-[--color-text-secondary] uppercase tracking-wider mb-2"
               >
-                EMAIL ADDRESS
+                Email Address
               </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="operator@mission.control"
-                required
-                autoComplete="email"
-                className="input"
-              />
+              <div className="relative group">
+                <div 
+                  className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors duration-200 ${
+                    focusedField === 'email' ? 'text-[--color-accent-primary]' : 'text-[--color-text-muted]'
+                  }`}
+                >
+                  <Mail className="w-5 h-5" />
+                </div>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="operator@mission.control"
+                  required
+                  autoComplete="email"
+                  className="w-full pl-12 pr-4 py-3.5 bg-[--color-bg-main] border border-[--color-border] rounded-xl text-[--color-text-primary] placeholder:text-[--color-text-muted] transition-all duration-200 focus:outline-none focus:border-[--color-accent-primary] focus:ring-2 focus:ring-[--color-accent-primary]/20"
+                />
+                {email && (
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[--color-accent-success]">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Password Field */}
-            <div>
+            <div className="relative">
               <label
                 htmlFor="password"
-                className="tactical-label block mb-2"
+                className="block text-xs font-bold text-[--color-text-secondary] uppercase tracking-wider mb-2"
               >
-                PASSWORD
+                Password
               </label>
-              <div className="relative">
+              <div className="relative group">
+                <div 
+                  className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors duration-200 ${
+                    focusedField === 'password' ? 'text-[--color-accent-primary]' : 'text-[--color-text-muted]'
+                  }`}
+                >
+                  <Lock className="w-5 h-5" />
+                </div>
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="••••••••••••"
                   required
                   autoComplete="current-password"
-                  className="input pr-10"
+                  className="w-full pl-12 pr-12 py-3.5 bg-[--color-bg-main] border border-[--color-border] rounded-xl text-[--color-text-primary] placeholder:text-[--color-text-muted] transition-all duration-200 focus:outline-none focus:border-[--color-accent-primary] focus:ring-2 focus:ring-[--color-accent-primary]/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[--color-text-muted] hover:text-[--color-accent-primary] transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[--color-text-muted] hover:text-[--color-accent-primary] transition-colors"
                 >
-                  {showPassword ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                      <line x1="1" y1="1" x2="23" y2="23"/>
-                    </svg>
-                  ) : (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                      <circle cx="12" cy="12" r="3"/>
-                    </svg>
-                  )}
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
             </div>
@@ -152,21 +222,21 @@ export function LoginPage({ onSwitchToRegister }: LoginPageProps) {
             <button
               type="submit"
               disabled={isLoading}
-              className="btn-primary w-full py-3 text-sm"
+              className="w-full py-4 px-4 rounded-xl font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2 group"
+              style={{
+                background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                boxShadow: '0 10px 30px rgba(99, 102, 241, 0.4)'
+              }}
             >
               {isLoading ? (
                 <>
-                  <LoadingSpinner />
-                  <span>AUTHENTICATING...</span>
+                  <Loader2 className="animate-spin h-5 w-5" />
+                  <span>Authenticating...</span>
                 </>
               ) : (
                 <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                    <polyline points="10 17 15 12 10 7"/>
-                    <line x1="15" y1="12" x2="3" y2="12"/>
-                  </svg>
-                  <span>ACCESS SYSTEM</span>
+                  <span>Sign In</span>
+                  <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
                 </>
               )}
             </button>
@@ -178,61 +248,47 @@ export function LoginPage({ onSwitchToRegister }: LoginPageProps) {
               <div className="w-full border-t border-[--color-border]" />
             </div>
             <div className="relative flex justify-center">
-              <span className="px-3 bg-[--color-bg-card] tactical-label text-[--color-text-muted]">
-                OR
+              <span 
+                className="px-3 text-[11px] font-bold uppercase tracking-wider"
+                style={{ 
+                  backgroundColor: 'rgba(17, 19, 24, 0.8)',
+                  color: 'var(--color-text-muted)'
+                }}
+              >
+                Or
               </span>
             </div>
           </div>
 
           {/* Register Link */}
-          <p className="text-center text-sm text-[--color-text-secondary]">
-            <span className="mono text-xs">NEW OPERATOR? </span>
+          <p className="text-center text-sm">
+            <span className="text-[--color-text-secondary]">New operator? </span>
             <button
               type="button"
               onClick={onSwitchToRegister}
-              className="text-[--color-accent-primary] hover:text-[--color-accent-secondary] font-semibold mono text-xs transition-colors hover-glow"
+              className="font-bold text-[--color-accent-primary] hover:text-[--color-accent-primary-hover] transition-colors inline-flex items-center gap-1"
             >
-              REQUEST ACCESS
+              Request Access
+              <ArrowRight className="w-4 h-4" />
             </button>
           </p>
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-6">
-          <p className="tactical-label text-[--color-text-muted]">
-            AI AGENT TEAM COORDINATION SYSTEM
-          </p>
-          <div className="flex items-center justify-center gap-2 mt-2">
+        <div className="text-center mt-8">
+          <div className="flex items-center justify-center gap-2">
             <div className="w-2 h-2 rounded-full bg-[--color-accent-success] animate-pulse" />
-            <span className="mono text-[10px] text-[--color-accent-success]">SYSTEMS ONLINE</span>
+            <span className="text-xs font-bold text-[--color-accent-success] uppercase tracking-wider">
+              All Systems Operational
+            </span>
           </div>
+          <p className="text-[10px] text-[--color-text-muted] mt-3 uppercase tracking-widest flex items-center justify-center gap-2">
+            <Activity className="w-3 h-3" />
+            Secure Connection · v2.0.0
+          </p>
         </div>
       </div>
     </div>
-  );
-}
-
-function LoadingSpinner() {
-  return (
-    <svg
-      className="animate-spin h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
   );
 }
 
