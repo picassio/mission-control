@@ -83,12 +83,93 @@ async function listTasks() {
   }
 }
 
+async function createTask() {
+  const title = getArg('title');
+  const description = getArg('description') || getArg('desc');
+  const priority = getArg('priority') || 'medium';
+  const assigneeName = getArg('assignee') || getArg('assign');
+  const tagsStr = getArg('tags');
+  const status = getArg('status') || 'inbox';
+  
+  if (!title) {
+    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--tags <tags>] [--status <status>]');
+    console.error('\nPriorities: low, medium, high, critical');
+    console.error('Statuses: inbox, assigned, in_progress, review, done, blocked');
+    process.exit(1);
+  }
+  
+  const validPriorities = ['low', 'medium', 'high', 'critical'];
+  if (!validPriorities.includes(priority)) {
+    console.error(`Invalid priority. Must be one of: ${validPriorities.join(', ')}`);
+    process.exit(1);
+  }
+  
+  const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+  if (!validStatuses.includes(status)) {
+    console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+    process.exit(1);
+  }
+  
+  let assigneeIds: string[] = [];
+  let finalStatus = status;
+  
+  if (assigneeName) {
+    // Support comma-separated assignees
+    const assigneeNames = assigneeName.split(',').map(n => n.trim());
+    for (const name of assigneeNames) {
+      try {
+        const agent = await getAgentByName(name);
+        assigneeIds.push(agent.id);
+      } catch {
+        console.error(`Warning: Agent not found: ${name}`);
+      }
+    }
+    // Auto-set status to 'assigned' if assignees provided and status is 'inbox'
+    if (assigneeIds.length > 0 && status === 'inbox') {
+      finalStatus = 'assigned';
+    }
+  }
+  
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()) : [];
+  
+  const { data, error } = await supabase
+    .from('tasks')
+    .insert({
+      title,
+      description: description || null,
+      priority,
+      status: finalStatus,
+      assignee_ids: assigneeIds.length > 0 ? assigneeIds : null,
+      tags: tags.length > 0 ? tags : null,
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  
+  console.log(`✅ Task created: ${data.title}`);
+  console.log(`   ID: ${data.id}`);
+  console.log(`   Status: ${data.status}`);
+  console.log(`   Priority: ${data.priority}`);
+  if (assigneeIds.length > 0) {
+    console.log(`   Assignees: ${assigneeName}`);
+  }
+  if (tags.length > 0) {
+    console.log(`   Tags: ${tags.join(', ')}`);
+  }
+}
+
 async function getTask() {
   const taskId = args[1];
   const newStatus = getArg('status');
   
-  if (!taskId) {
+  if (!taskId || taskId === 'create') {
+    if (taskId === 'create') {
+      await createTask();
+      return;
+    }
     console.error('Usage: mc task <task-id> [--status <status>]');
+    console.error('       mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>]');
     process.exit(1);
   }
   
@@ -423,6 +504,8 @@ Mission Control CLI (mc)
 TASK COMMANDS:
   mc tasks [--mine] [--agent <name>]      List tasks
   mc task <id> [--status <status>]        Get or update a task
+  mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>]
+                                          Create a new task
 
 MESSAGE COMMANDS:
   mc message --task <id> --content <text> [--agent <name>]
@@ -448,8 +531,13 @@ TASK STATUSES:
 DOCUMENT TYPES:
   deliverable, research, protocol, draft, reference, template
 
+TASK PRIORITIES:
+  low, medium, high, critical
+
 EXAMPLES:
   mc tasks --mine --agent friday
+  mc task create --title "Fix login bug" --priority high --assignee friday
+  mc task create --title "Research AI trends" --desc "Find latest papers" --assignee vision,shuri --tags research,ai
   mc task abc-123 --status in_progress
   mc message --task abc-123 --content "Done!" --agent friday
   mc doc create --title "Research Report" --content "..." --type research --agent vision
