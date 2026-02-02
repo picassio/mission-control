@@ -3,6 +3,7 @@
  * Shows detailed information about an agent when clicked in the sidebar
  */
 
+import { useEffect } from "react";
 import type { Agent } from "../lib/database.types";
 import { formatDateTime } from "../lib/utils";
 
@@ -28,10 +29,24 @@ export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
   const statusInfo = STATUS_LABELS[agent.status] || STATUS_LABELS.offline;
   const levelInfo = LEVEL_LABELS[agent.level] || LEVEL_LABELS.specialist;
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="agent-modal-title"
     >
       <div
         className="bg-[--color-bg-card] rounded-xl w-full max-w-md overflow-hidden"
@@ -44,7 +59,7 @@ export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
               {agent.avatar_emoji}
             </div>
             <div>
-              <h2 className="text-xl font-bold text-[--color-text-primary]">
+              <h2 id="agent-modal-title" className="text-xl font-bold text-[--color-text-primary]">
                 {agent.name}
               </h2>
               <p className="text-sm text-[--color-text-secondary]">
@@ -55,8 +70,9 @@ export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
           <button
             onClick={onClose}
             className="p-2 hover:bg-[--color-bg-muted] rounded-lg transition-colors"
+            aria-label="Close agent details"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
