@@ -220,26 +220,17 @@ function QueueHeader({
   hasActiveFilters,
 }: QueueHeaderProps) {
   return (
-    <div className="px-6 py-4 border-b border-[--color-border] bg-[--color-bg-card] relative">
+    <div className="px-4 py-3 border-b border-[--color-border] bg-[--color-bg-card]">
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="text-[--color-accent-primary]"
-          >
-            <rect x="3" y="3" width="7" height="7" />
-            <rect x="14" y="3" width="7" height="7" />
-            <rect x="14" y="14" width="7" height="7" />
-            <rect x="3" y="14" width="7" height="7" />
-          </svg>
-          <h2 className="tactical-label text-[--color-text-secondary]">
-            MISSION QUEUE
+        <div className="flex items-center gap-4">
+          <h2 className="text-sm font-semibold text-[--color-text-primary]">
+            Tasks
           </h2>
+          <div className="flex items-center gap-3 text-xs text-[--color-text-muted]">
+            <span>{activeTasks} active</span>
+            <span>·</span>
+            <span>{totalTasks} total</span>
+          </div>
         </div>
 
         {/* Search */}
@@ -251,11 +242,11 @@ function QueueHeader({
               stroke="currentColor"
               viewBox="0 0 24 24"
             >
+              <circle cx="11" cy="11" r="7" strokeWidth={2} />
               <path
                 strokeLinecap="round"
-                strokeLinejoin="round"
                 strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                d="M21 21l-4.35-4.35"
               />
             </svg>
             <input
@@ -263,20 +254,29 @@ function QueueHeader({
               placeholder="Search tasks..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-sm bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:outline-none focus:border-[--color-accent-primary] placeholder:text-[--color-text-muted]"
+              className="input pl-10 py-2 text-sm"
+              style={{ fontFamily: "var(--font-mono)" }}
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Filter Toggle */}
+        <div className="flex items-center gap-2">
+          {/* Filter Toggle - Tactical style */}
           <button
             onClick={onToggleFilters}
-            className={`p-2 rounded-lg transition-colors ${
+            className={`relative p-2 transition-all border ${
               showFilters || hasActiveFilters
-                ? "bg-[--color-accent-primary]/20 text-[--color-accent-primary]"
-                : "hover:bg-[--color-bg-muted] text-[--color-text-muted]"
+                ? "bg-[--color-accent-primary] text-[--color-bg-main] border-[--color-accent-primary]"
+                : "bg-transparent text-[--color-text-muted] hover:text-[--color-accent-primary] hover:border-[--color-accent-primary] border-[--color-border]"
             }`}
+            style={{
+              clipPath:
+                "polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px)",
+              boxShadow:
+                showFilters || hasActiveFilters
+                  ? "var(--glow-primary)"
+                  : "none",
+            }}
             title="Toggle filters"
           >
             <svg
@@ -292,30 +292,20 @@ function QueueHeader({
                 d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
               />
             </svg>
-            {hasActiveFilters && (
-              <span className="absolute -top-1 -right-1 w-2 h-2 bg-[--color-accent-primary] rounded-full" />
+            {hasActiveFilters && !showFilters && (
+              <span
+                className="absolute -top-1 -right-1 w-2 h-2 bg-[--color-accent-warning]"
+                style={{
+                  clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
+                }}
+              />
             )}
           </button>
-
-          {/* Stats */}
-          <div className="flex items-center gap-2">
-            <span className="mono text-xs text-[--color-text-muted]">
-              {totalTasks}
-            </span>
-            <span className="tactical-label">TOTAL</span>
-          </div>
-          <div className="flex items-center gap-2 px-2 py-1 rounded bg-[rgba(0,240,255,0.08)] border border-[rgba(0,240,255,0.15)]">
-            <span className="mono text-sm font-semibold text-[--color-accent-primary]">
-              {activeTasks}
-            </span>
-            <span className="tactical-label text-[--color-accent-primary]">
-              ACTIVE
-            </span>
-          </div>
         </div>
       </div>
-      {/* Accent line */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[--color-accent-primary] to-transparent opacity-30" />
+
+      {/* Data bar */}
+      <div className="data-bar mt-3" />
     </div>
   );
 }
@@ -346,39 +336,51 @@ function FiltersPanel({
   ];
 
   return (
-    <div className="px-6 py-3 border-b border-[--color-border] bg-[--color-bg-muted]/50 flex items-center gap-4 flex-wrap">
+    <div className="px-5 py-3 border-b border-[--color-border] bg-[--color-bg-elevated] flex items-center gap-5 flex-wrap animate-fade-in">
       {/* Priority Filter */}
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-[--color-text-muted]">Priority:</span>
+      <div className="flex items-center gap-3">
+        <span className="tactical-label text-[9px]">PRIORITY</span>
         <div className="flex gap-1">
           {priorities.map((p) => (
             <button
               key={p}
               onClick={() => onPriorityChange(p)}
-              className={`px-2 py-1 text-xs rounded transition-colors ${
+              className={`px-2.5 py-1 text-[9px] tracking-widest transition-all ${
                 priorityFilter === p
                   ? "bg-[--color-accent-primary] text-[--color-bg-main]"
-                  : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-border]"
+                  : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:text-[--color-accent-primary] hover:border-[--color-accent-primary] border border-[--color-border]"
               }`}
+              style={{
+                fontFamily: "var(--font-mono)",
+                clipPath:
+                  "polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)",
+                boxShadow:
+                  priorityFilter === p ? "var(--glow-primary)" : "none",
+              }}
             >
-              {p === "all" ? "All" : p.charAt(0).toUpperCase() + p.slice(1)}
+              {p === "all" ? "ALL" : p.toUpperCase()}
             </button>
           ))}
         </div>
       </div>
 
       {/* Assignee Filter */}
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-[--color-text-muted]">Assignee:</span>
+      <div className="flex items-center gap-3">
+        <span className="tactical-label text-[9px]">OPERATIVE</span>
         <select
           value={assigneeFilter}
           onChange={(e) => onAssigneeChange(e.target.value)}
-          className="px-2 py-1 text-xs bg-[--color-bg-muted] border border-[--color-border] rounded focus:outline-none focus:border-[--color-accent-primary]"
+          className="px-3 py-1.5 text-[11px] tracking-wide bg-[--color-bg-muted] border border-[--color-border] focus:outline-none focus:border-[--color-accent-primary] text-[--color-text-primary]"
+          style={{
+            fontFamily: "var(--font-mono)",
+            clipPath:
+              "polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px)",
+          }}
         >
-          <option value="all">All Agents</option>
+          <option value="all">ALL OPERATIVES</option>
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
-              {agent.avatar_emoji} {agent.name}
+              {agent.avatar_emoji} {agent.name.toUpperCase()}
             </option>
           ))}
         </select>
@@ -387,9 +389,14 @@ function FiltersPanel({
       {/* Clear Filters */}
       <button
         onClick={onClearFilters}
-        className="ml-auto text-xs text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors"
+        className="ml-auto text-[9px] tracking-widest text-[--color-text-muted] hover:text-[--color-accent-danger] transition-colors px-3 py-1.5 border border-transparent hover:border-[--color-accent-danger]"
+        style={{
+          fontFamily: "var(--font-mono)",
+          clipPath:
+            "polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)",
+        }}
       >
-        Clear filters
+        CLEAR
       </button>
     </div>
   );

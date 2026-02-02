@@ -114,26 +114,31 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-task-title"
     >
       <div
-        className="bg-[--color-bg-card] rounded-lg border border-[--color-border] w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        className="modal-content w-full max-w-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[--color-border]">
-          <h2 id="create-task-title" className="text-lg font-semibold">
-            Create New Task
-          </h2>
+        <div className="modal-header flex items-center justify-between">
+          <div>
+            <h2 id="create-task-title" className="section-title text-sm">
+              NEW MISSION
+            </h2>
+            <span className="tactical-label text-[8px] opacity-60">
+              CREATE TASK ENTRY
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowTemplates(true)}
-              className="px-3 py-1.5 text-xs bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors flex items-center gap-1.5"
+              className="btn-secondary px-3 py-1.5 text-xs"
               title="Use a template"
             >
               <svg
@@ -153,9 +158,18 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
             </button>
             <button
               onClick={onClose}
-              className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors p-1"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[--color-text-muted] hover:text-[--color-text-primary] hover:bg-[--color-bg-muted] transition-all"
             >
-              ✕
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -168,18 +182,24 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {/* Error */}
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-md text-sm">
+            <div
+              className="bg-[rgba(217,112,112,0.1)] border border-[rgba(217,112,112,0.3)] text-[--color-accent-danger] px-4 py-3 rounded-lg text-sm"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
               {error}
             </div>
           )}
 
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium mb-1">
-              Title <span className="text-red-500">*</span>
+            <label
+              className="block text-sm font-medium mb-2 text-[--color-text-primary]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
+              Title <span className="text-[--color-accent-danger]">*</span>
             </label>
             <input
               type="text"
@@ -187,15 +207,16 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter task title"
               required
-              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
-                       text-[--color-text-primary] placeholder-[--color-text-muted]
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="input"
             />
           </div>
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium mb-1">
+            <label
+              className="block text-sm font-medium mb-2 text-[--color-text-primary]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
               Description
             </label>
             <textarea
@@ -203,27 +224,34 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Enter task description"
               rows={3}
-              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
-                       text-[--color-text-primary] placeholder-[--color-text-muted]
-                       focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              className="input resize-none"
             />
           </div>
 
           {/* Priority */}
           <div>
-            <label className="block text-sm font-medium mb-1">Priority</label>
+            <label
+              className="block text-sm font-medium mb-2 text-[--color-text-primary]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
+              Priority
+            </label>
             <div className="flex gap-2">
               {(["low", "medium", "high", "urgent"] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setPriority(p)}
-                  className={`px-3 py-1 rounded-md text-sm capitalize transition-colors
+                  className={`px-4 py-2 rounded-lg text-sm capitalize transition-all font-medium
                     ${
                       priority === p
-                        ? "bg-blue-600 text-white"
-                        : "bg-[--color-bg-main] text-[--color-text-secondary] hover:bg-[--color-border]"
+                        ? "bg-[--color-accent-primary] text-[--color-bg-main]"
+                        : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-bg-hover] border border-[--color-border]"
                     }`}
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    boxShadow: priority === p ? "var(--glow-primary)" : "none",
+                  }}
                 >
                   {p}
                 </button>
@@ -233,26 +261,40 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
 
           {/* Assignees */}
           <div>
-            <label className="block text-sm font-medium mb-1">Assign to</label>
+            <label
+              className="block text-sm font-medium mb-2 text-[--color-text-primary]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
+              Assign to
+            </label>
             <div className="flex flex-wrap gap-2">
               {agents?.map((agent) => (
                 <button
                   key={agent.id}
                   type="button"
                   onClick={() => handleAssigneeToggle(agent.id)}
-                  className={`px-3 py-1 rounded-full text-sm flex items-center gap-1 transition-colors
+                  className={`px-3 py-2 rounded-xl text-sm flex items-center gap-2 transition-all
                     ${
                       assigneeIds.includes(agent.id)
-                        ? "bg-blue-600 text-white"
-                        : "bg-[--color-bg-main] text-[--color-text-secondary] hover:bg-[--color-border]"
+                        ? "bg-[--color-accent-primary] text-[--color-bg-main]"
+                        : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-bg-hover] border border-[--color-border]"
                     }`}
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    boxShadow: assigneeIds.includes(agent.id)
+                      ? "var(--glow-primary)"
+                      : "none",
+                  }}
                 >
                   <span>{agent.avatar_emoji}</span>
                   <span>{agent.name}</span>
                 </button>
               ))}
               {!agents?.length && (
-                <span className="text-sm text-[--color-text-muted]">
+                <span
+                  className="text-sm text-[--color-text-muted]"
+                  style={{ fontFamily: "var(--font-mono)" }}
+                >
                   No agents available
                 </span>
               )}
@@ -261,33 +303,27 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
 
           {/* Tags */}
           <div>
-            <label className="block text-sm font-medium mb-1">Tags</label>
+            <label
+              className="block text-sm font-medium mb-2 text-[--color-text-primary]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
+              Tags
+            </label>
             <input
               type="text"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
               placeholder="bug, feature, urgent (comma separated)"
-              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
-                       text-[--color-text-primary] placeholder-[--color-text-muted]
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="input"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 justify-end pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-[--color-text-secondary] hover:text-[--color-text-primary] transition-colors"
-            >
+          <div className="flex gap-3 justify-end pt-4 border-t border-[--color-border] mt-6">
+            <button type="button" onClick={onClose} className="btn-secondary">
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={isCreating}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 
-                       disabled:bg-blue-400 transition-colors flex items-center gap-2"
-            >
+            <button type="submit" disabled={isCreating} className="btn-primary">
               {isCreating ? (
                 <>
                   <Spinner size="sm" />

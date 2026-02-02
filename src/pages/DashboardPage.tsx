@@ -154,24 +154,24 @@ export function DashboardPage() {
               </svg>
             </button>
 
-            {/* Logo */}
+            {/* Logo - Clean Modern */}
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[--color-accent-primary] to-[--color-accent-secondary] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[--color-accent-primary] flex items-center justify-center">
                 <svg
-                  width="16"
-                  height="16"
+                  width="18"
+                  height="18"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.5"
-                  className="text-[--color-bg-main]"
+                  className="text-black"
                 >
                   <circle cx="12" cy="12" r="10" />
                   <circle cx="12" cy="12" r="3" />
                   <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
                 </svg>
               </div>
-              <h1 className="logo-text hidden sm:block">MISSION CONTROL</h1>
+              <h1 className="logo-text hidden sm:block">Mission Control</h1>
             </div>
 
             {/* Stats */}
@@ -303,9 +303,11 @@ interface StatDisplayProps {
 
 function StatDisplay({ value, label }: StatDisplayProps) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="stat-value">{value}</span>
-      <span className="stat-label">{label}</span>
+    <div className="flex items-center gap-2">
+      <span className="text-xl font-semibold text-[--color-text-primary]">
+        {value}
+      </span>
+      <span className="text-xs text-[--color-text-muted]">{label}</span>
     </div>
   );
 }
@@ -316,19 +318,23 @@ interface ClockProps {
 
 function Clock({ time }: ClockProps) {
   return (
-    <div className="text-right px-3 py-1 rounded-lg bg-[--color-bg-muted] border border-[--color-border]">
-      <div className="clock-time">{formatClockTime(time)}</div>
-      <div className="clock-date">{formatClockDate(time)}</div>
+    <div className="text-right">
+      <div className="text-lg font-medium text-[--color-text-primary] font-mono">
+        {formatClockTime(time)}
+      </div>
+      <div className="text-xs text-[--color-text-muted]">
+        {formatClockDate(time)}
+      </div>
     </div>
   );
 }
 
 function OnlineIndicator() {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-[rgba(0,240,255,0.08)] border border-[rgba(0,240,255,0.2)]">
+    <div className="flex items-center gap-2 px-3 py-1.5 bg-[--color-bg-muted] rounded-lg">
       <div className="status-dot online" />
-      <span className="hidden sm:inline mono text-xs font-semibold tracking-wider text-[--color-status-online]">
-        ONLINE
+      <span className="text-xs font-medium text-[--color-status-working]">
+        Online
       </span>
     </div>
   );

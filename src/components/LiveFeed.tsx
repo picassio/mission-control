@@ -29,9 +29,10 @@ export function LiveFeed() {
 
   const agentFilters = ["All", ...(agents?.map((a) => a.name) || [])];
 
-  const filteredFeed = selectedAgent && selectedAgent !== "All"
-    ? feed.filter((a) => a.actor?.name === selectedAgent)
-    : feed;
+  const filteredFeed =
+    selectedAgent && selectedAgent !== "All"
+      ? feed.filter((a) => a.actor?.name === selectedAgent)
+      : feed;
 
   return (
     <div
@@ -53,11 +54,21 @@ export function LiveFeed() {
         ) : filteredFeed.length === 0 ? (
           <div className="text-center py-12 px-4">
             <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[--color-bg-muted] flex items-center justify-center">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-text-muted]">
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="text-[--color-text-muted]"
+              >
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
               </svg>
             </div>
-            <div className="mono text-xs text-[--color-text-muted] tracking-wide">NO ACTIVITY</div>
+            <div className="mono text-xs text-[--color-text-muted] tracking-wide">
+              NO ACTIVITY
+            </div>
           </div>
         ) : (
           filteredFeed.map((activity, index) => (
@@ -66,7 +77,7 @@ export function LiveFeed() {
               className="animate-fade-in opacity-0"
               style={{
                 animationDelay: `${index * 0.02}s`,
-                animationFillMode: 'forwards'
+                animationFillMode: "forwards",
               }}
             >
               <FeedItem activity={activity} />
@@ -108,13 +119,12 @@ function FeedHeader({
   onAgentSelect,
 }: FeedHeaderProps) {
   return (
-    <div className="px-4 py-4 border-b border-[--color-border] relative">
+    <div className="px-4 py-3 border-b border-[--color-border]">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-accent-success]">
-            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-          </svg>
-          <h2 className="tactical-label text-[--color-text-secondary]">LIVE FEED</h2>
+          <h2 className="text-sm font-semibold text-[--color-text-primary]">
+            Activity
+          </h2>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-[--color-accent-success] animate-pulse" />
@@ -128,20 +138,16 @@ function FeedHeader({
           <button
             key={name}
             onClick={() => onAgentSelect(name === "All" ? null : name)}
-            className={`px-2.5 py-1 mono text-[10px] font-semibold tracking-wide rounded transition-all ${
+            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors ${
               selectedAgent === name || (name === "All" && !selectedAgent)
-                ? "bg-[--color-accent-primary] text-[--color-bg-main] shadow-lg"
-                : "bg-[--color-bg-muted] text-[--color-text-muted] hover:text-[--color-text-secondary] hover:bg-[--color-bg-hover] border border-[--color-border]"
+                ? "bg-[--color-accent-primary] text-black"
+                : "bg-[--color-bg-muted] text-[--color-text-muted] hover:bg-[--color-bg-hover]"
             }`}
-            style={selectedAgent === name || (name === "All" && !selectedAgent) ? { boxShadow: '0 0 12px rgba(0,240,255,0.4)' } : {}}
           >
-            {name.toUpperCase()}
+            {name}
           </button>
         ))}
       </div>
-
-      {/* Accent line */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-[--color-accent-success] via-transparent to-transparent opacity-40" />
     </div>
   );
 }
@@ -153,7 +159,7 @@ interface FeedItemProps {
     message: string;
     timestamp: string;
     actor: {
-      type: 'agent' | 'user';
+      type: "agent" | "user";
       name: string;
       emoji?: string;
       avatar?: string | null;
@@ -170,17 +176,22 @@ function FeedItem({ activity }: FeedItemProps) {
     const actorName = activity.actor?.name;
 
     if (actorName && msg.toLowerCase().includes(actorName.toLowerCase())) {
-      const parts = msg.split(new RegExp(`(${actorName})`, 'i'));
+      const parts = msg.split(new RegExp(`(${actorName})`, "i"));
       return (
         <>
-          {parts.map((part, i) => 
+          {parts.map((part, i) =>
             part.toLowerCase() === actorName.toLowerCase() ? (
-              <span key={i} className="font-semibold text-[--color-text-primary]">
+              <span
+                key={i}
+                className="font-semibold text-[--color-accent-primary]"
+              >
                 {part}
               </span>
             ) : (
-              <span key={i} className="text-[--color-text-secondary]">{part}</span>
-            )
+              <span key={i} className="text-[--color-text-secondary]">
+                {part}
+              </span>
+            ),
           )}
         </>
       );
@@ -190,10 +201,13 @@ function FeedItem({ activity }: FeedItemProps) {
   };
 
   return (
-    <div className="flex gap-3">
-      <div className="text-sm w-5 flex-shrink-0">{icon}</div>
+    <div className="feed-item">
+      <div className="feed-icon">{icon}</div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm leading-relaxed">
+        <p
+          className="text-[13px] leading-relaxed"
+          style={{ fontFamily: "var(--font-body)" }}
+        >
           {activity.task && (
             <span className="font-semibold text-[--color-text-primary]">
               {activity.task.title}{" "}
@@ -201,8 +215,8 @@ function FeedItem({ activity }: FeedItemProps) {
           )}
           {formatMessage()}
         </p>
-        <p className="text-xs text-[--color-text-muted] mt-1">
-          {formatTime(new Date(activity.timestamp).getTime())}
+        <p className="tactical-label text-[9px] mt-1 opacity-50">
+          T+{formatTime(new Date(activity.timestamp).getTime())}
         </p>
       </div>
     </div>
