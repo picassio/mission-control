@@ -670,7 +670,14 @@ async function handleSyncOne(req: Request): Promise<Response> {
   }
 }
 
-async function handleSyncSkills(): Promise<Response> {
+// Core skills sync logic (reusable)
+async function syncSkillsFromOpenClaw(): Promise<{
+  success: boolean;
+  total: number;
+  synced: number;
+  errors: number;
+  error?: string;
+}> {
   try {
     const { stdout } = await execAsync("openclaw skills list --json", {
       timeout: 30000,
@@ -707,15 +714,24 @@ async function handleSyncSkills(): Promise<Response> {
       }
     }
 
-    return Response.json({
-      success: true,
-      total: skills.length,
-      synced,
-      errors,
-    });
+    return { success: true, total: skills.length, synced, errors };
   } catch (err) {
-    return Response.json({ error: (err as Error).message }, { status: 500 });
+    return {
+      success: false,
+      total: 0,
+      synced: 0,
+      errors: 0,
+      error: (err as Error).message,
+    };
   }
+}
+
+async function handleSyncSkills(): Promise<Response> {
+  const result = await syncSkillsFromOpenClaw();
+  if (!result.success) {
+    return Response.json({ error: result.error }, { status: 500 });
+  }
+  return Response.json(result);
 }
 
 async function handleStatus(): Promise<Response> {
@@ -878,21 +894,61 @@ const lanIp = (() => {
   return "localhost";
 })();
 
+// Skill sync interval (default: 1 hour)
+const SKILL_SYNC_INTERVAL_MS = parseInt(
+  process.env.SKILL_SYNC_INTERVAL || "3600000",
+);
+
+// Sync skills on startup
+(async () => {
+  console.log("🔄 Syncing skills from OpenClaw on startup...");
+  const result = await syncSkillsFromOpenClaw();
+  if (result.success) {
+    console.log(
+      `✅ Skills synced: ${result.synced}/${result.total} (${result.errors} errors)`,
+    );
+  } else {
+    console.log(`⚠️  Skills sync failed: ${result.error}`);
+  }
+})();
+
+// Periodic skill sync
+setInterval(
+  async () => {
+    console.log("🔄 Periodic skills sync...");
+    const result = await syncSkillsFromOpenClaw();
+    if (result.success) {
+      console.log(
+        `✅ Skills synced: ${result.synced}/${result.total} (${result.errors} errors)`,
+      );
+    } else {
+      console.log(`⚠️  Skills sync failed: ${result.error}`);
+    }
+  },
+  SKILL_SYNC_INTERVAL_MS,
+);
+
 console.log(`
 🚀 Agent API Server running!
 
    Local:  http://localhost:${PORT}
    LAN:    http://${lanIp}:${PORT}
 
+Auth:
+  - Supabase JWT (from UI)
+  - API Token: ${API_TOKEN ? "configured ✓" : "not set"}
+
 Endpoints:
-  POST /api/agents/create     Create agent in DB + OpenClaw
-  POST /api/agents/update     Update agent and sync
-  POST /api/agents/delete     Delete agent from both systems
-  POST /api/agents/sync       Sync all agents to OpenClaw
-  POST /api/agents/sync-one   Sync single agent
-  GET  /api/agents/status     Check sync status
-  GET  /api/skills/sync       Sync skills from OpenClaw
-  GET  /health                Health check
+  POST /api/agents/create     Create agent in DB + OpenClaw  [admin]
+  POST /api/agents/update     Update agent and sync          [admin]
+  POST /api/agents/delete     Delete agent from both         [admin]
+  POST /api/agents/sync       Sync all agents to OpenClaw    [admin]
+  POST /api/agents/sync-one   Sync single agent              [admin]
+  GET  /api/agents/status     Check sync status              [auth]
+  GET  /api/skills/sync       Sync skills from OpenClaw      [admin]
+  GET  /health                Health check                   [public]
+
+Skills sync: on startup + every ${Math.round(SKILL_SYNC_INTERVAL_MS / 60000)} minutes
 
 Press Ctrl+C to stop.
 `);
