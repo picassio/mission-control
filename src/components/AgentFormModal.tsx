@@ -3,9 +3,16 @@
  * 
  * Form for creating new agents or editing existing ones.
  * Syncs with OpenClaw via the agent-api-server.
+ * 
+ * Uses the base Modal component with mobile slide-up behavior.
  */
 
 import { useState, useEffect } from "react";
+import { Check } from "lucide-react";
+import { Modal } from "./Modal";
+import { Toggle } from "./Toggle";
+import { SearchableDropdown, type DropdownOption } from "./SearchableDropdown";
+import { cn } from "../lib/utils";
 import type { Agent, CreateAgentInput, UpdateAgentInput } from "../lib/database.types";
 
 interface AgentFormModalProps {
@@ -16,7 +23,7 @@ interface AgentFormModalProps {
   loading?: boolean;
 }
 
-const AVAILABLE_MODELS = [
+const AVAILABLE_MODELS: DropdownOption<string>[] = [
   { value: "kimi-coding/k2p5", label: "Kimi Coding K2P5" },
   { value: "anthropic/claude-sonnet-4-20250514", label: "Claude Sonnet 4" },
   { value: "anthropic/claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
@@ -31,9 +38,18 @@ const AVATAR_EMOJIS = [
 ];
 
 const PRESET_COLORS = [
-  "#6366f1", "#8b5cf6", "#ec4899", "#ef4444",
-  "#f97316", "#eab308", "#22c55e", "#14b8a6",
-  "#06b6d4", "#3b82f6", "#6b7280", "#1f2937",
+  { hex: "#6366f1", name: "Indigo" },
+  { hex: "#8b5cf6", name: "Violet" },
+  { hex: "#ec4899", name: "Pink" },
+  { hex: "#ef4444", name: "Red" },
+  { hex: "#f97316", name: "Orange" },
+  { hex: "#eab308", name: "Yellow" },
+  { hex: "#22c55e", name: "Green" },
+  { hex: "#14b8a6", name: "Teal" },
+  { hex: "#06b6d4", name: "Cyan" },
+  { hex: "#3b82f6", name: "Blue" },
+  { hex: "#6b7280", name: "Gray" },
+  { hex: "#1f2937", name: "Slate" },
 ];
 
 export function AgentFormModal({
@@ -75,7 +91,7 @@ export function AgentFormModal({
       setRole("");
       setDescription("");
       setAvatarEmoji("🤖");
-      setColor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)]);
+      setColor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)].hex);
       setPrimaryModel("kimi-coding/k2p5");
       setHeartbeatInterval(15);
       setIsDefault(false);
@@ -115,155 +131,199 @@ export function AgentFormModal({
       setError(err instanceof Error ? err.message : "Failed to save agent");
     }
   };
-  
-  if (!isOpen) return null;
+
+  // Check if color is light for contrast
+  const isLightColor = (hex: string): boolean => {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
+  };
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/50"
-        onClick={onClose}
-      />
-      
-      {/* Modal */}
-      <div className="relative bg-[--color-bg-card] rounded-lg shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="sticky top-0 bg-[--color-bg-card] border-b border-[--color-border] px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
-            {isEditMode ? `Edit ${agent?.name}` : "Create New Agent"}
-          </h2>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isEditMode ? `Edit ${agent?.name}` : "Create New Agent"}
+      size="lg"
+      footer={
+        <>
           <button
+            type="button"
             onClick={onClose}
-            className="text-[--color-text-muted] hover:text-[--color-text-primary] text-xl"
+            className="btn btn-secondary"
+            disabled={loading}
           >
-            ✕
+            Cancel
           </button>
-        </div>
-        
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Error */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
-              {error}
-            </div>
-          )}
-          
-          {/* Name & Role */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Name *</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Jarvis"
-                className="input w-full"
-                disabled={loading}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Role *</label>
-              <input
-                type="text"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder="e.g., Lead Coordinator"
-                className="input w-full"
-                disabled={loading}
-              />
-            </div>
+          <button
+            type="submit"
+            form="agent-form"
+            className="btn btn-primary"
+            disabled={loading}
+          >
+            {loading ? (
+              <span className="flex items-center gap-2">
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                Saving...
+              </span>
+            ) : (
+              isEditMode ? "Save Changes" : "Create Agent"
+            )}
+          </button>
+        </>
+      }
+    >
+      <form id="agent-form" onSubmit={handleSubmit} className="space-y-5">
+        {/* Error */}
+        {error && (
+          <div className="toast toast-error">
+            <span>{error}</span>
           </div>
-          
-          {/* Description */}
+        )}
+        
+        {/* Name & Role */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Description</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description of the agent's purpose..."
-              rows={2}
-              className="input w-full resize-none"
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Name <span className="text-error-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Jarvis"
+              className="input w-full"
               disabled={loading}
             />
           </div>
-          
-          {/* Avatar & Color */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Avatar</label>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => setAvatarEmoji(emoji)}
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl transition-all ${
-                      avatarEmoji === emoji
-                        ? "bg-[--color-accent] ring-2 ring-[--color-accent] ring-offset-2"
-                        : "bg-[--color-bg-main] hover:bg-[--color-border]"
-                    }`}
-                    disabled={loading}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Role <span className="text-error-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="e.g., Lead Coordinator"
+              className="input w-full"
+              disabled={loading}
+            />
+          </div>
+        </div>
+        
+        {/* Description */}
+        <div>
+          <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            Description
+          </label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Brief description of the agent's purpose..."
+            rows={2}
+            className="input w-full resize-none"
+            disabled={loading}
+          />
+        </div>
+        
+        {/* Avatar & Color */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {/* Avatar */}
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-2">
+              Avatar
+            </label>
+            <div className="grid grid-cols-8 gap-1.5">
+              {AVATAR_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => setAvatarEmoji(emoji)}
+                  className={cn(
+                    "w-9 h-9 rounded-lg flex items-center justify-center text-lg transition-all",
+                    avatarEmoji === emoji
+                      ? "bg-accent-500 ring-2 ring-accent-500 ring-offset-2 ring-offset-bg-card"
+                      : "bg-bg-main hover:bg-bg-hover"
+                  )}
+                  disabled={loading}
+                >
+                  {emoji}
+                </button>
+              ))}
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Color</label>
-              <div className="flex flex-wrap gap-2">
-                {PRESET_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    className={`w-8 h-8 rounded-full transition-all ${
-                      color === c
-                        ? "ring-2 ring-[--color-accent] ring-offset-2"
-                        : "hover:scale-110"
-                    }`}
-                    style={{ backgroundColor: c }}
-                    disabled={loading}
-                  />
-                ))}
-              </div>
+          </div>
+          
+          {/* Color */}
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-2">
+              Color
+            </label>
+            <div className="grid grid-cols-6 gap-1.5">
+              {PRESET_COLORS.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => setColor(c.hex)}
+                  title={c.name}
+                  className={cn(
+                    "w-8 h-8 rounded-full transition-all relative",
+                    color === c.hex
+                      ? "ring-2 ring-accent-500 ring-offset-2 ring-offset-bg-card scale-110"
+                      : "hover:scale-110"
+                  )}
+                  style={{ backgroundColor: c.hex }}
+                  disabled={loading}
+                >
+                  {color === c.hex && (
+                    <Check 
+                      className={cn(
+                        "w-4 h-4 absolute inset-0 m-auto",
+                        isLightColor(c.hex) ? "text-gray-900" : "text-white"
+                      )}
+                      strokeWidth={3}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
               <input
                 type="color"
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
-                className="mt-2 w-full h-8 rounded cursor-pointer"
+                className="w-8 h-8 rounded cursor-pointer border-0"
                 disabled={loading}
               />
+              <span className="text-xs text-text-muted font-mono">{color}</span>
             </div>
           </div>
-          
-          {/* Model Configuration */}
-          <div>
-            <label className="block text-sm font-medium mb-1">Primary Model</label>
-            <select
-              value={primaryModel}
-              onChange={(e) => setPrimaryModel(e.target.value)}
-              className="input w-full"
-              disabled={loading}
-            >
-              {AVAILABLE_MODELS.map((model) => (
-                <option key={model.value} value={model.value}>
-                  {model.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-[--color-text-muted] mt-1">
-              The AI model this agent will use for processing tasks
-            </p>
-          </div>
-          
-          {/* Heartbeat Interval */}
-          <div>
-            <label className="block text-sm font-medium mb-1">
-              Heartbeat Interval: {heartbeatInterval} minutes
-            </label>
+        </div>
+        
+        {/* Model Configuration */}
+        <div>
+          <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            Primary Model
+          </label>
+          <SearchableDropdown
+            value={primaryModel}
+            onChange={setPrimaryModel}
+            options={AVAILABLE_MODELS}
+            placeholder="Select a model..."
+            searchPlaceholder="Search models..."
+          />
+          <p className="text-xs text-text-muted mt-1.5">
+            The AI model this agent will use for processing tasks
+          </p>
+        </div>
+        
+        {/* Heartbeat Interval */}
+        <div>
+          <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            Heartbeat Interval
+          </label>
+          <div className="flex items-center gap-4">
             <input
               type="range"
               min={5}
@@ -271,75 +331,55 @@ export function AgentFormModal({
               step={5}
               value={heartbeatInterval}
               onChange={(e) => setHeartbeatInterval(Number(e.target.value))}
-              className="w-full"
+              className="flex-1"
               disabled={loading}
             />
-            <p className="text-xs text-[--color-text-muted] mt-1">
-              How often the agent checks for new tasks (instant triggers still work)
-            </p>
+            <span className="text-sm font-medium text-text-primary w-20 text-right">
+              {heartbeatInterval} min
+            </span>
           </div>
-          
-          {/* Default Agent */}
+          <p className="text-xs text-text-muted mt-1.5">
+            How often the agent checks for new tasks (instant triggers still work)
+          </p>
+        </div>
+        
+        {/* Default Agent Toggle */}
+        <Toggle
+          id="isDefault"
+          checked={isDefault}
+          onChange={setIsDefault}
+          disabled={loading}
+          label="Default Agent"
+          description="Receives tasks without explicit assignment"
+        />
+        
+        {/* Preview Card */}
+        <div className="bg-bg-main rounded-lg p-4 border border-border">
+          <p className="text-xs text-text-muted uppercase tracking-wider mb-3">Preview</p>
           <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="isDefault"
-              checked={isDefault}
-              onChange={(e) => setIsDefault(e.target.checked)}
-              className="w-4 h-4 rounded border-[--color-border]"
-              disabled={loading}
-            />
-            <label htmlFor="isDefault" className="text-sm">
-              Set as default agent
-              <span className="text-[--color-text-muted] ml-1">
-                (receives tasks without explicit assignment)
-              </span>
-            </label>
-          </div>
-          
-          {/* Preview */}
-          <div className="bg-[--color-bg-main] rounded-lg p-4">
-            <p className="text-xs text-[--color-text-muted] uppercase mb-2">Preview</p>
-            <div className="flex items-center gap-3">
-              <div 
-                className="w-12 h-12 rounded-full flex items-center justify-center text-2xl"
-                style={{ backgroundColor: color + "30" }}
-              >
-                {avatarEmoji}
-              </div>
-              <div>
-                <h3 className="font-semibold">{name || "Agent Name"}</h3>
-                <p className="text-sm text-[--color-text-muted]">{role || "Role"}</p>
-              </div>
-              {isDefault && (
-                <span className="ml-auto px-2 py-0.5 bg-yellow-100 text-yellow-700 text-xs rounded">
-                  ⭐ DEFAULT
-                </span>
-              )}
+            <div 
+              className="w-12 h-12 rounded-full flex items-center justify-center text-2xl"
+              style={{ backgroundColor: color + "30" }}
+            >
+              {avatarEmoji}
             </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-text-primary truncate">
+                {name || "Agent Name"}
+              </h3>
+              <p className="text-sm text-text-muted truncate">
+                {role || "Role"}
+              </p>
+            </div>
+            {isDefault && (
+              <span className="badge badge-lead flex-shrink-0">
+                ⭐ DEFAULT
+              </span>
+            )}
           </div>
-          
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn btn-secondary flex-1"
-              disabled={loading}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary flex-1"
-              disabled={loading}
-            >
-              {loading ? "Saving..." : isEditMode ? "Save Changes" : "Create Agent"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

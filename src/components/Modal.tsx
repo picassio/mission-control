@@ -21,8 +21,8 @@ export interface ModalProps {
   isOpen: boolean;
   /** Called when modal should close */
   onClose: () => void;
-  /** Modal title (shown in header) */
-  title?: string;
+  /** Modal title (shown in header) - can be string or ReactNode */
+  title?: ReactNode;
   /** Modal content */
   children: ReactNode;
   /** Footer content (buttons, etc.) */

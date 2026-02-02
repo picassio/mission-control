@@ -3,9 +3,14 @@
  * 
  * Markdown editor for agent SOUL files.
  * SOUL defines the agent's personality, capabilities, and guidelines.
+ * 
+ * Uses the base Modal component with mobile slide-up behavior.
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { RotateCcw, Info } from "lucide-react";
+import { Modal } from "./Modal";
+import { cn } from "../lib/utils";
 import type { Agent } from "../lib/database.types";
 
 interface SoulEditorModalProps {
@@ -77,7 +82,7 @@ export function SoulEditorModal({
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.max(400, textareaRef.current.scrollHeight)}px`;
+      textareaRef.current.style.height = `${Math.max(300, textareaRef.current.scrollHeight)}px`;
     }
   }, [soul]);
   
@@ -86,7 +91,7 @@ export function SoulEditorModal({
     setHasChanges(value !== (agent.soul || DEFAULT_SOUL_TEMPLATE(agent.name)));
   };
   
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
     setError(null);
     try {
       await onSave(soul);
@@ -95,7 +100,7 @@ export function SoulEditorModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save SOUL");
     }
-  };
+  }, [soul, onSave, onClose]);
   
   const handleReset = () => {
     const defaultSoul = DEFAULT_SOUL_TEMPLATE(agent.name);
@@ -103,13 +108,13 @@ export function SoulEditorModal({
     setHasChanges(defaultSoul !== agent.soul);
   };
   
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (hasChanges) {
       const confirm = window.confirm("You have unsaved changes. Are you sure you want to close?");
       if (!confirm) return;
     }
     onClose();
-  };
+  }, [hasChanges, onClose]);
   
   // Keyboard shortcuts
   useEffect(() => {
@@ -123,102 +128,39 @@ export function SoulEditorModal({
           handleSave();
         }
       }
-      
-      // Escape to close
-      if (e.key === "Escape") {
-        handleClose();
-      }
     };
     
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, hasChanges, loading]);
-  
-  if (!isOpen) return null;
+  }, [isOpen, hasChanges, loading, handleSave]);
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/50"
-        onClick={handleClose}
-      />
-      
-      {/* Modal */}
-      <div className="relative bg-[--color-bg-card] rounded-lg shadow-xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex-shrink-0 border-b border-[--color-border] px-6 py-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold flex items-center gap-2">
-              <span className="text-2xl">{agent.avatar_emoji}</span>
-              Edit SOUL - {agent.name}
-              {hasChanges && (
-                <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded">
-                  Unsaved
-                </span>
-              )}
-            </h2>
-            <p className="text-sm text-[--color-text-muted] mt-1">
-              Define the agent's personality, capabilities, and behavioral guidelines
-            </p>
-          </div>
-          <button
-            onClick={handleClose}
-            className="text-[--color-text-muted] hover:text-[--color-text-primary] text-xl"
-          >
-            ✕
-          </button>
-        </div>
-        
-        {/* Editor */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {/* Error */}
-          {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
-              {error}
-            </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{agent.avatar_emoji}</span>
+          <span>Edit SOUL - {agent.name}</span>
+          {hasChanges && (
+            <span className="text-xs bg-warning-500/20 text-warning-500 px-2 py-0.5 rounded">
+              Unsaved
+            </span>
           )}
-          
-          {/* Markdown Editor */}
-          <div className="relative">
-            <textarea
-              ref={textareaRef}
-              value={soul}
-              onChange={(e) => handleChange(e.target.value)}
-              placeholder="Enter the agent's SOUL in Markdown..."
-              className="w-full min-h-[400px] p-4 font-mono text-sm bg-[--color-bg-main] border border-[--color-border] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[--color-accent]"
-              disabled={loading}
-              spellCheck={false}
-            />
-            
-            {/* Line count */}
-            <div className="absolute bottom-2 right-2 text-xs text-[--color-text-muted]">
-              {soul.split("\n").length} lines
-            </div>
-          </div>
-          
-          {/* Help */}
-          <div className="mt-4 p-4 bg-[--color-bg-main] rounded-lg">
-            <h4 className="text-sm font-medium mb-2">📝 Tips</h4>
-            <ul className="text-xs text-[--color-text-muted] space-y-1">
-              <li>• Use <code className="bg-[--color-bg-card] px-1 rounded">## Headings</code> to organize sections</li>
-              <li>• Define clear responsibilities and expertise areas</li>
-              <li>• Include communication style preferences</li>
-              <li>• Add any specific rules or guidelines</li>
-              <li>• Press <kbd className="bg-[--color-bg-card] px-1 rounded">Cmd/Ctrl+S</kbd> to save</li>
-            </ul>
-          </div>
         </div>
-        
-        {/* Actions */}
-        <div className="flex-shrink-0 border-t border-[--color-border] px-6 py-4 flex items-center justify-between">
+      }
+      size="xl"
+      bodyClassName="p-0"
+      footer={
+        <div className="flex items-center justify-between w-full">
           <button
             type="button"
             onClick={handleReset}
-            className="text-sm text-[--color-text-muted] hover:text-[--color-text-primary]"
+            className="btn btn-ghost text-sm flex items-center gap-2"
             disabled={loading}
           >
-            Reset to Default Template
+            <RotateCcw className="w-4 h-4" />
+            Reset to Template
           </button>
           
           <div className="flex gap-3">
@@ -236,12 +178,73 @@ export function SoulEditorModal({
               className="btn btn-primary"
               disabled={loading || !hasChanges}
             >
-              {loading ? "Saving..." : "Save SOUL"}
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  Saving...
+                </span>
+              ) : (
+                "Save SOUL"
+              )}
             </button>
           </div>
         </div>
+      }
+    >
+      <div className="p-4 sm:p-6">
+        {/* Description */}
+        <p className="text-sm text-text-muted mb-4">
+          Define the agent&apos;s personality, capabilities, and behavioral guidelines
+        </p>
+        
+        {/* Error */}
+        {error && (
+          <div className="toast toast-error mb-4 animate-fade-in">
+            <span>{error}</span>
+          </div>
+        )}
+        
+        {/* Markdown Editor */}
+        <div className="relative">
+          <textarea
+            ref={textareaRef}
+            value={soul}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder="Enter the agent's SOUL in Markdown..."
+            className={cn(
+              "w-full min-h-[300px] p-4 font-mono text-sm rounded-lg resize-none",
+              "bg-bg-main border border-border",
+              "focus:outline-none focus:ring-2 focus:ring-accent-500 focus:border-transparent",
+              "transition-shadow"
+            )}
+            disabled={loading}
+            spellCheck={false}
+          />
+          
+          {/* Line count & shortcuts */}
+          <div className="absolute bottom-2 right-2 flex items-center gap-3 text-xs text-text-muted">
+            <span className="kbd">⌘S</span>
+            <span>{soul.split("\n").length} lines</span>
+          </div>
+        </div>
+        
+        {/* Help */}
+        <div className="mt-4 p-4 bg-bg-main rounded-lg border border-border-subtle">
+          <div className="flex items-start gap-3">
+            <Info className="w-5 h-5 text-info-500 flex-shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-medium text-text-primary mb-2">Tips for writing SOUL</h4>
+              <ul className="text-xs text-text-muted space-y-1">
+                <li>• Use <code className="bg-bg-card px-1 rounded">## Headings</code> to organize sections</li>
+                <li>• Define clear responsibilities and expertise areas</li>
+                <li>• Include communication style preferences</li>
+                <li>• Add any specific rules or guidelines</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
