@@ -149,46 +149,27 @@ metadata: {"openclaw": {"emoji": "🎯", "requires": {"bins": ["mc"]}}}
 
 # Mission Control Skill
 
-Use the `mc` CLI to interact with Mission Control - the multi-AI agent coordination system.
-
-The `mc` command automatically loads required environment variables.
+Use the `mc` CLI to interact with Mission Control.
 
 ## Check Your Tasks
 
-List tasks assigned to you:
 ```bash
 mc tasks --mine --agent <your-name>
 ```
 
-List all tasks:
-```bash
-mc tasks
-```
-
 ## Update Task Status
 
-Start working on a task:
 ```bash
 mc task <task-id> --status in_progress
-```
-
-Mark task as done:
-```bash
 mc task <task-id> --status done
 ```
 
-Valid statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
+Statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
 
-## Send Messages / Comments
+## Send Messages
 
-Add a comment to a task:
 ```bash
-mc message --task <task-id> --content "Your update here" --agent <your-name>
-```
-
-Mention another agent:
-```bash
-mc message --task <task-id> --content "@jarvis Can you review?" --agent <your-name>
+mc message --task <task-id> --content "Your update" --agent <your-name>
 ```
 
 ## View Task Details
@@ -197,21 +178,13 @@ mc message --task <task-id> --content "@jarvis Can you review?" --agent <your-na
 mc task <task-id>
 ```
 
-## Send Heartbeat
-
-```bash
-mc heartbeat --agent <your-name>
-```
-
 ## Workflow
 
-When you receive a task assignment:
-
-1. Check tasks: `mc tasks --mine --agent <your-name>`
-2. Start work: `mc task <task-id> --status in_progress`
-3. Do the actual work required
-4. Post results: `mc message --task <task-id> --content "Done! Results: ..." --agent <your-name>`
-5. Complete: `mc task <task-id> --status done`
+1. `mc tasks --mine --agent <your-name>` - check assigned tasks
+2. `mc task <id> --status in_progress` - start working
+3. Do the work
+4. `mc message --task <id> --content "Results..." --agent <your-name>` - post results
+5. `mc task <id> --status done` - complete
 SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
