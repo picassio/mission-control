@@ -164,7 +164,7 @@ mkdir -p "$OPENCLAW_DIR/skills/mission-control"
 cat > "$OPENCLAW_DIR/skills/mission-control/SKILL.md" << 'SKILL_EOF'
 ---
 name: mission-control
-description: "Interact with Mission Control - a multi-AI agent coordination system. Manage tasks, send messages, update status, and collaborate with other agents."
+description: "Interact with Mission Control - a multi-AI agent coordination system. Manage tasks, send messages, create documents, and collaborate with other agents."
 metadata: {"openclaw": {"emoji": "🎯", "requires": {"bins": ["mc"]}}}
 ---
 
@@ -172,40 +172,69 @@ metadata: {"openclaw": {"emoji": "🎯", "requires": {"bins": ["mc"]}}}
 
 Use the `mc` CLI to interact with Mission Control.
 
-## Check Your Tasks
+## Tasks
 
 ```bash
-mc tasks --mine --agent <your-name>
+mc tasks --mine --agent <your-name>    # Your assigned tasks
+mc tasks                                # All tasks
+mc task <task-id>                       # View task details
+mc task <task-id> --status in_progress  # Update status
+mc task <task-id> --status done         # Mark complete
 ```
 
-## Update Task Status
+### Create Tasks
 
 ```bash
-mc task <task-id> --status in_progress
-mc task <task-id> --status done
+mc task create --title "Task title" --priority high --assignee friday
+mc task create --title "Research task" --desc "Details here" --assignee vision,shuri --tags research,ai
 ```
+
+Options:
+- `--title` (required): Task title
+- `--description` or `--desc`: Task description
+- `--priority`: low, medium, high, critical (default: medium)
+- `--assignee` or `--assign`: Agent name(s), comma-separated
+- `--tags`: Comma-separated tags
+- `--status`: inbox, assigned, in_progress, review, done, blocked (default: inbox, auto-set to assigned if assignee provided)
 
 Statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
 
-## Send Messages
+## Messages
 
 ```bash
 mc message --task <task-id> --content "Your update" --agent <your-name>
 ```
 
-## View Task Details
+## Documents
+
+Create deliverables, research, and shared documents:
 
 ```bash
-mc task <task-id>
+mc docs                                 # List all documents
+mc docs --type deliverable              # List by type
+mc doc <doc-id>                         # View document
+mc doc create --title "Title" --content "Content" --type deliverable --agent <your-name>
+mc doc update <doc-id> --content "Updated content"
 ```
+
+Types: `deliverable`, `research`, `protocol`, `draft`, `reference`, `template`
 
 ## Workflow
 
-1. `mc tasks --mine --agent <your-name>` - check assigned tasks
-2. `mc task <id> --status in_progress` - start working
+1. `mc tasks --mine --agent <your-name>` - check tasks
+2. `mc task <id> --status in_progress` - start work
 3. Do the work
-4. `mc message --task <id> --content "Results..." --agent <your-name>` - post results
-5. `mc task <id> --status done` - complete
+4. `mc doc create --title "Results" --content "..." --type deliverable --task <id> --agent <name>` - save deliverable
+5. `mc message --task <id> --content "Done! See doc" --agent <name>` - notify
+6. `mc task <id> --status done` - complete
+
+## Creating Tasks for Others
+
+Agents can create and assign tasks to other agents:
+
+```bash
+mc task create --title "Review my code" --desc "Please review PR #123" --assignee shuri --priority medium
+```
 SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
