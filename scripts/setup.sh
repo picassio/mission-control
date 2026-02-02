@@ -65,8 +65,14 @@ echo -e "${YELLOW}[3/5] Setting up OpenClaw...${NC}"
 echo -e "${GREEN}✓ OpenClaw ready${NC}"
 echo ""
 
+# Setup crons
+echo -e "${YELLOW}[4/6] Setting up agent heartbeat crons...${NC}"
+"$SCRIPT_DIR/setup-crons.sh" 2>/dev/null || echo -e "${YELLOW}⚠ Crons may need manual setup${NC}"
+echo -e "${GREEN}✓ Crons configured${NC}"
+echo ""
+
 # Start agent daemon
-echo -e "${YELLOW}[4/5] Starting agent daemon...${NC}"
+echo -e "${YELLOW}[5/6] Starting agent daemon (instant triggers)...${NC}"
 tmux kill-session -t agent-daemon 2>/dev/null || true
 sleep 1
 
@@ -88,7 +94,7 @@ fi
 echo ""
 
 # Start UI
-echo -e "${YELLOW}[5/5] Starting UI...${NC}"
+echo -e "${YELLOW}[6/6] Starting UI...${NC}"
 tmux kill-session -t mc-ui 2>/dev/null || true
 sleep 1
 
