@@ -5,6 +5,7 @@
 import { useState, useEffect, FormEvent } from "react";
 import { useAgents, useTaskMutations, useAuth } from "../hooks";
 import { useToast } from "./Toast";
+import { TaskTemplates } from "./TaskTemplates";
 import type { TaskPriority } from "../lib/database.types";
 import { Spinner } from "./LoadingStates";
 
@@ -25,6 +26,19 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [tags, setTags] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [showTemplates, setShowTemplates] = useState(false);
+
+  const handleApplyTemplate = (template: {
+    title: string;
+    description: string;
+    priority: TaskPriority;
+    tags: string[];
+  }) => {
+    setTitle(template.title);
+    setDescription(template.description);
+    setPriority(template.priority);
+    setTags(template.tags.join(", "));
+  };
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -115,13 +129,43 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
           <h2 id="create-task-title" className="text-lg font-semibold">
             Create New Task
           </h2>
-          <button
-            onClick={onClose}
-            className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowTemplates(true)}
+              className="px-3 py-1.5 text-xs bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors flex items-center gap-1.5"
+              title="Use a template"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"
+                />
+              </svg>
+              Templates
+            </button>
+            <button
+              onClick={onClose}
+              className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors p-1"
+            >
+              ✕
+            </button>
+          </div>
         </div>
+
+        {/* Templates Modal */}
+        <TaskTemplates
+          isOpen={showTemplates}
+          onClose={() => setShowTemplates(false)}
+          onSelectTemplate={handleApplyTemplate}
+        />
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-4 space-y-4">

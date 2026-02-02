@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { AdminLayout } from "./AdminLayout";
 import { Skeleton, EmptyState } from "../../components/LoadingStates";
+import { Pagination, PaginationInfo } from "../../components/Pagination";
 import type { AuditLog } from "../../lib/database.types";
 
 export function AdminAuditLog() {
@@ -13,28 +14,42 @@ export function AdminAuditLog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const pageSize = 50;
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      let query = supabase
-        .from('audit_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .range(page * pageSize, (page + 1) * pageSize - 1);
-      
-      if (filter !== 'all') {
-        query = query.eq('type', filter);
+      // Get count first
+      let countQuery = supabase
+        .from("audit_logs")
+        .select("*", { count: "exact", head: true });
+
+      if (filter !== "all") {
+        countQuery = countQuery.eq("type", filter);
       }
-      
+
+      const { count } = await countQuery;
+      setTotalCount(count || 0);
+
+      // Then get data
+      let query = supabase
+        .from("audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .range((page - 1) * pageSize, page * pageSize - 1);
+
+      if (filter !== "all") {
+        query = query.eq("type", filter);
+      }
+
       const { data, error } = await query;
-      
+
       if (error) throw error;
       setLogs(data || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch logs');
+      setError(err instanceof Error ? err.message : "Failed to fetch logs");
     } finally {
       setLoading(false);
     }
@@ -44,7 +59,14 @@ export function AdminAuditLog() {
     fetchLogs();
   }, [filter, page]);
 
-  const logTypes = ['all', 'login', 'logout', 'role_change', 'config_update', 'user_created'];
+  const logTypes = [
+    "all",
+    "login",
+    "logout",
+    "role_change",
+    "config_update",
+    "user_created",
+  ];
 
   return (
     <AdminLayout title="Audit Log">
@@ -54,20 +76,23 @@ export function AdminAuditLog() {
           <p className="text-[--color-text-secondary]">
             Security and activity audit trail
           </p>
-          
+
           <div className="flex items-center gap-2">
             <select
               value={filter}
-              onChange={(e) => { setFilter(e.target.value); setPage(0); }}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setPage(1);
+              }}
               className="px-3 py-1.5 bg-[--color-bg-main] border border-[--color-border] rounded-md text-sm"
             >
               {logTypes.map((type) => (
                 <option key={type} value={type}>
-                  {type === 'all' ? 'All Events' : type.replace('_', ' ')}
+                  {type === "all" ? "All Events" : type.replace("_", " ")}
                 </option>
               ))}
             </select>
-            
+
             <button
               onClick={fetchLogs}
               className="px-3 py-1.5 text-sm bg-[--color-bg-main] rounded-md hover:bg-[--color-border]"
@@ -132,24 +157,17 @@ export function AdminAuditLog() {
             </div>
 
             {/* Pagination */}
-            <div className="flex justify-between items-center">
-              <button
-                onClick={() => setPage(Math.max(0, page - 1))}
-                disabled={page === 0}
-                className="px-4 py-2 text-sm bg-[--color-bg-main] rounded-md hover:bg-[--color-border] disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-[--color-text-muted]">
-                Page {page + 1}
-              </span>
-              <button
-                onClick={() => setPage(page + 1)}
-                disabled={logs.length < pageSize}
-                className="px-4 py-2 text-sm bg-[--color-bg-main] rounded-md hover:bg-[--color-border] disabled:opacity-50"
-              >
-                Next
-              </button>
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+              <PaginationInfo
+                currentPage={page}
+                pageSize={pageSize}
+                totalItems={totalCount}
+              />
+              <Pagination
+                currentPage={page}
+                totalPages={Math.ceil(totalCount / pageSize)}
+                onPageChange={setPage}
+              />
             </div>
           </>
         )}
@@ -166,16 +184,16 @@ function LogRow({ log }: LogRowProps) {
   const [expanded, setExpanded] = useState(false);
 
   const typeColors: Record<string, string> = {
-    login: 'bg-green-100 text-green-700',
-    logout: 'bg-gray-100 text-gray-700',
-    role_change: 'bg-purple-100 text-purple-700',
-    config_update: 'bg-blue-100 text-blue-700',
-    user_created: 'bg-yellow-100 text-yellow-700',
+    login: "bg-green-100 text-green-700",
+    logout: "bg-gray-100 text-gray-700",
+    role_change: "bg-purple-100 text-purple-700",
+    config_update: "bg-blue-100 text-blue-700",
+    user_created: "bg-yellow-100 text-yellow-700",
   };
 
   return (
     <>
-      <tr 
+      <tr
         className="hover:bg-[--color-bg-main] cursor-pointer"
         onClick={() => setExpanded(!expanded)}
       >
@@ -183,25 +201,31 @@ function LogRow({ log }: LogRowProps) {
           {new Date(log.created_at).toLocaleString()}
         </td>
         <td className="px-4 py-3">
-          <span className={`px-2 py-0.5 rounded text-xs font-medium ${typeColors[log.type] || 'bg-gray-100 text-gray-700'}`}>
+          <span
+            className={`px-2 py-0.5 rounded text-xs font-medium ${typeColors[log.type] || "bg-gray-100 text-gray-700"}`}
+          >
             {log.type}
           </span>
         </td>
         <td className="px-4 py-3 text-sm">
-          {log.action || log.resource || '-'}
+          {log.action || log.resource || "-"}
         </td>
         <td className="px-4 py-3">
-          <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-            log.success ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-          }`}>
-            {log.success ? 'Success' : 'Failed'}
+          <span
+            className={`px-2 py-0.5 rounded text-xs font-medium ${
+              log.success
+                ? "bg-green-100 text-green-700"
+                : "bg-red-100 text-red-700"
+            }`}
+          >
+            {log.success ? "Success" : "Failed"}
           </span>
         </td>
         <td className="px-4 py-3 text-sm text-[--color-text-muted] font-mono">
-          {log.ip_address || '-'}
+          {log.ip_address || "-"}
         </td>
       </tr>
-      
+
       {expanded && log.details && (
         <tr>
           <td colSpan={5} className="px-4 py-3 bg-[--color-bg-main]">

@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents, useTasks } from "../hooks";
+import { BulkActions } from "./BulkActions";
 import type { Task, Agent, TaskPriority } from "../lib/database.types";
 
 interface MissionQueueProps {
@@ -41,6 +42,37 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
   );
   const [assigneeFilter, setAssigneeFilter] = useState<string | "all">("all");
   const [showFilters, setShowFilters] = useState(false);
+
+  // Selection state for bulk actions
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
+    new Set(),
+  );
+
+  const toggleTaskSelection = useCallback(
+    (taskId: string, event: React.MouseEvent) => {
+      event.stopPropagation();
+      setSelectedTaskIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(taskId)) {
+          next.delete(taskId);
+        } else {
+          next.add(taskId);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const clearSelection = useCallback(() => {
+    setSelectedTaskIds(new Set());
+  }, []);
+
+  const handleBulkActionComplete = useCallback(() => {
+    refetchKanban();
+    refetchTasks();
+    window.dispatchEvent(new CustomEvent("task-created"));
+  }, [refetchKanban, refetchTasks]);
 
   // Listen for task-created events to refresh data
   useEffect(() => {
@@ -144,10 +176,20 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
               onTaskSelect={onTaskSelect}
               isLoading={kanbanLoading}
               animationDelay={index * 0.05}
+              selectedTaskIds={selectedTaskIds}
+              onToggleSelection={toggleTaskSelection}
             />
           ))}
         </div>
       </div>
+
+      {/* Bulk Actions Bar */}
+      <BulkActions
+        selectedIds={Array.from(selectedTaskIds)}
+        onClearSelection={clearSelection}
+        onActionComplete={handleBulkActionComplete}
+        agents={agents || []}
+      />
     </div>
   );
 }
@@ -355,6 +397,8 @@ interface KanbanColumnProps {
   onTaskSelect: (taskId: string) => void;
   isLoading?: boolean;
   animationDelay?: number;
+  selectedTaskIds: Set<string>;
+  onToggleSelection: (taskId: string, event: React.MouseEvent) => void;
 }
 
 function KanbanColumn({
@@ -365,6 +409,8 @@ function KanbanColumn({
   onTaskSelect,
   isLoading,
   animationDelay = 0,
+  selectedTaskIds,
+  onToggleSelection,
 }: KanbanColumnProps) {
   return (
     <div
@@ -400,6 +446,8 @@ function KanbanColumn({
               task={task}
               agents={agents}
               onClick={() => onTaskSelect(task.id)}
+              isSelected={selectedTaskIds.has(task.id)}
+              onToggleSelection={onToggleSelection}
             />
           ))
         )}
@@ -412,9 +460,17 @@ interface TaskCardProps {
   task: Task;
   agents: Agent[];
   onClick: () => void;
+  isSelected?: boolean;
+  onToggleSelection?: (taskId: string, event: React.MouseEvent) => void;
 }
 
-function TaskCard({ task, agents, onClick }: TaskCardProps) {
+function TaskCard({
+  task,
+  agents,
+  onClick,
+  isSelected,
+  onToggleSelection,
+}: TaskCardProps) {
   const getAgentInfo = (agentId: string) => {
     const agent = agents.find((a) => a.id === agentId);
     return agent
@@ -440,10 +496,42 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
       tabIndex={0}
       onClick={handleTaskClick}
       onKeyDown={(e) => e.key === "Enter" && onClick()}
-      className="task-card rounded-lg p-4 cursor-pointer group w-full text-left"
+      className={`task-card rounded-lg p-4 cursor-pointer group w-full text-left relative ${
+        isSelected
+          ? "ring-2 ring-[--color-accent-primary] bg-[--color-accent-primary]/10"
+          : ""
+      }`}
       data-priority={task.priority}
       aria-label={`View task: ${task.title}`}
     >
+      {/* Selection checkbox */}
+      {onToggleSelection && (
+        <button
+          onClick={(e) => onToggleSelection(task.id, e)}
+          className={`absolute top-2 right-2 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+            isSelected
+              ? "bg-[--color-accent-primary] border-[--color-accent-primary]"
+              : "border-[--color-border] hover:border-[--color-accent-primary] opacity-0 group-hover:opacity-100"
+          }`}
+          aria-label={isSelected ? "Deselect task" : "Select task"}
+        >
+          {isSelected && (
+            <svg
+              className="w-3 h-3 text-[--color-bg-main]"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={3}
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+          )}
+        </button>
+      )}
       {/* Title */}
       <h3 className="text-[13px] font-medium text-[--color-text-primary] leading-snug mb-3 group-hover:text-[--color-accent-primary] transition-colors pointer-events-none">
         {task.title}
