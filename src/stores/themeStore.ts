@@ -19,7 +19,9 @@ interface ThemeState {
  */
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 /**
@@ -37,7 +39,7 @@ function resolveTheme(theme: Theme): ResolvedTheme {
  */
 function applyTheme(theme: ResolvedTheme) {
   const root = document.documentElement;
-  
+
   if (theme === "dark") {
     root.classList.add("dark");
     root.style.colorScheme = "dark";
@@ -50,9 +52,9 @@ function applyTheme(theme: ResolvedTheme) {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, _get) => ({
-      theme: "light",
-      resolvedTheme: "light",
-      
+      theme: "dark",
+      resolvedTheme: "dark",
+
       setTheme: (theme: Theme) => {
         const resolved = resolveTheme(theme);
         applyTheme(resolved);
@@ -69,14 +71,14 @@ export const useThemeStore = create<ThemeState>()(
           state.resolvedTheme = resolved;
         }
       },
-    }
-  )
+    },
+  ),
 );
 
 // Listen for system theme changes
 if (typeof window !== "undefined") {
   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  
+
   mediaQuery.addEventListener("change", () => {
     const state = useThemeStore.getState();
     if (state.theme === "system") {
@@ -92,7 +94,7 @@ if (typeof window !== "undefined") {
  */
 export function useTheme() {
   const { theme, resolvedTheme, setTheme } = useThemeStore();
-  
+
   return {
     theme,
     resolvedTheme,

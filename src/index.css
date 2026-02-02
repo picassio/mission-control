@@ -84,6 +84,67 @@
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   Light Theme Override
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+:root:not(.dark) {
+  /* Core Palette - Clean Light */
+  --color-bg-main: #f8f9fc;
+  --color-bg-sidebar: #ffffff;
+  --color-bg-card: #ffffff;
+  --color-bg-hover: #f0f2f5;
+  --color-bg-muted: #e8ecf0;
+  --color-bg-elevated: #ffffff;
+
+  /* Text Hierarchy */
+  --color-text-primary: #1a1a2e;
+  --color-text-secondary: #4a4a6a;
+  --color-text-muted: #8888a0;
+  --color-text-sidebar: #1a1a2e;
+  --color-text-sidebar-muted: #6a6a8a;
+
+  /* Borders & Lines */
+  --color-border: #e0e4ea;
+  --color-border-dark: #d0d4da;
+  --color-border-glow: rgba(0, 180, 200, 0.2);
+
+  /* Accent Colors - Softer for light mode */
+  --color-accent-primary: #0099aa;
+  --color-accent-secondary: #6d28d9;
+  --color-accent-warning: #d97706;
+  --color-accent-danger: #dc2626;
+  --color-accent-success: #059669;
+
+  /* Status Indicators */
+  --color-status-working: #059669;
+  --color-status-standby: #d97706;
+  --color-status-blocked: #dc2626;
+  --color-status-online: #0099aa;
+  --color-status-offline: #9ca3af;
+
+  /* Tag Colors */
+  --color-tag-blue-bg: rgba(0, 153, 170, 0.1);
+  --color-tag-blue-text: #0099aa;
+  --color-tag-gray-bg: rgba(100, 100, 120, 0.1);
+  --color-tag-gray-text: #6a6a8a;
+  --color-tag-violet-bg: rgba(109, 40, 217, 0.1);
+  --color-tag-violet-text: #6d28d9;
+
+  /* Badge Colors */
+  --color-badge-lead-bg: rgba(217, 119, 6, 0.12);
+  --color-badge-lead-text: #b45309;
+  --color-badge-spc-bg: rgba(0, 153, 170, 0.1);
+  --color-badge-spc-text: #0099aa;
+  --color-badge-int-bg: rgba(109, 40, 217, 0.1);
+  --color-badge-int-text: #6d28d9;
+
+  /* Glow Effects - Subtle for light mode */
+  --glow-cyan: 0 2px 8px rgba(0, 153, 170, 0.15);
+  --glow-success: 0 2px 8px rgba(5, 150, 105, 0.15);
+  --glow-warning: 0 2px 8px rgba(217, 119, 6, 0.15);
+  --glow-danger: 0 2px 8px rgba(220, 38, 38, 0.15);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Base Styles
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 * {
