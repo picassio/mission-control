@@ -23,6 +23,7 @@ GATEWAY_PORT="${GATEWAY_PORT:-18789}"
 GATEWAY_BIND="${GATEWAY_BIND:-lan}"
 KIMI_API_KEY="${KIMI_API_KEY:-}"
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}"
+TELEGRAM_ALLOW_FROM="${TELEGRAM_ALLOW_FROM:-}"
 OPENCLAW_DIR="$HOME/.openclaw"
 MISSION_CONTROL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -45,6 +46,10 @@ while [[ $# -gt 0 ]]; do
       TELEGRAM_BOT_TOKEN="$2"
       shift 2
       ;;
+    --telegram-allow-from)
+      TELEGRAM_ALLOW_FROM="$2"
+      shift 2
+      ;;
     --help|-h)
       echo "Usage: $0 [options]"
       echo ""
@@ -53,6 +58,7 @@ while [[ $# -gt 0 ]]; do
       echo "  --gateway-port PORT    Gateway port (default: 18789)"
       echo "  --gateway-bind MODE    Gateway bind mode: loopback|lan|tailnet (default: lan)"
       echo "  --telegram-token TOKEN Telegram bot token (optional)"
+      echo "  --telegram-allow-from IDS  Telegram user IDs to allow DMs (comma-separated)"
       echo "  --help                 Show this help"
       echo ""
       echo "Environment variables:"
@@ -60,6 +66,7 @@ while [[ $# -gt 0 ]]; do
       echo "  GATEWAY_PORT           Gateway port"
       echo "  GATEWAY_BIND           Gateway bind mode"
       echo "  TELEGRAM_BOT_TOKEN     Telegram bot token"
+      echo "  TELEGRAM_ALLOW_FROM    Telegram user IDs (comma-separated)"
       exit 0
       ;;
     *)
@@ -216,9 +223,41 @@ chmod 600 "$OPENCLAW_DIR/.gateway-token"
 # Build channels config
 CHANNELS_CONFIG=""
 if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
+  # Build allowFrom array if provided
+  ALLOW_FROM_ARRAY=""
+  if [[ -n "$TELEGRAM_ALLOW_FROM" ]]; then
+    # Convert comma-separated IDs to JSON array
+    IFS=',' read -ra IDS <<< "$TELEGRAM_ALLOW_FROM"
+    ALLOW_FROM_ARRAY=$(printf '"%s",' "${IDS[@]}" | sed 's/,$//')
+    ALLOW_FROM_ARRAY="[${ALLOW_FROM_ARRAY}]"
+  fi
+  
+  # Determine dmPolicy based on allowFrom
+  if [[ -n "$ALLOW_FROM_ARRAY" ]]; then
+    DM_POLICY="allowlist"
+    ALLOW_FROM_LINE='"allowFrom": '"${ALLOW_FROM_ARRAY}"','
+  else
+    DM_POLICY="pairing"
+    ALLOW_FROM_LINE=""
+  fi
+  
   CHANNELS_CONFIG='"channels": {
     "telegram": {
-      "botToken": "'"${TELEGRAM_BOT_TOKEN}"'"
+      "enabled": true,
+      "botToken": "'"${TELEGRAM_BOT_TOKEN}"'",
+      "dmPolicy": "'"${DM_POLICY}"'",
+      '"${ALLOW_FROM_LINE}"'
+      "groupPolicy": "allowlist",
+      "streamMode": "partial",
+      "commands": {
+        "native": true,
+        "nativeSkills": true
+      },
+      "actions": {
+        "reactions": true,
+        "sendMessage": true,
+        "sticker": true
+      }
     }
   },'
 fi
@@ -415,6 +454,11 @@ echo ""
 if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
 echo -e "${BLUE}Telegram:${NC}"
 echo "  Bot configured and running. Check: openclaw channels status"
+if [[ -n "$TELEGRAM_ALLOW_FROM" ]]; then
+echo "  DM Policy: allowlist (IDs: ${TELEGRAM_ALLOW_FROM})"
+else
+echo "  DM Policy: pairing (device pairing required for DMs)"
+fi
 echo ""
 fi
 echo -e "${BLUE}Next Steps:${NC}"
