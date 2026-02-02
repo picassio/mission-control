@@ -16,7 +16,7 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 # Defaults
 GATEWAY_PORT="${GATEWAY_PORT:-18789}"
@@ -61,17 +61,15 @@ echo -e "${BLUE}╚════════════════════�
 echo ""
 
 # Step 1: Check/Install OpenClaw
-echo -e "${YELLOW}[1/6] Checking OpenClaw installation...${NC}"
+echo -e "${YELLOW}[1/8] Checking OpenClaw installation...${NC}"
 if command -v openclaw &> /dev/null; then
   OPENCLAW_VERSION=$(openclaw --version 2>/dev/null || echo "unknown")
   echo -e "${GREEN}✓ OpenClaw installed: ${OPENCLAW_VERSION}${NC}"
 else
   echo -e "${YELLOW}→ Installing OpenClaw...${NC}"
   curl -fsSL https://openclaw.ai/install.sh | bash 2>/dev/null || {
-    # If interactive install fails, try npm
     npm install -g openclaw@latest 2>/dev/null || {
-      echo -e "${RED}✗ Failed to install OpenClaw. Please install manually:${NC}"
-      echo "  curl -fsSL https://openclaw.ai/install.sh | bash"
+      echo -e "${RED}✗ Failed to install OpenClaw. Please install manually.${NC}"
       exit 1
     }
   }
@@ -80,9 +78,8 @@ fi
 
 # Step 2: Get Kimi API key
 echo ""
-echo -e "${YELLOW}[2/6] Configuring Kimi API key...${NC}"
+echo -e "${YELLOW}[2/8] Configuring Kimi API key...${NC}"
 
-# Try to find key from various sources
 if [[ -z "$KIMI_API_KEY" ]]; then
   # Check ~/.rlm/.env
   if [[ -f "$HOME/.rlm/.env" ]]; then
@@ -91,7 +88,6 @@ if [[ -z "$KIMI_API_KEY" ]]; then
 fi
 
 if [[ -z "$KIMI_API_KEY" ]]; then
-  # Check ~/.env
   if [[ -f "$HOME/.env" ]]; then
     KIMI_API_KEY=$(grep -E "^KIMI_API_KEY=" "$HOME/.env" 2>/dev/null | cut -d'=' -f2 || true)
   fi
@@ -99,11 +95,9 @@ fi
 
 if [[ -z "$KIMI_API_KEY" ]]; then
   echo -e "${RED}✗ Kimi API key not found.${NC}"
-  echo ""
   echo "Please provide your Kimi API key:"
   echo "  1. Get a key from https://platform.moonshot.cn/"
   echo "  2. Run: $0 --kimi-key YOUR_KEY"
-  echo "  3. Or set: export KIMI_API_KEY=YOUR_KEY"
   exit 1
 fi
 
@@ -111,13 +105,120 @@ echo -e "${GREEN}✓ Kimi API key found (${KIMI_API_KEY:0:10}...)${NC}"
 
 # Step 3: Generate gateway token
 echo ""
-echo -e "${YELLOW}[3/6] Generating gateway token...${NC}"
+echo -e "${YELLOW}[3/8] Generating gateway token...${NC}"
 GATEWAY_TOKEN=$(openssl rand -hex 32)
 echo -e "${GREEN}✓ Gateway token generated${NC}"
 
-# Step 4: Create OpenClaw config
+# Step 4: Install mc CLI
 echo ""
-echo -e "${YELLOW}[4/6] Creating OpenClaw configuration...${NC}"
+echo -e "${YELLOW}[4/8] Installing mc CLI...${NC}"
+
+# Create mc wrapper that sources environment
+cat > "${MISSION_CONTROL_DIR}/bin/mc-wrapper" << 'MC_WRAPPER'
+#!/bin/bash
+# Wrapper for mc CLI that sources environment
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$SCRIPT_DIR/.env.local" ]]; then
+  source "$SCRIPT_DIR/.env.local" 2>/dev/null || true
+  export SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
+fi
+exec "$SCRIPT_DIR/bin/mc" "$@"
+MC_WRAPPER
+chmod +x "${MISSION_CONTROL_DIR}/bin/mc-wrapper"
+
+# Symlink to /usr/local/bin
+if [[ -w /usr/local/bin ]]; then
+  ln -sf "${MISSION_CONTROL_DIR}/bin/mc-wrapper" /usr/local/bin/mc
+  echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc${NC}"
+else
+  sudo ln -sf "${MISSION_CONTROL_DIR}/bin/mc-wrapper" /usr/local/bin/mc
+  echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc (sudo)${NC}"
+fi
+
+# Step 5: Install mission-control skill
+echo ""
+echo -e "${YELLOW}[5/8] Installing mission-control skill...${NC}"
+
+mkdir -p "$OPENCLAW_DIR/skills/mission-control"
+cat > "$OPENCLAW_DIR/skills/mission-control/SKILL.md" << 'SKILL_EOF'
+---
+name: mission-control
+description: "Interact with Mission Control - a multi-AI agent coordination system. Manage tasks, send messages, update status, and collaborate with other agents."
+metadata: {"openclaw": {"emoji": "🎯", "requires": {"bins": ["mc"]}}}
+---
+
+# Mission Control Skill
+
+Use the `mc` CLI to interact with Mission Control - the multi-AI agent coordination system.
+
+The `mc` command automatically loads required environment variables.
+
+## Check Your Tasks
+
+List tasks assigned to you:
+```bash
+mc tasks --mine --agent <your-name>
+```
+
+List all tasks:
+```bash
+mc tasks
+```
+
+## Update Task Status
+
+Start working on a task:
+```bash
+mc task <task-id> --status in_progress
+```
+
+Mark task as done:
+```bash
+mc task <task-id> --status done
+```
+
+Valid statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
+
+## Send Messages / Comments
+
+Add a comment to a task:
+```bash
+mc message --task <task-id> --content "Your update here" --agent <your-name>
+```
+
+Mention another agent:
+```bash
+mc message --task <task-id> --content "@jarvis Can you review?" --agent <your-name>
+```
+
+## View Task Details
+
+```bash
+mc task <task-id>
+```
+
+## Send Heartbeat
+
+```bash
+mc heartbeat --agent <your-name>
+```
+
+## Workflow
+
+When you receive a task assignment:
+
+1. Check tasks: `mc tasks --mine --agent <your-name>`
+2. Start work: `mc task <task-id> --status in_progress`
+3. Do the actual work required
+4. Post results: `mc message --task <task-id> --content "Done! Results: ..." --agent <your-name>`
+5. Complete: `mc task <task-id> --status done`
+SKILL_EOF
+
+echo -e "${GREEN}✓ mission-control skill installed${NC}"
+
+# Step 6: Create OpenClaw config
+echo ""
+echo -e "${YELLOW}[6/8] Creating OpenClaw configuration...${NC}"
 
 mkdir -p "$OPENCLAW_DIR"
 
@@ -125,11 +226,18 @@ mkdir -p "$OPENCLAW_DIR"
 echo "OPENCLAW_GATEWAY_TOKEN=${GATEWAY_TOKEN}" > "$OPENCLAW_DIR/.gateway-token"
 chmod 600 "$OPENCLAW_DIR/.gateway-token"
 
-# Create main config
-cat > "$OPENCLAW_DIR/openclaw.json" << EOF
+# Create main config with skills
+cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
 {
   "env": {
     "KIMI_API_KEY": "${KIMI_API_KEY}"
+  },
+  "skills": {
+    "entries": {
+      "mission-control": {
+        "enabled": true
+      }
+    }
   },
   "agents": {
     "defaults": {
@@ -142,51 +250,20 @@ cat > "$OPENCLAW_DIR/openclaw.json" << EOF
       "heartbeat": {
         "every": "15m",
         "target": "none",
-        "prompt": "Read HEARTBEAT.md if it exists. Check Mission Control for tasks. If nothing needs attention, reply HEARTBEAT_OK."
+        "prompt": "Read HEARTBEAT.md and follow the protocol. Use the mc CLI to check for assigned tasks and work on them. Your agent name matches your id (e.g., friday, jarvis)."
       }
     },
     "list": [
-      {
-        "id": "jarvis",
-        "default": true,
-        "workspace": "${MISSION_CONTROL_DIR}/agents/jarvis"
-      },
-      {
-        "id": "shuri",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/shuri"
-      },
-      {
-        "id": "fury",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/fury"
-      },
-      {
-        "id": "vision",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/vision"
-      },
-      {
-        "id": "loki",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/loki"
-      },
-      {
-        "id": "quill",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/quill"
-      },
-      {
-        "id": "wanda",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/wanda"
-      },
-      {
-        "id": "pepper",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/pepper"
-      },
-      {
-        "id": "friday",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/friday"
-      },
-      {
-        "id": "wong",
-        "workspace": "${MISSION_CONTROL_DIR}/agents/wong"
-      }
+      { "id": "jarvis", "default": true, "workspace": "${MISSION_CONTROL_DIR}/agents/jarvis" },
+      { "id": "shuri", "workspace": "${MISSION_CONTROL_DIR}/agents/shuri" },
+      { "id": "fury", "workspace": "${MISSION_CONTROL_DIR}/agents/fury" },
+      { "id": "vision", "workspace": "${MISSION_CONTROL_DIR}/agents/vision" },
+      { "id": "loki", "workspace": "${MISSION_CONTROL_DIR}/agents/loki" },
+      { "id": "quill", "workspace": "${MISSION_CONTROL_DIR}/agents/quill" },
+      { "id": "wanda", "workspace": "${MISSION_CONTROL_DIR}/agents/wanda" },
+      { "id": "pepper", "workspace": "${MISSION_CONTROL_DIR}/agents/pepper" },
+      { "id": "friday", "workspace": "${MISSION_CONTROL_DIR}/agents/friday" },
+      { "id": "wong", "workspace": "${MISSION_CONTROL_DIR}/agents/wong" }
     ]
   },
   "gateway": {
@@ -198,29 +275,27 @@ cat > "$OPENCLAW_DIR/openclaw.json" << EOF
     }
   }
 }
-EOF
+OCEOF
 
 chmod 600 "$OPENCLAW_DIR/openclaw.json"
-echo -e "${GREEN}✓ Configuration created at ${OPENCLAW_DIR}/openclaw.json${NC}"
+echo -e "${GREEN}✓ Configuration created${NC}"
 
-# Step 5: Setup agent workspaces
+# Step 7: Setup agent workspaces
 echo ""
-echo -e "${YELLOW}[5/6] Setting up agent workspaces...${NC}"
+echo -e "${YELLOW}[7/8] Setting up agent workspaces...${NC}"
 
 AGENTS=("jarvis" "shuri" "fury" "vision" "loki" "quill" "wanda" "pepper" "friday" "wong")
 
 for agent in "${AGENTS[@]}"; do
   AGENT_DIR="${MISSION_CONTROL_DIR}/agents/${agent}"
-  
-  # Create directories
   mkdir -p "${AGENT_DIR}/memory/daily"
   
-  # Symlink HEARTBEAT.md if not exists
+  # Symlink HEARTBEAT.md
   if [[ ! -L "${AGENT_DIR}/HEARTBEAT.md" ]] && [[ ! -f "${AGENT_DIR}/HEARTBEAT.md" ]]; then
     ln -sf ../HEARTBEAT.md "${AGENT_DIR}/HEARTBEAT.md"
   fi
   
-  # Create WORKING.md if not exists
+  # Create WORKING.md
   if [[ ! -f "${AGENT_DIR}/memory/WORKING.md" ]]; then
     cat > "${AGENT_DIR}/memory/WORKING.md" << 'WORKING_EOF'
 # Current State
@@ -242,7 +317,7 @@ Awaiting assignment
 WORKING_EOF
   fi
   
-  # Create MEMORY.md if not exists
+  # Create MEMORY.md
   if [[ ! -f "${AGENT_DIR}/memory/MEMORY.md" ]]; then
     cat > "${AGENT_DIR}/memory/MEMORY.md" << 'MEMORY_EOF'
 # Long-Term Memory
@@ -254,40 +329,32 @@ WORKING_EOF
 ## Important Decisions
 
 - (none yet)
-
-## Reference Notes
-
-- (none yet)
 MEMORY_EOF
   fi
 done
 
 echo -e "${GREEN}✓ Agent workspaces ready${NC}"
 
-# Step 6: Start gateway
+# Step 8: Start gateway
 echo ""
-echo -e "${YELLOW}[6/6] Starting OpenClaw gateway...${NC}"
+echo -e "${YELLOW}[8/8] Starting OpenClaw gateway...${NC}"
 
-# Kill existing gateway if running
 tmux kill-session -t openclaw-gateway 2>/dev/null || true
 sleep 1
 
-# Start gateway in tmux
 tmux new-session -d -s openclaw-gateway \
   "source ${OPENCLAW_DIR}/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw gateway --port ${GATEWAY_PORT} --verbose 2>&1 | tee /tmp/openclaw-gateway.log"
 
 sleep 3
 
-# Verify gateway is running
 if tmux has-session -t openclaw-gateway 2>/dev/null; then
   echo -e "${GREEN}✓ Gateway started on port ${GATEWAY_PORT}${NC}"
 else
   echo -e "${RED}✗ Failed to start gateway${NC}"
-  echo "Check logs: cat /tmp/openclaw-gateway.log"
   exit 1
 fi
 
-# Create helper script
+# Create helper scripts
 cat > "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh" << 'HELPER_EOF'
 #!/bin/bash
 # Helper script to run OpenClaw agent commands
@@ -296,11 +363,8 @@ cat > "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh" << 'HELPER_EOF'
 AGENT="${1:-jarvis}"
 MESSAGE="${2:-Hello, who are you?}"
 
-# Source credentials
 source ~/.openclaw/.gateway-token
 export OPENCLAW_GATEWAY_TOKEN
-export KIMI_API_KEY=$(grep KIMI_API_KEY ~/.openclaw/openclaw.json 2>/dev/null | sed 's/.*: "\([^"]*\)".*/\1/' || echo "")
-
 openclaw agent --agent "$AGENT" --message "$MESSAGE" --local
 HELPER_EOF
 chmod +x "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh"
@@ -311,49 +375,31 @@ echo -e "${GREEN}╔════════════════════
 echo -e "${GREEN}║      Setup Complete!                                         ║${NC}"
 echo -e "${GREEN}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo ""
-echo -e "${BLUE}Configuration:${NC}"
-echo "  Config:        ${OPENCLAW_DIR}/openclaw.json"
-echo "  Gateway Token: ${OPENCLAW_DIR}/.gateway-token"
-echo "  Gateway Port:  ${GATEWAY_PORT}"
-echo "  Model:         kimi-coding/k2p5 (Kimi K2.5)"
+echo -e "${BLUE}Components Installed:${NC}"
+echo "  • OpenClaw config:    ${OPENCLAW_DIR}/openclaw.json"
+echo "  • Gateway token:      ${OPENCLAW_DIR}/.gateway-token"
+echo "  • mc CLI:             /usr/local/bin/mc"
+echo "  • mission-control skill: ${OPENCLAW_DIR}/skills/mission-control/"
 echo ""
 echo -e "${BLUE}Agents (10):${NC}"
 echo "  jarvis (Lead), shuri, fury, vision, loki,"
 echo "  quill, wanda, pepper, friday, wong"
 echo ""
-echo -e "${BLUE}Commands:${NC}"
-echo "  # List agents"
-echo "  openclaw agents list"
+echo -e "${BLUE}Next Steps:${NC}"
+echo "  1. Start Supabase (if not running):"
+echo "     ./scripts/supabase.sh start"
 echo ""
-echo "  # Chat with an agent"
-echo "  ./scripts/openclaw-agent.sh jarvis \"What are your specialties?\""
+echo "  2. Start the agent daemon (for instant task triggers):"
+echo "     source .env.local"
+echo "     export SUPABASE_URL=\$VITE_SUPABASE_URL"
+echo "     bun run scripts/agent-daemon.ts"
 echo ""
-echo "  # Or manually:"
-echo "  source ~/.openclaw/.gateway-token"
-echo "  export OPENCLAW_GATEWAY_TOKEN"
-echo "  openclaw agent --agent jarvis --message \"Hello\" --local"
+echo "  3. Start the UI:"
+echo "     bun run dev"
 echo ""
-echo "  # View gateway logs"
-echo "  tmux attach -t openclaw-gateway"
-echo "  # or: tail -f /tmp/openclaw-gateway.log"
-echo ""
-echo "  # Restart gateway"
-echo "  tmux kill-session -t openclaw-gateway"
-echo "  ./scripts/setup-openclaw.sh"
-echo ""
-
-# Quick test
-echo -e "${YELLOW}Testing connection...${NC}"
-source "${OPENCLAW_DIR}/.gateway-token"
-export OPENCLAW_GATEWAY_TOKEN
-export KIMI_API_KEY
-
-RESPONSE=$(openclaw agent --agent jarvis --message "Say 'Mission Control ready' in exactly 3 words." --local 2>&1 | head -1)
-if [[ "$RESPONSE" == *"Mission"* ]] || [[ "$RESPONSE" == *"ready"* ]] || [[ "$RESPONSE" == *"Control"* ]]; then
-  echo -e "${GREEN}✓ Test passed: ${RESPONSE}${NC}"
-else
-  echo -e "${YELLOW}Response: ${RESPONSE}${NC}"
-fi
-
+echo -e "${BLUE}Test Commands:${NC}"
+echo "  mc tasks                    # List all tasks"
+echo "  mc status                   # Show agent status"
+echo "  ./scripts/openclaw-agent.sh jarvis \"Hello\""
 echo ""
 echo -e "${GREEN}🦞 OpenClaw is ready for Mission Control!${NC}"
