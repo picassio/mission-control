@@ -1,0 +1,230 @@
+/**
+ * Modal for creating new tasks.
+ */
+
+import { useState, FormEvent } from "react";
+import { useAgents, useTaskMutations, useAuth } from "../hooks";
+import type { TaskPriority } from "../lib/database.types";
+import { Spinner } from "./LoadingStates";
+
+interface CreateTaskModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
+  const { user } = useAuth();
+  const { data: agents } = useAgents();
+  const { createAsync, loading: isCreating } = useTaskMutations();
+  
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [tags, setTags] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  
+  if (!isOpen) return null;
+  
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    
+    if (!title.trim()) {
+      setError("Title is required");
+      return;
+    }
+    
+    try {
+      await createAsync({
+        title: title.trim(),
+        description: description.trim() || null,
+        priority,
+        assignee_ids: assigneeIds,
+        tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        creator_id: user?.id || null,
+        status: assigneeIds.length > 0 ? "assigned" : "inbox",
+      });
+      
+      // Reset form and close
+      setTitle("");
+      setDescription("");
+      setPriority("medium");
+      setAssigneeIds([]);
+      setTags("");
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create task");
+    }
+  };
+  
+  const handleAssigneeToggle = (agentId: string) => {
+    setAssigneeIds(prev => 
+      prev.includes(agentId)
+        ? prev.filter(id => id !== agentId)
+        : [...prev, agentId]
+    );
+  };
+  
+  return (
+    <div 
+      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-[--color-bg-card] rounded-lg border border-[--color-border] w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-[--color-border]">
+          <h2 className="text-lg font-semibold">Create New Task</h2>
+          <button 
+            onClick={onClose}
+            className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors"
+          >
+            ✕
+          </button>
+        </div>
+        
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          {/* Error */}
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-md text-sm">
+              {error}
+            </div>
+          )}
+          
+          {/* Title */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Title <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              placeholder="Enter task title"
+              required
+              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
+                       text-[--color-text-primary] placeholder-[--color-text-muted]
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          
+          {/* Description */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Description
+            </label>
+            <textarea
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="Enter task description"
+              rows={3}
+              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
+                       text-[--color-text-primary] placeholder-[--color-text-muted]
+                       focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+            />
+          </div>
+          
+          {/* Priority */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Priority
+            </label>
+            <div className="flex gap-2">
+              {(["low", "medium", "high", "urgent"] as const).map(p => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPriority(p)}
+                  className={`px-3 py-1 rounded-md text-sm capitalize transition-colors
+                    ${priority === p 
+                      ? "bg-blue-600 text-white" 
+                      : "bg-[--color-bg-main] text-[--color-text-secondary] hover:bg-[--color-border]"
+                    }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* Assignees */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Assign to
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {agents?.map(agent => (
+                <button
+                  key={agent.id}
+                  type="button"
+                  onClick={() => handleAssigneeToggle(agent.id)}
+                  className={`px-3 py-1 rounded-full text-sm flex items-center gap-1 transition-colors
+                    ${assigneeIds.includes(agent.id)
+                      ? "bg-blue-600 text-white"
+                      : "bg-[--color-bg-main] text-[--color-text-secondary] hover:bg-[--color-border]"
+                    }`}
+                >
+                  <span>{agent.avatar_emoji}</span>
+                  <span>{agent.name}</span>
+                </button>
+              ))}
+              {!agents?.length && (
+                <span className="text-sm text-[--color-text-muted]">
+                  No agents available
+                </span>
+              )}
+            </div>
+          </div>
+          
+          {/* Tags */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Tags
+            </label>
+            <input
+              type="text"
+              value={tags}
+              onChange={e => setTags(e.target.value)}
+              placeholder="bug, feature, urgent (comma separated)"
+              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md
+                       text-[--color-text-primary] placeholder-[--color-text-muted]
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          
+          {/* Actions */}
+          <div className="flex gap-3 justify-end pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-[--color-text-secondary] hover:text-[--color-text-primary] transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isCreating}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 
+                       disabled:bg-blue-400 transition-colors flex items-center gap-2"
+            >
+              {isCreating ? (
+                <>
+                  <Spinner size="sm" />
+                  Creating...
+                </>
+              ) : (
+                "Create Task"
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default CreateTaskModal;

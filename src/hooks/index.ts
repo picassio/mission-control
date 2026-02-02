@@ -1,0 +1,43 @@
+/**
+ * Hooks Module Exports
+ * Central export for all React hooks
+ */
+
+// Core hooks
+export { useSupabaseQuery, useSupabaseMutation } from './useSupabaseQuery';
+
+// Data hooks
+export { 
+  useAgents, 
+  useAgent, 
+  useAgentsByStatus, 
+  useAgentMutations,
+  useActiveAgentCount,
+  useAgentSelect,
+} from './useAgents';
+
+export {
+  useTasks,
+  useKanban,
+  useTask,
+  useTaskWithDetails,
+  useTaskMutations,
+  useTaskCounts,
+  useTaskSelect,
+} from './useTasks';
+
+export {
+  useActivities,
+  useTaskActivities,
+  useAgentActivities,
+  useActivitiesByType,
+  useActivityCounts,
+  useLiveFeed,
+} from './useActivities';
+
+// Auth hooks
+export {
+  useAuth,
+  useRequireAuth,
+  useRequireRole,
+} from './useAuth';

@@ -1,0 +1,71 @@
+# Docker Compose for local development and testing
+# Note: Convex runs as a cloud service, this is for the frontend only
+
+version: '3.8'
+
+services:
+  # ============================================
+  # Frontend Application
+  # ============================================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - VITE_CONVEX_URL=${VITE_CONVEX_URL}
+        - VITE_APP_URL=${VITE_APP_URL:-http://localhost:3000}
+        - VITE_APP_VERSION=${VITE_APP_VERSION:-dev}
+    container_name: mission-control
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mission-control.rule=Host(`mission-control.localhost`)"
+    networks:
+      - mission-control-network
+
+  # ============================================
+  # Development with Hot Reload
+  # ============================================
+  dev:
+    image: oven/bun:1
+    container_name: mission-control-dev
+    working_dir: /app
+    volumes:
+      - .:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_CONVEX_URL=${VITE_CONVEX_URL}
+    command: bun run dev --host 0.0.0.0
+    profiles:
+      - dev
+    networks:
+      - mission-control-network
+
+networks:
+  mission-control-network:
+    driver: bridge
+
+# Usage:
+# 
+# Production build:
+#   docker-compose up app
+#
+# Development with hot reload:
+#   docker-compose --profile dev up dev
+#
+# Build only:
+#   docker-compose build app
+#
+# Environment variables:
+#   Create a .env file with:
+#   VITE_CONVEX_URL=https://your-project.convex.cloud
