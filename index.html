@@ -8,6 +8,33 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Prevent mobile browser from reloading on visibility change -->
+    <script>
+      // Preserve form state across visibility changes
+      if ('visibilityState' in document) {
+        let formData = {};
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            // Save form inputs before hiding
+            document.querySelectorAll('input, textarea').forEach(el => {
+              if (el.id || el.name) {
+                formData[el.id || el.name] = el.value;
+              }
+            });
+            sessionStorage.setItem('__formData', JSON.stringify(formData));
+          } else if (document.visibilityState === 'visible') {
+            // Restore form inputs when visible
+            try {
+              formData = JSON.parse(sessionStorage.getItem('__formData') || '{}');
+              Object.entries(formData).forEach(([key, value]) => {
+                const el = document.getElementById(key) || document.querySelector(`[name="${key}"]`);
+                if (el && !el.value) el.value = value;
+              });
+            } catch (e) {}
+          }
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
