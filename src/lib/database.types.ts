@@ -12,18 +12,42 @@ export type Json =
   | Json[];
 
 // Enum types
-export type UserRole = 'admin' | 'member' | 'viewer';
-export type AgentStatus = 'idle' | 'active' | 'blocked' | 'offline';
-export type AgentLevel = 'intern' | 'specialist' | 'lead';
-export type TaskStatus = 'inbox' | 'assigned' | 'in_progress' | 'review' | 'done' | 'blocked';
-export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
-export type DocumentType = 'deliverable' | 'research' | 'protocol' | 'draft' | 'reference' | 'template';
-export type NotificationType = 'mention' | 'assignment' | 'subscription' | 'system';
-export type ActivityType = 
-  | 'task_created' | 'task_updated' | 'task_assigned' | 'task_completed'
-  | 'message_sent' | 'document_created' | 'document_updated'
-  | 'agent_heartbeat' | 'agent_status_changed' | 'mention'
-  | 'user_login' | 'user_logout';
+export type UserRole = "admin" | "member" | "viewer";
+export type AgentStatus = "idle" | "active" | "blocked" | "offline";
+export type AgentLevel = "intern" | "specialist" | "lead";
+export type TaskStatus =
+  | "inbox"
+  | "assigned"
+  | "in_progress"
+  | "review"
+  | "done"
+  | "blocked";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type DocumentType =
+  | "deliverable"
+  | "research"
+  | "protocol"
+  | "draft"
+  | "reference"
+  | "template";
+export type NotificationType =
+  | "mention"
+  | "assignment"
+  | "subscription"
+  | "system";
+export type ActivityType =
+  | "task_created"
+  | "task_updated"
+  | "task_assigned"
+  | "task_completed"
+  | "message_sent"
+  | "document_created"
+  | "document_updated"
+  | "agent_heartbeat"
+  | "agent_status_changed"
+  | "mention"
+  | "user_login"
+  | "user_logout";
 
 export interface Database {
   public: {
@@ -132,6 +156,14 @@ export interface Database {
           last_heartbeat: string | null;
           created_at: string;
           updated_at: string;
+          // New fields for agent management
+          soul: string | null;
+          workspace_path: string | null;
+          model_config: Json;
+          skills: string[];
+          is_default: boolean;
+          heartbeat_interval: number;
+          metadata: Json;
         };
         Insert: {
           id?: string;
@@ -149,6 +181,14 @@ export interface Database {
           last_heartbeat?: string | null;
           created_at?: string;
           updated_at?: string;
+          // New fields
+          soul?: string | null;
+          workspace_path?: string | null;
+          model_config?: Json;
+          skills?: string[];
+          is_default?: boolean;
+          heartbeat_interval?: number;
+          metadata?: Json;
         };
         Update: {
           id?: string;
@@ -164,6 +204,52 @@ export interface Database {
           specialties?: string[];
           heartbeat_cron_offset?: number;
           last_heartbeat?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          // New fields
+          soul?: string | null;
+          workspace_path?: string | null;
+          model_config?: Json;
+          skills?: string[];
+          is_default?: boolean;
+          heartbeat_interval?: number;
+          metadata?: Json;
+        };
+      };
+      skills: {
+        Row: {
+          id: string;
+          name: string;
+          description: string | null;
+          emoji: string;
+          skill_path: string | null;
+          requires: Json;
+          enabled: boolean;
+          is_system: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description?: string | null;
+          emoji?: string;
+          skill_path?: string | null;
+          requires?: Json;
+          enabled?: boolean;
+          is_system?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string | null;
+          emoji?: string;
+          skill_path?: string | null;
+          requires?: Json;
+          enabled?: boolean;
+          is_system?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -490,23 +576,59 @@ export interface Database {
 }
 
 // Convenience types
-export type Tables<T extends keyof Database['public']['Tables']> = 
-  Database['public']['Tables'][T]['Row'];
-export type InsertTables<T extends keyof Database['public']['Tables']> = 
-  Database['public']['Tables'][T]['Insert'];
-export type UpdateTables<T extends keyof Database['public']['Tables']> = 
-  Database['public']['Tables'][T]['Update'];
+export type Tables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Row"];
+export type InsertTables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Insert"];
+export type UpdateTables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Update"];
 
 // Shorthand types
-export type Agent = Tables<'agents'>;
-export type Task = Tables<'tasks'>;
-export type Message = Tables<'messages'>;
-export type Document = Tables<'documents'>;
-export type Activity = Tables<'activities'>;
-export type Notification = Tables<'notifications'>;
-export type User = Tables<'users'>;
-export type UserPreferences = Tables<'user_preferences'>;
-export type Config = Tables<'config'>;
-export type AuditLog = Tables<'audit_logs'>;
-export type Standup = Tables<'standups'>;
-export type Subscription = Tables<'subscriptions'>;
+export type Agent = Tables<"agents">;
+export type Task = Tables<"tasks">;
+export type Message = Tables<"messages">;
+export type Document = Tables<"documents">;
+export type Activity = Tables<"activities">;
+export type Notification = Tables<"notifications">;
+export type User = Tables<"users">;
+export type UserPreferences = Tables<"user_preferences">;
+export type Config = Tables<"config">;
+export type AuditLog = Tables<"audit_logs">;
+export type Standup = Tables<"standups">;
+export type Subscription = Tables<"subscriptions">;
+export type Skill = Tables<"skills">;
+
+// Agent management types
+export interface AgentModelConfig {
+  primary: string;
+  fallback?: string;
+  temperature?: number;
+  maxTokens?: number;
+}
+
+export interface CreateAgentInput {
+  name: string;
+  role: string;
+  description: string;
+  avatar_emoji?: string;
+  color?: string;
+  soul?: string;
+  skills?: string[];
+  model_config?: AgentModelConfig;
+  is_default?: boolean;
+  heartbeat_interval?: number;
+}
+
+export interface UpdateAgentInput {
+  name?: string;
+  role?: string;
+  description?: string;
+  avatar_emoji?: string;
+  color?: string;
+  soul?: string;
+  skills?: string[];
+  model_config?: AgentModelConfig;
+  is_default?: boolean;
+  heartbeat_interval?: number;
+  status?: AgentStatus;
+}

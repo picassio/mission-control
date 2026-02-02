@@ -3,14 +3,20 @@
  * Central export for all API functions
  */
 
-export { agentsApi } from './agents';
-export { tasksApi, type KanbanBoard } from './tasks';
-export { messagesApi, type MessageWithAgent } from './messages';
-export { activitiesApi, type ActivityWithRelations } from './activities';
-export { authApi, type AuthUser, type SignUpParams, type SignInParams } from './auth';
+export { agentsApi } from "./agents";
+export { skillsApi } from "./skills";
+export { tasksApi, type KanbanBoard } from "./tasks";
+export { messagesApi, type MessageWithAgent } from "./messages";
+export { activitiesApi, type ActivityWithRelations } from "./activities";
+export {
+  authApi,
+  type AuthUser,
+  type SignUpParams,
+  type SignInParams,
+} from "./auth";
 
 // Re-export supabase client for direct access
-export { supabase } from '../supabase';
+export { supabase } from "../supabase";
 
 // Re-export types
 export type {
@@ -26,6 +32,7 @@ export type {
   AuditLog,
   Standup,
   Subscription,
+  Skill,
   AgentStatus,
   AgentLevel,
   TaskStatus,
@@ -34,4 +41,7 @@ export type {
   NotificationType,
   ActivityType,
   UserRole,
-} from '../database.types';
+  CreateAgentInput,
+  UpdateAgentInput,
+  AgentModelConfig,
+} from "../database.types";

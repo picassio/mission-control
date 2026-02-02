@@ -35,6 +35,13 @@ export {
   useLiveFeed,
 } from "./useActivities";
 
+export {
+  useSkills,
+  useEnabledSkills,
+  useSkill,
+  useSkillMutations,
+} from "./useSkills";
+
 // Auth hooks
 export { useAuth, useRequireAuth, useRequireRole } from "./useAuth";
 

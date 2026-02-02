@@ -2,7 +2,13 @@
  * Supabase test mocks and utilities
  */
 
-import type { Agent, Task, Activity, Message, User } from '../lib/database.types';
+import type {
+  Agent,
+  Task,
+  Activity,
+  Message,
+  User,
+} from "../lib/database.types";
 
 // ============================================
 // Mock Data Factories
@@ -11,20 +17,28 @@ import type { Agent, Task, Activity, Message, User } from '../lib/database.types
 export function createMockAgent(overrides: Partial<Agent> = {}): Agent {
   return {
     id: crypto.randomUUID(),
-    name: 'Test Agent',
-    role: 'Developer',
-    description: 'A test agent',
-    status: 'idle',
-    level: 'specialist',
+    name: "Test Agent",
+    role: "Developer",
+    description: "A test agent",
+    status: "idle",
+    level: "specialist",
     current_task_id: null,
     session_key: `agent:test:${Date.now()}`,
-    avatar_emoji: '🤖',
-    color: '#3B82F6',
-    specialties: ['testing'],
+    avatar_emoji: "🤖",
+    color: "#3B82F6",
+    specialties: ["testing"],
     heartbeat_cron_offset: 0,
     last_heartbeat: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    // New fields
+    soul: null,
+    workspace_path: null,
+    model_config: { primary: "kimi-coding/k2p5" },
+    skills: ["mission-control"],
+    is_default: false,
+    heartbeat_interval: 900,
+    metadata: {},
     ...overrides,
   };
 }
@@ -32,10 +46,10 @@ export function createMockAgent(overrides: Partial<Agent> = {}): Agent {
 export function createMockTask(overrides: Partial<Task> = {}): Task {
   return {
     id: crypto.randomUUID(),
-    title: 'Test Task',
-    description: 'A test task description',
-    status: 'inbox',
-    priority: 'medium',
+    title: "Test Task",
+    description: "A test task description",
+    status: "inbox",
+    priority: "medium",
     assignee_ids: [],
     creator_id: null,
     parent_task_id: null,
@@ -51,10 +65,10 @@ export function createMockTask(overrides: Partial<Task> = {}): Task {
 export function createMockUser(overrides: Partial<User> = {}): User {
   return {
     id: crypto.randomUUID(),
-    email: 'test@example.com',
-    name: 'Test User',
+    email: "test@example.com",
+    name: "Test User",
     avatar_url: null,
-    role: 'member',
+    role: "member",
     email_verified: true,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -63,15 +77,17 @@ export function createMockUser(overrides: Partial<User> = {}): User {
   };
 }
 
-export function createMockActivity(overrides: Partial<Activity> = {}): Activity {
+export function createMockActivity(
+  overrides: Partial<Activity> = {},
+): Activity {
   return {
     id: crypto.randomUUID(),
-    type: 'task_created',
+    type: "task_created",
     agent_id: null,
     user_id: null,
     task_id: null,
     document_id: null,
-    message: 'Test activity',
+    message: "Test activity",
     metadata: null,
     created_at: new Date().toISOString(),
     ...overrides,
@@ -84,7 +100,7 @@ export function createMockMessage(overrides: Partial<Message> = {}): Message {
     task_id: null,
     from_agent_id: null,
     from_user_id: null,
-    content: 'Test message',
+    content: "Test message",
     attachments: [],
     mentions: [],
     is_system_message: false,
@@ -98,32 +114,32 @@ export function createMockMessage(overrides: Partial<Message> = {}): Message {
 // ============================================
 
 export const mockAgents: Agent[] = [
-  createMockAgent({ 
-    name: 'Jarvis', 
-    role: 'Squad Lead', 
-    level: 'lead',
-    avatar_emoji: '🎯',
-    color: '#3B82F6',
-    specialties: ['coordination', 'delegation'],
-    session_key: 'agent:main:main'
+  createMockAgent({
+    name: "Jarvis",
+    role: "Squad Lead",
+    level: "lead",
+    avatar_emoji: "🎯",
+    color: "#3B82F6",
+    specialties: ["coordination", "delegation"],
+    session_key: "agent:main:main",
   }),
-  createMockAgent({ 
-    name: 'Shuri', 
-    role: 'Tech Innovator', 
-    level: 'specialist',
-    avatar_emoji: '⚡',
-    color: '#8B5CF6',
-    specialties: ['architecture', 'performance'],
-    session_key: 'agent:main:shuri'
+  createMockAgent({
+    name: "Shuri",
+    role: "Tech Innovator",
+    level: "specialist",
+    avatar_emoji: "⚡",
+    color: "#8B5CF6",
+    specialties: ["architecture", "performance"],
+    session_key: "agent:main:shuri",
   }),
-  createMockAgent({ 
-    name: 'Friday', 
-    role: 'Assistant AI', 
-    level: 'intern',
-    avatar_emoji: '🤖',
-    color: '#64748B',
-    specialties: ['assistance', 'research'],
-    session_key: 'agent:main:friday'
+  createMockAgent({
+    name: "Friday",
+    role: "Assistant AI",
+    level: "intern",
+    avatar_emoji: "🤖",
+    color: "#64748B",
+    specialties: ["assistance", "research"],
+    session_key: "agent:main:friday",
   }),
 ];
 
@@ -178,10 +194,14 @@ export const mockSupabaseClient = {
   auth: {
     getSession: () => Promise.resolve({ data: { session: null }, error: null }),
     getUser: () => Promise.resolve({ data: { user: null }, error: null }),
-    signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
-    signUp: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
+    signInWithPassword: () =>
+      Promise.resolve({ data: { user: null, session: null }, error: null }),
+    signUp: () =>
+      Promise.resolve({ data: { user: null, session: null }, error: null }),
     signOut: () => Promise.resolve({ error: null }),
-    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    onAuthStateChange: () => ({
+      data: { subscription: { unsubscribe: () => {} } },
+    }),
   },
   channel: () => ({
     on: () => ({ subscribe: () => ({}) }),
@@ -195,5 +215,5 @@ export const mockSupabaseClient = {
 // ============================================
 
 export function waitFor(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
