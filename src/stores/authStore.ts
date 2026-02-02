@@ -1,7 +1,7 @@
 /**
  * Authentication state management with Zustand.
  * Wraps Supabase Auth for React state management.
- * 
+ *
  * Note: Most auth logic is in src/hooks/useAuth.ts
  * This store provides backward compatibility for components using useAuthStore.
  */
@@ -30,7 +30,7 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  
+
   // Actions
   setUser: (user: AuthUser | null) => void;
   setLoading: (loading: boolean) => void;
@@ -44,15 +44,18 @@ export interface AuthState {
 // Store
 // ============================================
 
+// Track if initialization has started to prevent multiple calls
+let initializationStarted = false;
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, _get) => ({
-      // Initial state
+      // Initial state - always start with isLoading: true
       user: null,
       isAuthenticated: false,
       isLoading: true,
       error: null,
-      
+
       // Actions
       setUser: (user) =>
         set({
@@ -61,13 +64,11 @@ export const useAuthStore = create<AuthState>()(
           isLoading: false,
           error: null,
         }),
-      
-      setLoading: (isLoading) =>
-        set({ isLoading }),
-      
-      setError: (error) =>
-        set({ error, isLoading: false }),
-      
+
+      setLoading: (isLoading) => set({ isLoading }),
+
+      setError: (error) => set({ error, isLoading: false }),
+
       logout: () =>
         set({
           user: null,
@@ -75,11 +76,19 @@ export const useAuthStore = create<AuthState>()(
           isLoading: false,
           error: null,
         }),
-      
-      clearError: () =>
-        set({ error: null }),
+
+      clearError: () => set({ error: null }),
 
       initialize: async () => {
+        // Prevent multiple initialization calls
+        if (initializationStarted) {
+          return;
+        }
+        initializationStarted = true;
+
+        // Always set loading true at start of initialization
+        set({ isLoading: true });
+
         try {
           const user = await authApi.getUser();
           set({
@@ -88,22 +97,36 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
           });
         } catch {
-          set({ isLoading: false });
+          // On error, clear any stale auth state
+          set({
+            user: null,
+            isAuthenticated: false,
+            isLoading: false,
+          });
         }
       },
     }),
     {
       name: "auth-storage",
       partialize: (state) => ({
+        // Only persist user data, not auth state
+        // Auth state should be verified on each load via initialize()
         user: state.user,
-        isAuthenticated: state.isAuthenticated,
       }),
-    }
-  )
+      // When rehydrating, always keep isLoading: true until initialize() completes
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          // After rehydration, mark as loading until we verify auth
+          state.isLoading = true;
+          state.isAuthenticated = false;
+        }
+      },
+    },
+  ),
 );
 
 // Initialize on load
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   useAuthStore.getState().initialize();
 }
 
@@ -117,24 +140,24 @@ if (typeof window !== 'undefined') {
  */
 export function useAuth() {
   const store = useAuthStore();
-  
+
   const login = async (email: string, password: string) => {
     store.setLoading(true);
     store.clearError();
-    
+
     try {
       const { user, error } = await authApi.signIn({ email, password });
-      
+
       if (error) {
         store.setError(error.message);
         return { success: false, error: error.message };
       }
-      
+
       if (user) {
         store.setUser(user as AuthUser);
         return { success: true };
       }
-      
+
       return { success: false, error: "Login failed" };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Login failed";
@@ -142,32 +165,33 @@ export function useAuth() {
       return { success: false, error: message };
     }
   };
-  
+
   const register = async (email: string, password: string, name?: string) => {
     store.setLoading(true);
     store.clearError();
-    
+
     try {
       const { user, error } = await authApi.signUp({ email, password, name });
-      
+
       if (error) {
         store.setError(error.message);
         return { success: false, error: error.message };
       }
-      
+
       if (user) {
         store.setUser(user as AuthUser);
         return { success: true };
       }
-      
+
       return { success: false, error: "Registration failed" };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Registration failed";
+      const message =
+        error instanceof Error ? error.message : "Registration failed";
       store.setError(message);
       return { success: false, error: message };
     }
   };
-  
+
   const logout = async () => {
     try {
       await authApi.signOut();
@@ -176,14 +200,14 @@ export function useAuth() {
     }
     store.logout();
   };
-  
+
   return {
     // State
     user: store.user,
     isAuthenticated: store.isAuthenticated,
     isLoading: store.isLoading,
     error: store.error,
-    
+
     // Actions
     login,
     register,

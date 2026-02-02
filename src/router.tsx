@@ -2,12 +2,17 @@
  * Application router configuration.
  */
 
-import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  useNavigate,
+} from "react-router-dom";
 import { useAuthStore } from "./stores/authStore";
 import { ErrorBoundary, ErrorFallback } from "./components/ErrorBoundary";
 
 // Lazy load pages for code splitting
-import { lazy, Suspense, ReactNode } from "react";
+import { lazy, Suspense, ReactNode, useCallback } from "react";
 import { LoadingPage } from "./components/LoadingStates";
 
 // Pages
@@ -27,37 +32,77 @@ const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 
 function ProtectedRoute({ children }: { children?: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  
+  const isLoading = useAuthStore((state) => state.isLoading);
+
+  // Wait for auth state to be determined before redirecting
+  if (isLoading) {
+    return <LoadingPage message="Checking authentication..." />;
+  }
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  
+
   return children ? <>{children}</> : <Outlet />;
 }
 
 function AdminRoute({ children }: { children?: ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  
+  const isLoading = useAuthStore((state) => state.isLoading);
+
+  // Wait for auth state to be determined before redirecting
+  if (isLoading) {
+    return <LoadingPage message="Checking authentication..." />;
+  }
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  
+
   if (user?.role !== "admin") {
     return <Navigate to="/" replace />;
   }
-  
+
   return children ? <>{children}</> : <Outlet />;
 }
 
 function GuestRoute({ children }: { children?: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  
+  const isLoading = useAuthStore((state) => state.isLoading);
+
+  // Wait for auth state to be determined before redirecting
+  if (isLoading) {
+    return <LoadingPage message="Loading..." />;
+  }
+
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
-  
+
   return children ? <>{children}</> : <Outlet />;
+}
+
+// ============================================
+// Login/Register Wrappers with Navigation
+// ============================================
+
+function LoginWrapper() {
+  const navigate = useNavigate();
+  const handleSwitchToRegister = useCallback(() => {
+    navigate("/register");
+  }, [navigate]);
+
+  return <Login onSwitchToRegister={handleSwitchToRegister} />;
+}
+
+function RegisterWrapper() {
+  const navigate = useNavigate();
+  const handleSwitchToLogin = useCallback(() => {
+    navigate("/login");
+  }, [navigate]);
+
+  return <Register onSwitchToLogin={handleSwitchToLogin} />;
 }
 
 // ============================================
@@ -83,7 +128,7 @@ export const router = createBrowserRouter([
     element: (
       <GuestRoute>
         <SuspenseWrapper>
-          <Login onSwitchToRegister={() => window.location.href = "/register"} />
+          <LoginWrapper />
         </SuspenseWrapper>
       </GuestRoute>
     ),
@@ -94,13 +139,13 @@ export const router = createBrowserRouter([
     element: (
       <GuestRoute>
         <SuspenseWrapper>
-          <Register onSwitchToLogin={() => window.location.href = "/login"} />
+          <RegisterWrapper />
         </SuspenseWrapper>
       </GuestRoute>
     ),
     errorElement: <ErrorFallback />,
   },
-  
+
   // Protected routes
   {
     path: "/",
@@ -125,7 +170,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  
+
   // Admin routes
   {
     path: "/admin",
@@ -162,7 +207,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  
+
   // Catch all - redirect to home
   {
     path: "*",
