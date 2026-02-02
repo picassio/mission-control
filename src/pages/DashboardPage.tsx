@@ -22,7 +22,15 @@ import { useIsAdmin } from "../stores/authStore";
 const CLOCK_UPDATE_INTERVAL = 1000;
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
 
+// Debug render counting
+let renderCount = 0;
+const DEBUG_RENDERS = import.meta.env.DEV;
+
 export function DashboardPage() {
+  if (DEBUG_RENDERS) {
+    renderCount++;
+    console.log(`[Dashboard] Render #${renderCount}`);
+  }
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -180,8 +188,16 @@ export function DashboardPage() {
               role="status"
               aria-live="polite"
             >
-              <StatDisplay value={activeAgentsCount} label="Active Agents" color="success" />
-              <StatDisplay value={tasksInQueue} label="Tasks Pending" color="warning" />
+              <StatDisplay
+                value={activeAgentsCount}
+                label="Active Agents"
+                color="success"
+              />
+              <StatDisplay
+                value={tasksInQueue}
+                label="Tasks Pending"
+                color="warning"
+              />
             </div>
 
             {/* Create Task Button - Premium Style */}
@@ -191,7 +207,14 @@ export function DashboardPage() {
               aria-label="Create new task (Ctrl+N)"
               title="Create new task (Ctrl+N)"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              >
                 <path d="M12 5v14M5 12h14" />
               </svg>
               <span className="hidden sm:inline">New Task</span>
@@ -231,7 +254,11 @@ export function DashboardPage() {
 
         {/* Mobile Stats Bar */}
         <div className="md:hidden flex items-center justify-around py-3 bg-[--color-bg-card] border-b border-[--color-border]">
-          <StatDisplay value={activeAgentsCount} label="Active" color="success" />
+          <StatDisplay
+            value={activeAgentsCount}
+            label="Active"
+            color="success"
+          />
           <StatDisplay value={tasksInQueue} label="Pending" color="warning" />
         </div>
 
@@ -407,7 +434,9 @@ function KeyboardShortcutsModal({
                       {key}
                     </kbd>
                     {i < shortcut.keys.length - 1 && (
-                      <span className="mx-1.5 text-[--color-text-muted]">+</span>
+                      <span className="mx-1.5 text-[--color-text-muted]">
+                        +
+                      </span>
                     )}
                   </span>
                 ))}
