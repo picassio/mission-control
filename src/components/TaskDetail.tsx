@@ -136,13 +136,31 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [messages, setMessages] = useState<MessageWithAgent[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
+  
+  // Edit mode state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPriority, setEditPriority] = useState<TaskPriority>("medium");
+  const [editAssignees, setEditAssignees] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const { data: taskDetails, loading: taskLoading } =
+  const { data: taskDetails, loading: taskLoading, refetch } =
     useTaskWithDetails(taskId);
   const { data: agents } = useAgents();
   const { updateAsync } = useTaskMutations();
   const { user } = useAuth();
   const toast = useToast();
+  
+  // Initialize edit state when task loads
+  useEffect(() => {
+    if (taskDetails) {
+      setEditTitle(taskDetails.title);
+      setEditDescription(taskDetails.description || "");
+      setEditPriority(taskDetails.priority);
+      setEditAssignees(taskDetails.assignee_ids || []);
+    }
+  }, [taskDetails]);
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -185,6 +203,62 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
       console.error("Failed to update status:", error);
       toast.error("Failed to update status", "Please try again");
     }
+  };
+  
+  const handleStartEdit = () => {
+    if (taskDetails) {
+      setEditTitle(taskDetails.title);
+      setEditDescription(taskDetails.description || "");
+      setEditPriority(taskDetails.priority);
+      setEditAssignees(taskDetails.assignee_ids || []);
+      setIsEditing(true);
+    }
+  };
+  
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    if (taskDetails) {
+      setEditTitle(taskDetails.title);
+      setEditDescription(taskDetails.description || "");
+      setEditPriority(taskDetails.priority);
+      setEditAssignees(taskDetails.assignee_ids || []);
+    }
+  };
+  
+  const handleSaveEdit = async () => {
+    if (!editTitle.trim()) {
+      toast.error("Title required", "Please enter a task title");
+      return;
+    }
+    
+    setIsSaving(true);
+    try {
+      await updateAsync({
+        id: taskId,
+        updates: {
+          title: editTitle.trim(),
+          description: editDescription.trim() || null,
+          priority: editPriority,
+          assignee_ids: editAssignees,
+        },
+      });
+      toast.success("Task Updated", "Changes saved successfully");
+      setIsEditing(false);
+      refetch();
+    } catch (error) {
+      console.error("Failed to update task:", error);
+      toast.error("Failed to save", "Please try again");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  
+  const toggleAssignee = (agentId: string) => {
+    setEditAssignees((prev) =>
+      prev.includes(agentId)
+        ? prev.filter((id) => id !== agentId)
+        : [...prev, agentId]
+    );
   };
 
   const handleSubmitComment = async (e: React.FormEvent) => {
@@ -286,12 +360,23 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 </span>
               </div>
 
-              <h2
-                id="task-detail-title"
-                className="text-2xl font-bold text-[--color-text-primary] leading-tight"
-              >
-                {taskDetails.title}
-              </h2>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="text-2xl font-bold text-[--color-text-primary] leading-tight bg-[--color-bg-card] border border-[--color-border] rounded-lg px-3 py-1 w-full focus:outline-none focus:border-[--color-accent-primary]"
+                  placeholder="Task title"
+                  autoFocus
+                />
+              ) : (
+                <h2
+                  id="task-detail-title"
+                  className="text-2xl font-bold text-[--color-text-primary] leading-tight"
+                >
+                  {taskDetails.title}
+                </h2>
+              )}
 
               <div className="flex items-center gap-4 mt-3 text-xs text-[--color-text-muted]">
                 <span className="flex items-center gap-1.5">
@@ -314,13 +399,47 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
               </div>
             </div>
 
-            <button
-              onClick={onClose}
-              className="p-2.5 hover:bg-[--color-bg-hover] rounded-xl transition-all hover:scale-105 text-[--color-text-muted] hover:text-[--color-text-primary]"
-              aria-label="Close task details"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {isEditing ? (
+                <>
+                  <button
+                    onClick={handleCancelEdit}
+                    disabled={isSaving}
+                    className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleSaveEdit}
+                    disabled={isSaving}
+                    className="px-3 py-1.5 text-sm rounded-lg bg-[--color-accent-primary] text-white hover:brightness-110 transition-all disabled:opacity-50 flex items-center gap-1"
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save"
+                    )}
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={handleStartEdit}
+                  className="px-3 py-1.5 text-sm rounded-lg border border-[--color-border] hover:bg-[--color-bg-hover] transition-colors flex items-center gap-1"
+                >
+                  ✏️ Edit
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="p-2.5 hover:bg-[--color-bg-hover] rounded-xl transition-all hover:scale-105 text-[--color-text-muted] hover:text-[--color-text-primary]"
+                aria-label="Close task details"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -333,88 +452,165 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 icon={<FileText className="w-4 h-4" />}
                 title="Description"
               />
-              <div className="mt-3 prose prose-sm prose-invert max-w-none">
-                {taskDetails.description ? (
-                  <ReactMarkdown
-                    components={{
-                      p: ({ children }) => (
-                        <p className="text-sm text-[--color-text-primary] leading-relaxed mb-3">
-                          {children}
-                        </p>
-                      ),
-                      code: ({ children }) => (
-                        <code className="px-1.5 py-0.5 bg-[--color-bg-muted] rounded-md text-xs font-mono text-[--color-accent-primary]">
-                          {children}
-                        </code>
-                      ),
-                      pre: ({ children }) => (
-                        <pre className="p-3 bg-[--color-bg-muted] rounded-lg overflow-x-auto text-xs mb-3 border border-[--color-border]">
-                          {children}
-                        </pre>
-                      ),
-                      ul: ({ children }) => (
-                        <ul className="list-disc list-inside space-y-1 mb-3 text-sm">
-                          {children}
-                        </ul>
-                      ),
-                      ol: ({ children }) => (
-                        <ol className="list-decimal list-inside space-y-1 mb-3 text-sm">
-                          {children}
-                        </ol>
-                      ),
-                      li: ({ children }) => (
-                        <li className="text-[--color-text-primary]">
-                          {children}
-                        </li>
-                      ),
-                      h1: ({ children }) => (
-                        <h1 className="text-lg font-bold mb-2 text-[--color-text-primary]">
-                          {children}
-                        </h1>
-                      ),
-                      h2: ({ children }) => (
-                        <h2 className="text-base font-bold mb-2 text-[--color-text-primary]">
-                          {children}
-                        </h2>
-                      ),
-                      h3: ({ children }) => (
-                        <h3 className="text-sm font-bold mb-2 text-[--color-text-primary]">
-                          {children}
-                        </h3>
-                      ),
-                      a: ({ href, children }) => (
-                        <a
-                          href={href}
-                          className="text-[--color-accent-primary] hover:underline"
-                        >
-                          {children}
-                        </a>
-                      ),
-                      blockquote: ({ children }) => (
-                        <blockquote
-                          className="border-l-2 pl-3 italic text-[--color-text-secondary] my-3"
-                          style={{ borderLeftColor: priorityConfig.color }}
-                        >
-                          {children}
-                        </blockquote>
-                      ),
-                      strong: ({ children }) => (
-                        <strong className="font-semibold text-[--color-text-primary]">
-                          {children}
-                        </strong>
-                      ),
-                    }}
-                  >
-                    {taskDetails.description}
-                  </ReactMarkdown>
+              <div className="mt-3">
+                {isEditing ? (
+                  <textarea
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    rows={6}
+                    className="w-full px-3 py-2 bg-[--color-bg-card] border border-[--color-border] rounded-lg text-sm resize-none focus:outline-none focus:border-[--color-accent-primary]"
+                    placeholder="Task description (Markdown supported)"
+                  />
                 ) : (
-                  <p className="text-sm text-[--color-text-muted] italic flex items-center gap-2">
-                    <FileText className="w-4 h-4" />
-                    No description provided.
-                  </p>
+                  <div className="prose prose-sm prose-invert max-w-none">
+                    {taskDetails.description ? (
+                      <ReactMarkdown
+                        components={{
+                          p: ({ children }) => (
+                            <p className="text-sm text-[--color-text-primary] leading-relaxed mb-3">
+                              {children}
+                            </p>
+                          ),
+                          code: ({ children }) => (
+                            <code className="px-1.5 py-0.5 bg-[--color-bg-muted] rounded-md text-xs font-mono text-[--color-accent-primary]">
+                              {children}
+                            </code>
+                          ),
+                          pre: ({ children }) => (
+                            <pre className="p-3 bg-[--color-bg-muted] rounded-lg overflow-x-auto text-xs mb-3 border border-[--color-border]">
+                              {children}
+                            </pre>
+                          ),
+                          ul: ({ children }) => (
+                            <ul className="list-disc list-inside space-y-1 mb-3 text-sm">
+                              {children}
+                            </ul>
+                          ),
+                          ol: ({ children }) => (
+                            <ol className="list-decimal list-inside space-y-1 mb-3 text-sm">
+                              {children}
+                            </ol>
+                          ),
+                          li: ({ children }) => (
+                            <li className="text-[--color-text-primary]">
+                              {children}
+                            </li>
+                          ),
+                          h1: ({ children }) => (
+                            <h1 className="text-lg font-bold mb-2 text-[--color-text-primary]">
+                              {children}
+                            </h1>
+                          ),
+                          h2: ({ children }) => (
+                            <h2 className="text-base font-bold mb-2 text-[--color-text-primary]">
+                              {children}
+                            </h2>
+                          ),
+                          h3: ({ children }) => (
+                            <h3 className="text-sm font-bold mb-2 text-[--color-text-primary]">
+                              {children}
+                            </h3>
+                          ),
+                          a: ({ href, children }) => (
+                            <a
+                              href={href}
+                              className="text-[--color-accent-primary] hover:underline"
+                            >
+                              {children}
+                            </a>
+                          ),
+                          blockquote: ({ children }) => (
+                            <blockquote
+                              className="border-l-2 pl-3 italic text-[--color-text-secondary] my-3"
+                              style={{ borderLeftColor: priorityConfig.color }}
+                            >
+                              {children}
+                            </blockquote>
+                          ),
+                          strong: ({ children }) => (
+                            <strong className="font-semibold text-[--color-text-primary]">
+                              {children}
+                            </strong>
+                          ),
+                        }}
+                      >
+                        {taskDetails.description}
+                      </ReactMarkdown>
+                    ) : (
+                      <p className="text-sm text-[--color-text-muted] italic flex items-center gap-2">
+                        <FileText className="w-4 h-4" />
+                        No description provided.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </section>
+            
+            {/* Priority (Edit Mode) */}
+            {isEditing && (
+              <section>
+                <SectionHeader
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  title="Priority"
+                />
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map((priority) => {
+                    const config = PRIORITY_CONFIG[priority];
+                    const isActive = editPriority === priority;
+                    return (
+                      <button
+                        key={priority}
+                        type="button"
+                        onClick={() => setEditPriority(priority)}
+                        className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
+                          isActive ? "ring-2 ring-offset-1" : ""
+                        }`}
+                        style={{
+                          backgroundColor: isActive ? config.bgColor : "var(--color-bg-muted)",
+                          color: isActive ? config.color : "var(--color-text-muted)",
+                          border: `1px solid ${isActive ? config.borderColor : "var(--color-border)"}`,
+                        }}
+                      >
+                        {config.icon}
+                        {config.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            
+            {/* Assignees (Edit Mode) */}
+            {isEditing && (
+              <section>
+                <SectionHeader
+                  icon={<Users className="w-4 h-4" />}
+                  title="Assignees"
+                />
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {agents?.map((agent) => {
+                    const isSelected = editAssignees.includes(agent.id);
+                    return (
+                      <button
+                        key={agent.id}
+                        type="button"
+                        onClick={() => toggleAssignee(agent.id)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all ${
+                          isSelected
+                            ? "bg-[--color-accent-primary] text-white"
+                            : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-bg-hover]"
+                        }`}
+                      >
+                        <span>{agent.avatar_emoji}</span>
+                        <span>{agent.name}</span>
+                        {isSelected && <span>✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Status Selector */}
             <section>
