@@ -676,8 +676,12 @@ async function handleStatus(): Promise<Response> {
 
 // ==================== Server ====================
 
+const HOSTNAME = process.env.AGENT_API_HOST || "0.0.0.0"; // Bind to all interfaces for LAN access
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const server = Bun.serve({
   port: PORT,
+  hostname: HOSTNAME,
   async fetch(req) {
     const url = new URL(req.url);
     const method = req.method;
@@ -747,8 +751,29 @@ const server = Bun.serve({
   },
 });
 
+// Get LAN IP for display
+import { networkInterfaces } from "os";
+const lanIp = (() => {
+  try {
+    const nets = networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === "IPv4" && !net.internal) {
+          return net.address;
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return "localhost";
+})();
+
 console.log(`
-🚀 Agent API Server running on http://localhost:${PORT}
+🚀 Agent API Server running!
+
+   Local:  http://localhost:${PORT}
+   LAN:    http://${lanIp}:${PORT}
 
 Endpoints:
   POST /api/agents/create     Create agent in DB + OpenClaw
