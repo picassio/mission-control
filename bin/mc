@@ -7,19 +7,10 @@
  * Required env vars:
  *   SUPABASE_URL
  *   SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY for read-only)
- * 
- * Usage:
- *   mc tasks [--mine] [--agent <name>]
- *   mc task <id> [--status <status>]
- *   mc message --task <id> --content <text>
- *   mc heartbeat --agent <name>
- *   mc status
- *   mc activity [--limit <n>]
  */
 
 import { createClient } from '@supabase/supabase-js';
 
-// Configuration from environment
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 
@@ -32,7 +23,6 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// Parse arguments
 const args = process.argv.slice(2);
 const command = args[0];
 
@@ -48,7 +38,6 @@ function hasFlag(name: string): boolean {
   return args.includes(`--${name}`);
 }
 
-// Get agent by name
 async function getAgentByName(name: string) {
   const { data, error } = await supabase
     .from('agents')
@@ -60,7 +49,8 @@ async function getAgentByName(name: string) {
   return data;
 }
 
-// Commands
+// === TASK COMMANDS ===
+
 async function listTasks() {
   const mine = hasFlag('mine');
   const agentName = getArg('agent');
@@ -103,7 +93,6 @@ async function getTask() {
   }
   
   if (newStatus) {
-    // Update status
     const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
     if (!validStatuses.includes(newStatus)) {
       console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
@@ -126,7 +115,6 @@ async function getTask() {
     console.log(`✅ Task status updated to: ${newStatus}`);
     console.log(`   Task: ${data.title}`);
   } else {
-    // Get task details
     const { data, error } = await supabase
       .from('tasks')
       .select('*')
@@ -146,6 +134,8 @@ async function getTask() {
   }
 }
 
+// === MESSAGE COMMANDS ===
+
 async function sendMessage() {
   const taskId = getArg('task');
   const content = getArg('content');
@@ -156,7 +146,6 @@ async function sendMessage() {
     process.exit(1);
   }
   
-  // Parse mentions from content
   const mentionRegex = /@(\w+)/g;
   const mentionNames: string[] = [];
   let match;
@@ -164,7 +153,6 @@ async function sendMessage() {
     mentionNames.push(match[1]);
   }
   
-  // Get mentioned agent IDs
   const mentions: string[] = [];
   for (const name of mentionNames) {
     try {
@@ -175,7 +163,6 @@ async function sendMessage() {
     }
   }
   
-  // Get sender agent ID if specified
   let fromAgentId: string | null = null;
   if (agentName) {
     try {
@@ -198,6 +185,173 @@ async function sendMessage() {
   if (error) throw error;
   console.log(`✅ Message sent to task ${taskId}`);
 }
+
+// === DOCUMENT COMMANDS ===
+
+async function listDocs() {
+  const docType = getArg('type');
+  const taskId = getArg('task');
+  
+  let query = supabase
+    .from('documents')
+    .select('*, agents(name)')
+    .order('created_at', { ascending: false });
+  
+  if (docType) {
+    query = query.eq('type', docType);
+  }
+  if (taskId) {
+    query = query.eq('task_id', taskId);
+  }
+  
+  const { data, error } = await query.limit(20);
+  if (error) throw error;
+  
+  if (!data || data.length === 0) {
+    console.log('No documents found.');
+    return;
+  }
+  
+  console.log('\n📄 DOCUMENTS\n');
+  for (const doc of data) {
+    const docType = doc.type.toUpperCase().padEnd(12);
+    const author = doc.agents?.name || 'Unknown';
+    console.log(`[${docType}] ${doc.title}`);
+    console.log(`   ID: ${doc.id}`);
+    console.log(`   Author: ${author}`);
+    console.log(`   Created: ${new Date(doc.created_at).toLocaleString()}`);
+    if (doc.tags?.length > 0) {
+      console.log(`   Tags: ${doc.tags.join(', ')}`);
+    }
+    console.log('');
+  }
+}
+
+async function getDoc() {
+  const docId = args[1];
+  
+  if (!docId) {
+    console.error('Usage: mc doc <doc-id>');
+    process.exit(1);
+  }
+  
+  const { data, error } = await supabase
+    .from('documents')
+    .select('*, agents(name), tasks(title)')
+    .eq('id', docId)
+    .single();
+  
+  if (error) throw error;
+  
+  console.log('\n📄 DOCUMENT\n');
+  console.log(`Title: ${data.title}`);
+  console.log(`ID: ${data.id}`);
+  console.log(`Type: ${data.type}`);
+  console.log(`Author: ${data.agents?.name || 'Unknown'}`);
+  console.log(`Task: ${data.tasks?.title || 'None'}`);
+  console.log(`Version: ${data.version}`);
+  console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
+  console.log(`Created: ${new Date(data.created_at).toLocaleString()}`);
+  console.log(`\n--- CONTENT ---\n`);
+  console.log(data.content);
+}
+
+async function createDoc() {
+  const title = getArg('title');
+  const content = getArg('content');
+  const docType = getArg('type') || 'draft';
+  const taskId = getArg('task');
+  const agentName = getArg('agent');
+  const tagsStr = getArg('tags');
+  
+  if (!title || !content) {
+    console.error('Usage: mc doc create --title <title> --content <text> [--type <type>] [--task <id>] [--agent <name>] [--tags <tags>]');
+    console.error('\nDocument types: deliverable, research, protocol, draft, reference, template');
+    process.exit(1);
+  }
+  
+  const validTypes = ['deliverable', 'research', 'protocol', 'draft', 'reference', 'template'];
+  if (!validTypes.includes(docType)) {
+    console.error(`Invalid type. Must be one of: ${validTypes.join(', ')}`);
+    process.exit(1);
+  }
+  
+  let authorId: string | null = null;
+  if (agentName) {
+    try {
+      const agent = await getAgentByName(agentName);
+      authorId = agent.id;
+    } catch {
+      // Ignore
+    }
+  }
+  
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()) : [];
+  
+  const { data, error } = await supabase
+    .from('documents')
+    .insert({
+      title,
+      content,
+      type: docType,
+      task_id: taskId || null,
+      author_id: authorId,
+      tags,
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  console.log(`✅ Document created: ${data.title}`);
+  console.log(`   ID: ${data.id}`);
+  console.log(`   Type: ${data.type}`);
+}
+
+async function updateDoc() {
+  const docId = args[2];
+  const title = getArg('title');
+  const content = getArg('content');
+  const docType = getArg('type');
+  
+  if (!docId) {
+    console.error('Usage: mc doc update <doc-id> [--title <title>] [--content <text>] [--type <type>]');
+    process.exit(1);
+  }
+  
+  const updates: Record<string, unknown> = {};
+  if (title) updates.title = title;
+  if (content) updates.content = content;
+  if (docType) updates.type = docType;
+  
+  if (Object.keys(updates).length === 0) {
+    console.error('Nothing to update. Provide --title, --content, or --type');
+    process.exit(1);
+  }
+  
+  // Increment version
+  const { data: existing } = await supabase
+    .from('documents')
+    .select('version')
+    .eq('id', docId)
+    .single();
+  
+  if (existing) {
+    updates.version = (existing.version || 1) + 1;
+  }
+  
+  const { data, error } = await supabase
+    .from('documents')
+    .update(updates)
+    .eq('id', docId)
+    .select()
+    .single();
+  
+  if (error) throw error;
+  console.log(`✅ Document updated: ${data.title}`);
+  console.log(`   Version: ${data.version}`);
+}
+
+// === OTHER COMMANDS ===
 
 async function sendHeartbeat() {
   const agentName = getArg('agent');
@@ -266,25 +420,40 @@ function showHelp() {
   console.log(`
 Mission Control CLI (mc)
 
-Required Environment Variables:
-  SUPABASE_URL          - Supabase API URL
-  SUPABASE_SERVICE_ROLE_KEY  - Service role key (or SUPABASE_ANON_KEY for read-only)
+TASK COMMANDS:
+  mc tasks [--mine] [--agent <name>]      List tasks
+  mc task <id> [--status <status>]        Get or update a task
 
-Commands:
-  mc tasks [--mine] [--agent <name>]    List tasks
-  mc task <id> [--status <status>]      Get or update a task
-  mc message --task <id> --content <text> [--agent <name>]  Send a message
-  mc heartbeat --agent <name>           Send heartbeat
-  mc status                             Show all agent status
-  mc activity [--limit <n>]             Show recent activity
+MESSAGE COMMANDS:
+  mc message --task <id> --content <text> [--agent <name>]
+                                          Send a message/comment
 
-Task Statuses:
+DOCUMENT COMMANDS:
+  mc docs [--type <type>] [--task <id>]   List documents
+  mc doc <id>                             View a document
+  mc doc create --title <t> --content <c> [--type <type>] [--task <id>] [--agent <name>] [--tags <tags>]
+                                          Create a document
+  mc doc update <id> [--title <t>] [--content <c>] [--type <type>]
+                                          Update a document
+
+OTHER COMMANDS:
+  mc heartbeat --agent <name>             Send heartbeat
+  mc status                               Show all agent status
+  mc activity [--limit <n>]               Show recent activity
+  mc help                                 Show this help
+
+TASK STATUSES:
   inbox, assigned, in_progress, review, done, blocked
 
-Examples:
+DOCUMENT TYPES:
+  deliverable, research, protocol, draft, reference, template
+
+EXAMPLES:
   mc tasks --mine --agent friday
   mc task abc-123 --status in_progress
   mc message --task abc-123 --content "Done!" --agent friday
+  mc doc create --title "Research Report" --content "..." --type research --agent vision
+  mc docs --type deliverable
 `);
 }
 
@@ -300,6 +469,18 @@ async function main() {
         break;
       case 'message':
         await sendMessage();
+        break;
+      case 'docs':
+        await listDocs();
+        break;
+      case 'doc':
+        if (args[1] === 'create') {
+          await createDoc();
+        } else if (args[1] === 'update') {
+          await updateDoc();
+        } else {
+          await getDoc();
+        }
         break;
       case 'heartbeat':
         await sendHeartbeat();
