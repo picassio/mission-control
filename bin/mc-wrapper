@@ -1,0 +1,7 @@
+#!/bin/bash
+# Wrapper for mc CLI that sources environment
+cd /home/ubuntu/projects/mission-control
+source .env.local 2>/dev/null || true
+export SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
+export SUPABASE_SERVICE_ROLE_KEY="${SUPABASE_SERVICE_ROLE_KEY}"
+exec /home/ubuntu/projects/mission-control/bin/mc "$@"
