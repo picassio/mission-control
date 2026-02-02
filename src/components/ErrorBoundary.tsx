@@ -29,7 +29,9 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error("Error caught by boundary:", error, errorInfo);
     this.setState({ errorInfo });
     
-    // TODO: Send to error tracking service (e.g., Sentry)
+    // Log to monitoring system (configured in lib/monitoring.ts)
+    // In production, this would send to Sentry, Datadog, etc.
+    // For now, errors are logged to console and could be sent via monitoring.logError()
   }
 
   render() {

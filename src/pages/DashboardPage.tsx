@@ -28,6 +28,7 @@ export function DashboardPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [showCreateTask, setShowCreateTask] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const { data: agents } = useAgents();
@@ -71,9 +72,9 @@ export function DashboardPage() {
       return;
     }
 
-    // ? : Show keyboard shortcuts help (could add a modal for this)
+    // ? : Show keyboard shortcuts help
     if (e.key === "?" && !e.ctrlKey && !e.metaKey) {
-      // TODO: Show shortcuts help modal
+      setShowShortcuts(true);
       return;
     }
   }, [selectedTaskId, selectedAgent, showCreateTask]);
@@ -236,6 +237,12 @@ export function DashboardPage() {
         onClick={() => setShowCreateTask(true)}
         label="Create new task"
       />
+
+      {/* Keyboard Shortcuts Help Modal */}
+      <KeyboardShortcutsModal
+        isOpen={showShortcuts}
+        onClose={() => setShowShortcuts(false)}
+      />
     </div>
   );
 }
@@ -274,6 +281,69 @@ function OnlineIndicator() {
       <span className="hidden sm:inline mono text-xs font-semibold tracking-wider text-[--color-status-online]">
         ONLINE
       </span>
+    </div>
+  );
+}
+
+interface KeyboardShortcutsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps) {
+  if (!isOpen) return null;
+
+  const shortcuts = [
+    { keys: ["Ctrl", "N"], description: "Create new task" },
+    { keys: ["Esc"], description: "Close modal / deselect" },
+    { keys: ["?"], description: "Show this help" },
+  ];
+
+  return (
+    <div 
+      className="modal-overlay" 
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shortcuts-title"
+    >
+      <div 
+        className="modal-content max-w-md"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="shortcuts-title" className="text-lg font-semibold">Keyboard Shortcuts</h2>
+          <button
+            onClick={onClose}
+            className="btn-ghost p-1"
+            aria-label="Close shortcuts help"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div className="p-4 space-y-3">
+          {shortcuts.map((shortcut, index) => (
+            <div key={index} className="flex items-center justify-between">
+              <span className="text-[--color-text-secondary]">{shortcut.description}</span>
+              <div className="flex items-center gap-1">
+                {shortcut.keys.map((key, i) => (
+                  <span key={i}>
+                    <kbd className="px-2 py-1 text-xs font-mono bg-[--color-bg-muted] border border-[--color-border] rounded">
+                      {key}
+                    </kbd>
+                    {i < shortcut.keys.length - 1 && <span className="mx-1 text-[--color-text-muted]">+</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="p-4 border-t border-[--color-border] text-center">
+          <span className="text-sm text-[--color-text-muted]">Press <kbd className="px-1.5 py-0.5 text-xs font-mono bg-[--color-bg-muted] border border-[--color-border] rounded">Esc</kbd> to close</span>
+        </div>
+      </div>
     </div>
   );
 }
