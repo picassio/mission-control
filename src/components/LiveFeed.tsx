@@ -23,7 +23,7 @@ const MAX_VISIBLE_FILTERS = 6;
 
 export function LiveFeed() {
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
-  
+
   const { feed, loading } = useLiveFeed(FEED_LIMIT);
   const { data: agents } = useAgents();
 
@@ -35,7 +35,7 @@ export function LiveFeed() {
 
   return (
     <div
-      className="bg-[--color-bg-card] flex flex-col h-full"
+      className="bg-[--color-bg-card] flex flex-col h-full border-l border-[--color-border] relative"
       style={{ width: "var(--spacing-feed-width)" }}
     >
       {/* Header */}
@@ -51,12 +51,26 @@ export function LiveFeed() {
         {loading ? (
           <LoadingFeed />
         ) : filteredFeed.length === 0 ? (
-          <div className="text-center py-8 text-[--color-text-muted] text-sm">
-            No activity yet
+          <div className="text-center py-12 px-4">
+            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[--color-bg-muted] flex items-center justify-center">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-text-muted]">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+              </svg>
+            </div>
+            <div className="mono text-xs text-[--color-text-muted] tracking-wide">NO ACTIVITY</div>
           </div>
         ) : (
-          filteredFeed.map((activity) => (
-            <FeedItem key={activity.id} activity={activity} />
+          filteredFeed.map((activity, index) => (
+            <div
+              key={activity.id}
+              className="animate-fade-in opacity-0"
+              style={{
+                animationDelay: `${index * 0.02}s`,
+                animationFillMode: 'forwards'
+              }}
+            >
+              <FeedItem activity={activity} />
+            </div>
           ))
         )}
       </div>
@@ -94,30 +108,40 @@ function FeedHeader({
   onAgentSelect,
 }: FeedHeaderProps) {
   return (
-    <div className="px-4 py-4 border-b border-[--color-border]">
+    <div className="px-4 py-4 border-b border-[--color-border] relative">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold tracking-wide">LIVE FEED</h2>
-        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[--color-bg-muted] text-[--color-text-secondary] text-xs font-semibold">
-          {count}
-        </span>
+        <div className="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-[--color-accent-success]">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+          <h2 className="tactical-label text-[--color-text-secondary]">LIVE FEED</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-[--color-accent-success] animate-pulse" />
+          <span className="kanban-column-count">{count}</span>
+        </div>
       </div>
 
       {/* Agent Filters */}
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1.5">
         {agentFilters.slice(0, MAX_VISIBLE_FILTERS).map((name) => (
           <button
             key={name}
             onClick={() => onAgentSelect(name === "All" ? null : name)}
-            className={`px-2 py-1 text-xs rounded transition-colors ${
+            className={`px-2.5 py-1 mono text-[10px] font-semibold tracking-wide rounded transition-all ${
               selectedAgent === name || (name === "All" && !selectedAgent)
-                ? "bg-[--color-text-primary] text-[--color-bg-card]"
-                : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-border]"
+                ? "bg-[--color-accent-primary] text-[--color-bg-main] shadow-lg"
+                : "bg-[--color-bg-muted] text-[--color-text-muted] hover:text-[--color-text-secondary] hover:bg-[--color-bg-hover] border border-[--color-border]"
             }`}
+            style={selectedAgent === name || (name === "All" && !selectedAgent) ? { boxShadow: '0 0 12px rgba(0,240,255,0.4)' } : {}}
           >
-            {name}
+            {name.toUpperCase()}
           </button>
         ))}
       </div>
+
+      {/* Accent line */}
+      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-[--color-accent-success] via-transparent to-transparent opacity-40" />
     </div>
   );
 }

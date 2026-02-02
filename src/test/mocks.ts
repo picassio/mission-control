@@ -281,5 +281,5 @@ export const mockSupabase = {
 // Mock the supabase module
 vi.mock('../lib/supabase', () => ({
   supabase: mockSupabase,
-  supabaseAdmin: mockSupabase,
+  
 }));

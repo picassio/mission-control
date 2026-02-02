@@ -82,43 +82,65 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
   }, [searchQuery]);
 
   return (
-    <aside 
+    <aside
       id="agents-sidebar"
-      className="bg-[--color-bg-sidebar] flex flex-col h-screen"
+      className="sidebar flex flex-col h-screen"
       style={{ width: "var(--spacing-sidebar-width)" }}
       role="complementary"
       aria-label="Agents list"
     >
-      {/* Logo */}
-      <div className="p-4 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full border-2 border-[--color-border-dark] flex items-center justify-center">
-          <div className="w-3 h-3 rounded-full bg-[#444]" aria-hidden="true" />
+      {/* Sidebar Header */}
+      <div className="p-4 border-b border-[--color-border]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[--color-accent-primary] to-[--color-accent-secondary] flex items-center justify-center shadow-lg" style={{ boxShadow: '0 0 20px rgba(0,240,255,0.3)' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[--color-bg-main]">
+              <circle cx="12" cy="12" r="10"/>
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+            </svg>
+          </div>
+          <div>
+            <div className="logo-text text-sm">MISSION</div>
+            <div className="text-[10px] font-mono text-[--color-text-muted] tracking-widest">CONTROL</div>
+          </div>
         </div>
       </div>
 
       {/* Agents Header */}
-      <div className="px-4 py-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-[--color-text-sidebar] tracking-wider" id="agents-list-label">
+      <div className="px-4 py-3 flex items-center justify-between border-b border-[--color-border]">
+        <span className="tactical-label" id="agents-list-label">
           AGENTS
         </span>
-        <span className="text-xs text-[--color-text-secondary]" aria-label={`${agents.length} total agents`}>
+        <span className="kanban-column-count" aria-label={`${agents.length} total agents`}>
           {agents.length}
         </span>
       </div>
 
       {/* Search Input */}
-      <div className="px-3 pb-2">
-        <input
-          type="search"
-          placeholder="Search agents..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="w-full px-3 py-2 bg-[--color-bg-hover] border border-[--color-border-dark] rounded-md
-                   text-[--color-text-sidebar] placeholder-[--color-text-sidebar-muted] text-sm
-                   focus:outline-none focus:ring-2 focus:ring-blue-500"
-          aria-label="Search agents by name or role"
-        />
+      <div className="px-3 py-3">
+        <div className="relative">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[--color-text-muted]"
+          >
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.35-4.35"/>
+          </svg>
+          <input
+            type="search"
+            placeholder="Search agents..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="input pl-9 py-2 text-sm"
+            aria-label="Search agents by name or role"
+          />
+        </div>
       </div>
 
       {/* Agents List */}
@@ -176,35 +198,41 @@ function AgentListItem({ agent, status, statusStyles, levelBadge, isSelected, is
       role="option"
       aria-selected={isSelected}
       aria-label={`${agent.name}, ${agent.role}, status: ${STATUS_TEXT[status]}`}
-      className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-[--color-bg-hover] cursor-pointer transition-colors text-left ${
-        isSelected ? "bg-[--color-bg-hover] ring-1 ring-[--color-text-sidebar]" : ""
-      } ${isFocused ? "bg-[--color-bg-hover] ring-2 ring-blue-500" : ""}`}
+      className={`agent-item w-full flex items-center gap-3 px-3 py-3 cursor-pointer text-left ${
+        isSelected ? "selected" : ""
+      } ${isFocused ? "bg-[--color-bg-hover] ring-2 ring-[--color-accent-primary]" : ""}`}
     >
-      {/* Avatar */}
-      <div 
-        className="w-8 h-8 rounded-lg bg-[--color-border-dark] flex items-center justify-center text-lg"
-        aria-hidden="true"
-      >
-        {agent.avatar_emoji}
+      {/* Avatar with status ring */}
+      <div className="relative">
+        <div
+          className="w-10 h-10 rounded-lg bg-[--color-bg-muted] flex items-center justify-center text-xl border border-[--color-border]"
+          aria-hidden="true"
+        >
+          {agent.avatar_emoji}
+        </div>
+        {/* Status indicator */}
+        <div
+          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[--color-bg-sidebar] ${statusStyles.dot}`}
+          aria-hidden="true"
+        />
       </div>
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-[--color-text-sidebar] font-medium text-sm">
+        <div className="flex items-center gap-2 mb-0.5">
+          <span className="text-[--color-text-sidebar] font-semibold text-[13px] truncate">
             {agent.name}
           </span>
-          <span 
-            className={`text-[9px] px-1.5 py-0.5 rounded font-semibold tracking-wide ${levelBadge.className}`}
+          <span
+            className={`tag text-[8px] px-1.5 py-0.5 ${levelBadge.className}`}
             aria-label={`Level: ${levelBadge.label}`}
           >
             {levelBadge.label}
           </span>
         </div>
-        <div className="text-[--color-text-secondary] text-xs">{agent.role}</div>
-        <div className="flex items-center gap-1.5 mt-0.5">
-          <div className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot}`} aria-hidden="true" />
-          <span className={`text-[10px] font-medium tracking-wide ${statusStyles.text}`}>
+        <div className="text-[--color-text-muted] text-xs font-mono truncate">{agent.role}</div>
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className={`mono text-[10px] font-semibold tracking-wider ${statusStyles.text}`}>
             {STATUS_TEXT[status]}
           </span>
         </div>

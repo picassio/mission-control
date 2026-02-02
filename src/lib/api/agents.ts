@@ -3,7 +3,7 @@
  * CRUD operations for AI team members
  */
 
-import { supabase, supabaseAdmin } from '../supabase';
+import { supabase } from '../supabase';
 import type { Agent, AgentStatus } from '../database.types';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -92,7 +92,7 @@ export const agentsApi = {
    * Record agent heartbeat (using service role for CLI agents)
    */
   async heartbeat(sessionKey: string): Promise<Agent> {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await supabase
       .from('agents')
       .update({ 
         last_heartbeat: new Date().toISOString(),

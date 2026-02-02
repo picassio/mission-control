@@ -3,7 +3,7 @@
  * Task communication and chat
  */
 
-import { supabase, supabaseAdmin } from '../supabase';
+import { supabase } from '../supabase';
 import type { Message, Agent } from '../database.types';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -77,7 +77,7 @@ export const messagesApi = {
    * Send system message (using service role)
    */
   async sendSystem(taskId: string, content: string): Promise<Message> {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await supabase
       .from('messages')
       .insert({
         task_id: taskId,

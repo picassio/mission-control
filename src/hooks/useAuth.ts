@@ -7,6 +7,29 @@ import { useState, useEffect, useCallback } from 'react';
 import { authApi, type AuthUser } from '../lib/api';
 import type { Session } from '@supabase/supabase-js';
 
+/**
+ * Map internal error messages to user-friendly messages
+ * Prevents information disclosure from backend errors
+ */
+function getAuthErrorMessage(internalError: string): string {
+  const errorMap: Record<string, string> = {
+    'Invalid login credentials': 'Invalid email or password',
+    'Email not confirmed': 'Please verify your email address',
+    'User already registered': 'An account with this email already exists',
+    'Password should be at least 6 characters': 'Password must be at least 6 characters',
+  };
+  
+  // Check for partial matches
+  for (const [key, value] of Object.entries(errorMap)) {
+    if (internalError.toLowerCase().includes(key.toLowerCase())) {
+      return value;
+    }
+  }
+  
+  // Default generic error
+  return 'Authentication failed. Please try again.';
+}
+
 interface AuthState {
   user: AuthUser | null;
   session: Session | null;
@@ -85,7 +108,9 @@ export function useAuth(): UseAuthResult {
     const { user, error } = await authApi.signIn({ email, password });
     
     if (error) {
-      setState(prev => ({ ...prev, loading: false, error: error.message }));
+      // Use generic error message for security - don't leak internal details
+      const userFriendlyError = getAuthErrorMessage(error.message);
+      setState(prev => ({ ...prev, loading: false, error: userFriendlyError }));
       return false;
     }
     
@@ -105,7 +130,9 @@ export function useAuth(): UseAuthResult {
     const { user, error } = await authApi.signUp({ email, password, name });
     
     if (error) {
-      setState(prev => ({ ...prev, loading: false, error: error.message }));
+      // Use generic error message for security
+      const userFriendlyError = getAuthErrorMessage(error.message);
+      setState(prev => ({ ...prev, loading: false, error: userFriendlyError }));
       return false;
     }
     
@@ -140,6 +167,10 @@ export function useAuth(): UseAuthResult {
     await refreshUser();
   }, [refreshUser]);
 
+  // Safe role checks with validation
+  const userRole = state.user?.role;
+  const isValidRole = userRole && typeof userRole === 'string' && ['admin', 'member', 'viewer'].includes(userRole);
+  
   return {
     ...state,
     signIn,
@@ -148,8 +179,8 @@ export function useAuth(): UseAuthResult {
     refreshUser,
     updateProfile,
     updatePreferences,
-    isAdmin: state.user?.role === 'admin',
-    isMember: state.user?.role === 'member' || state.user?.role === 'admin',
+    isAdmin: Boolean(isValidRole && userRole === 'admin'),
+    isMember: Boolean(isValidRole && (userRole === 'member' || userRole === 'admin')),
   };
 }
 
@@ -176,8 +207,17 @@ export function useRequireAuth(redirectTo = '/auth/login') {
 export function useRequireRole(requiredRole: 'admin' | 'member' | 'viewer', redirectTo = '/') {
   const auth = useAuth();
   
-  const roleHierarchy = { viewer: 0, member: 1, admin: 2 };
-  const hasPermission = auth.user && roleHierarchy[auth.user.role] >= roleHierarchy[requiredRole];
+  const roleHierarchy: Record<string, number> = { viewer: 0, member: 1, admin: 2 };
+  
+  // Validate role exists and is valid before checking hierarchy
+  const userRole = auth.user?.role;
+  const hasPermission = Boolean(
+    auth.user && 
+    userRole && 
+    typeof userRole === 'string' &&
+    roleHierarchy[userRole] !== undefined &&
+    roleHierarchy[userRole] >= roleHierarchy[requiredRole]
+  );
   
   useEffect(() => {
     if (!auth.loading && !hasPermission) {

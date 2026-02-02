@@ -1,27 +1,32 @@
 /**
  * Supabase Client Configuration
  * 
- * Provides typed Supabase clients for:
- * - Browser-side operations (with anon key)
- * - Server-side operations (with service role key)
+ * Provides typed Supabase client for browser-side operations.
+ * Uses anon key with RLS policies for security.
+ * 
+ * NOTE: Service role key should NEVER be used in frontend code.
+ * All admin operations should go through a secure backend API.
  */
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-// Environment variables
+// Environment variables - only anon key is safe for frontend
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabaseServiceKey = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
 
-// Validate required config
+// Validate required config - fail loudly in development
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Supabase configuration missing. Some features may not work.');
+  const errorMsg = 'Supabase configuration missing. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY';
+  if (import.meta.env.DEV) {
+    console.error('❌ ' + errorMsg);
+  }
+  // Don't throw to allow the app to show a proper error page
 }
 
 /**
  * Public Supabase client for browser-side operations
- * Uses anon key with RLS policies
+ * Uses anon key with RLS policies - this is the ONLY client for frontend
  */
 export const supabase: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl || 'http://localhost:8000',
@@ -34,24 +39,8 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
     },
     realtime: {
       params: {
-        eventsPerSecond: 10,
+        eventsPerSecond: 20, // Increased for multi-agent system
       },
-    },
-  }
-);
-
-/**
- * Admin Supabase client for server-side operations
- * Uses service role key, bypasses RLS
- * Only use in trusted server contexts!
- */
-export const supabaseAdmin: SupabaseClient<Database> = createClient<Database>(
-  supabaseUrl || 'http://localhost:8000',
-  supabaseServiceKey || supabaseAnonKey || 'missing-key',
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
     },
   }
 );

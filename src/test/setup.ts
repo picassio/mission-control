@@ -86,12 +86,4 @@ vi.mock('../lib/supabase', () => ({
       unsubscribe: vi.fn(),
     })),
   },
-  supabaseAdmin: {
-    from: vi.fn(() => ({
-      select: vi.fn(() => Promise.resolve({ data: [], error: null })),
-      insert: vi.fn(() => Promise.resolve({ data: null, error: null })),
-      update: vi.fn(() => Promise.resolve({ data: null, error: null })),
-      delete: vi.fn(() => Promise.resolve({ error: null })),
-    })),
-  },
 }));

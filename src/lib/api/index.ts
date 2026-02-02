@@ -10,7 +10,7 @@ export { activitiesApi, type ActivityWithRelations } from './activities';
 export { authApi, type AuthUser, type SignUpParams, type SignInParams } from './auth';
 
 // Re-export supabase client for direct access
-export { supabase, supabaseAdmin } from '../supabase';
+export { supabase } from '../supabase';
 
 // Re-export types
 export type {

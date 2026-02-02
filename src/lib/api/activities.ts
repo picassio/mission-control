@@ -3,7 +3,7 @@
  * Track system events and activity feed
  */
 
-import { supabase, supabaseAdmin } from '../supabase';
+import { supabase } from '../supabase';
 import type { Activity, ActivityType, Agent, Task } from '../database.types';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -83,7 +83,7 @@ export const activitiesApi = {
     task_id?: string;
     metadata?: Record<string, unknown>;
   }): Promise<Activity> {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await supabase
       .from('activities')
       .insert(activity as never)
       .select()
@@ -224,7 +224,7 @@ export const activitiesApi = {
   async cleanupOld(daysOld = 90): Promise<number> {
     const cutoff = new Date(Date.now() - daysOld * 24 * 60 * 60 * 1000).toISOString();
     
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await supabase
       .from('activities')
       .delete()
       .lt('created_at', cutoff)

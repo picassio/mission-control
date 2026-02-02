@@ -113,55 +113,71 @@ export function DashboardPage() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header 
-          className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center justify-between px-4 md:px-6"
+        <header
+          className="main-header h-16 flex items-center justify-between px-4 md:px-6 relative z-10"
           role="banner"
         >
           <div className="flex items-center gap-4 md:gap-8">
             {/* Mobile menu toggle */}
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="md:hidden p-2 hover:bg-[--color-bg-main] rounded-md"
+              className="md:hidden p-2 hover:bg-[--color-bg-hover] rounded-md transition-colors"
               aria-label={sidebarCollapsed ? "Open agents sidebar" : "Close agents sidebar"}
               aria-expanded={!sidebarCollapsed}
               aria-controls="agents-sidebar"
             >
-              ☰
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 12h18M3 6h18M3 18h18"/>
+              </svg>
             </button>
-            
-            <h1 className="text-lg md:text-xl font-bold tracking-tight">MISSION CONTROL</h1>
 
-            <div className="hidden sm:flex items-center gap-6 text-sm" role="status" aria-live="polite">
+            {/* Logo */}
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[--color-accent-primary] to-[--color-accent-secondary] flex items-center justify-center">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[--color-bg-main]">
+                  <circle cx="12" cy="12" r="10"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+                </svg>
+              </div>
+              <h1 className="logo-text hidden sm:block">MISSION CONTROL</h1>
+            </div>
+
+            {/* Stats */}
+            <div className="hidden md:flex items-center gap-6 ml-4 pl-6 border-l border-[--color-border]" role="status" aria-live="polite">
               <StatDisplay value={activeAgentsCount} label="Agents Active" />
               <StatDisplay value={tasksInQueue} label="Tasks in Queue" />
             </div>
-            
+
             {/* Create Task Button */}
             <button
               onClick={() => setShowCreateTask(true)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium 
-                       rounded-md transition-colors flex items-center gap-1"
+              className="btn-primary ml-2"
               aria-label="Create new task (Ctrl+N)"
               title="Create new task (Ctrl+N)"
             >
-              <span aria-hidden="true">+</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
               <span className="hidden sm:inline">New Task</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-4">
+          <div className="flex items-center gap-3 md:gap-4">
             {/* Admin link */}
             {isAdmin && (
               <button
                 onClick={() => navigate("/admin")}
-                className="hidden sm:flex px-3 py-1.5 text-sm text-[--color-text-secondary] 
-                         hover:text-[--color-text-primary] hover:bg-[--color-bg-main] 
-                         rounded-md transition-colors items-center gap-1"
+                className="btn-ghost hidden sm:flex"
               >
-                🛠️ Admin
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+                </svg>
+                Admin
               </button>
             )}
-            
+
             <div className="hidden md:block">
               <Clock time={currentTime} />
             </div>
@@ -231,11 +247,9 @@ interface StatDisplayProps {
 
 function StatDisplay({ value, label }: StatDisplayProps) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-2xl md:text-3xl font-light mono">{value}</span>
-      <span className="text-[--color-text-secondary] uppercase text-xs tracking-wide">
-        {label}
-      </span>
+    <div className="flex items-center gap-3">
+      <span className="stat-value">{value}</span>
+      <span className="stat-label">{label}</span>
     </div>
   );
 }
@@ -246,20 +260,20 @@ interface ClockProps {
 
 function Clock({ time }: ClockProps) {
   return (
-    <div className="text-right">
-      <div className="text-xl md:text-2xl font-light mono">{formatClockTime(time)}</div>
-      <div className="text-xs text-[--color-text-muted] tracking-wide">
-        {formatClockDate(time)}
-      </div>
+    <div className="text-right px-3 py-1 rounded-lg bg-[--color-bg-muted] border border-[--color-border]">
+      <div className="clock-time">{formatClockTime(time)}</div>
+      <div className="clock-date">{formatClockDate(time)}</div>
     </div>
   );
 }
 
 function OnlineIndicator() {
   return (
-    <div className="flex items-center gap-2">
-      <div className="w-2 h-2 rounded-full bg-[--color-status-online] status-pulse" />
-      <span className="hidden sm:inline text-sm font-medium text-[--color-status-online]">ONLINE</span>
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-[rgba(0,240,255,0.08)] border border-[rgba(0,240,255,0.2)]">
+      <div className="status-dot online" />
+      <span className="hidden sm:inline mono text-xs font-semibold tracking-wider text-[--color-status-online]">
+        ONLINE
+      </span>
     </div>
   );
 }

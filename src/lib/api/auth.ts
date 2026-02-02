@@ -38,9 +38,14 @@ export const authApi = {
     if (error) return { user: null, error };
     if (!data.user) return { user: null, error: null };
     
-    // Wait for trigger to create profile, then fetch it
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const user = await this.getUser();
+    // Poll for profile creation (trigger might be slow)
+    // Retry up to 5 times with 200ms delay
+    let user: AuthUser | null = null;
+    for (let i = 0; i < 5; i++) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      user = await this.getUser();
+      if (user) break;
+    }
     
     return { user, error: null };
   },
