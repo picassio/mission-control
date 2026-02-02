@@ -4,17 +4,17 @@
  */
 
 // Core hooks
-export { useSupabaseQuery, useSupabaseMutation } from './useSupabaseQuery';
+export { useSupabaseQuery, useSupabaseMutation } from "./useSupabaseQuery";
 
 // Data hooks
-export { 
-  useAgents, 
-  useAgent, 
-  useAgentsByStatus, 
+export {
+  useAgents,
+  useAgent,
+  useAgentsByStatus,
   useAgentMutations,
   useActiveAgentCount,
   useAgentSelect,
-} from './useAgents';
+} from "./useAgents";
 
 export {
   useTasks,
@@ -24,7 +24,7 @@ export {
   useTaskMutations,
   useTaskCounts,
   useTaskSelect,
-} from './useTasks';
+} from "./useTasks";
 
 export {
   useActivities,
@@ -33,11 +33,10 @@ export {
   useActivitiesByType,
   useActivityCounts,
   useLiveFeed,
-} from './useActivities';
+} from "./useActivities";
 
 // Auth hooks
-export {
-  useAuth,
-  useRequireAuth,
-  useRequireRole,
-} from './useAuth';
+export { useAuth, useRequireAuth, useRequireRole } from "./useAuth";
+
+// Utility hooks
+export { useIsMobile, useIsTouchDevice } from "./useIsMobile";

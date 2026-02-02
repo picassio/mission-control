@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useKanban, useAgents, useTasks } from "../hooks";
+import { useKanban, useAgents, useTasks, useIsTouchDevice } from "../hooks";
 import { BulkActions } from "./BulkActions";
+import { SwipeableTaskCard } from "./SwipeableTaskCard";
 import type { Task, Agent, TaskPriority } from "../lib/database.types";
 
 interface MissionQueueProps {
@@ -47,6 +48,9 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
     new Set(),
   );
+
+  // Detect touch device for swipeable cards
+  const isTouchDevice = useIsTouchDevice();
 
   const toggleTaskSelection = useCallback(
     (taskId: string, event: React.MouseEvent) => {
@@ -174,10 +178,12 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
               tasks={filteredKanban?.[status] || []}
               agents={agents || []}
               onTaskSelect={onTaskSelect}
+              onStatusChange={handleBulkActionComplete}
               isLoading={kanbanLoading}
               animationDelay={index * 0.05}
               selectedTaskIds={selectedTaskIds}
               onToggleSelection={toggleTaskSelection}
+              isTouchDevice={isTouchDevice}
             />
           ))}
         </div>
@@ -395,10 +401,12 @@ interface KanbanColumnProps {
   tasks: Task[];
   agents: Agent[];
   onTaskSelect: (taskId: string) => void;
+  onStatusChange?: () => void;
   isLoading?: boolean;
   animationDelay?: number;
   selectedTaskIds: Set<string>;
   onToggleSelection: (taskId: string, event: React.MouseEvent) => void;
+  isTouchDevice?: boolean;
 }
 
 function KanbanColumn({
@@ -407,10 +415,12 @@ function KanbanColumn({
   tasks,
   agents,
   onTaskSelect,
+  onStatusChange,
   isLoading,
   animationDelay = 0,
   selectedTaskIds,
   onToggleSelection,
+  isTouchDevice,
 }: KanbanColumnProps) {
   return (
     <div
@@ -439,17 +449,27 @@ function KanbanColumn({
           // Empty state with helpful message
           <EmptyColumnState status={status} />
         ) : (
-          // Task cards
-          tasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              agents={agents}
-              onClick={() => onTaskSelect(task.id)}
-              isSelected={selectedTaskIds.has(task.id)}
-              onToggleSelection={onToggleSelection}
-            />
-          ))
+          // Task cards - use swipeable on touch devices
+          tasks.map((task) =>
+            isTouchDevice ? (
+              <SwipeableTaskCard
+                key={task.id}
+                task={task}
+                agents={agents}
+                onSelect={() => onTaskSelect(task.id)}
+                onStatusChange={onStatusChange}
+              />
+            ) : (
+              <TaskCard
+                key={task.id}
+                task={task}
+                agents={agents}
+                onClick={() => onTaskSelect(task.id)}
+                isSelected={selectedTaskIds.has(task.id)}
+                onToggleSelection={onToggleSelection}
+              />
+            ),
+          )
         )}
       </div>
     </div>
