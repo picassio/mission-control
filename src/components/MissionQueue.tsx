@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useKanban, useAgents, useTasks } from "../hooks";
-import type { Task, Agent } from "../lib/database.types";
+import type { Task, Agent, TaskPriority } from "../lib/database.types";
 
 interface MissionQueueProps {
   onTaskSelect: (taskId: string) => void;
@@ -34,6 +34,14 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
   const { data: agents } = useAgents();
   const { data: tasks, refetch: refetchTasks } = useTasks();
 
+  // Filter state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "all">(
+    "all",
+  );
+  const [assigneeFilter, setAssigneeFilter] = useState<string | "all">("all");
+  const [showFilters, setShowFilters] = useState(false);
+
   // Listen for task-created events to refresh data
   useEffect(() => {
     const handleTaskCreated = () => {
@@ -44,15 +52,84 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
     return () => window.removeEventListener("task-created", handleTaskCreated);
   }, [refetchKanban, refetchTasks]);
 
+  // Filter kanban data
+  const filteredKanban = useMemo(() => {
+    if (!kanban) return null;
+
+    const filterTask = (task: Task) => {
+      // Search filter
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        const matchesTitle = task.title.toLowerCase().includes(query);
+        const matchesDesc = task.description?.toLowerCase().includes(query);
+        const matchesTags = task.tags.some((t) =>
+          t.toLowerCase().includes(query),
+        );
+        if (!matchesTitle && !matchesDesc && !matchesTags) return false;
+      }
+
+      // Priority filter
+      if (priorityFilter !== "all" && task.priority !== priorityFilter)
+        return false;
+
+      // Assignee filter
+      if (
+        assigneeFilter !== "all" &&
+        !task.assignee_ids.includes(assigneeFilter)
+      )
+        return false;
+
+      return true;
+    };
+
+    return {
+      inbox: kanban.inbox.filter(filterTask),
+      assigned: kanban.assigned.filter(filterTask),
+      in_progress: kanban.in_progress.filter(filterTask),
+      review: kanban.review.filter(filterTask),
+      done: kanban.done.filter(filterTask),
+      blocked: kanban.blocked.filter(filterTask),
+    };
+  }, [kanban, searchQuery, priorityFilter, assigneeFilter]);
+
   const totalTasks = tasks?.length || 0;
   const activeTasks =
     tasks?.filter((t) => t.status === "in_progress" || t.status === "assigned")
       .length || 0;
 
+  const hasActiveFilters =
+    Boolean(searchQuery) ||
+    priorityFilter !== "all" ||
+    assigneeFilter !== "all";
+
   return (
     <div className="flex-1 flex flex-col min-w-0 border-r border-[--color-border] relative z-10">
       {/* Header */}
-      <QueueHeader totalTasks={totalTasks} activeTasks={activeTasks} />
+      <QueueHeader
+        totalTasks={totalTasks}
+        activeTasks={activeTasks}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        showFilters={showFilters}
+        onToggleFilters={() => setShowFilters(!showFilters)}
+        hasActiveFilters={hasActiveFilters}
+      />
+
+      {/* Filters Panel */}
+      {showFilters && (
+        <FiltersPanel
+          priorityFilter={priorityFilter}
+          onPriorityChange={setPriorityFilter}
+          assigneeFilter={assigneeFilter}
+          onAssigneeChange={setAssigneeFilter}
+          agents={agents || []}
+          onClearFilters={() => {
+            setSearchQuery("");
+            setPriorityFilter("all");
+            setAssigneeFilter("all");
+          }}
+        />
+      )}
 
       {/* Kanban Columns */}
       <div className="flex-1 overflow-x-auto p-4 bg-[--color-bg-main]">
@@ -62,7 +139,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
               key={status}
               status={status}
               label={COLUMN_LABELS[status] || status.toUpperCase()}
-              tasks={kanban?.[status] || []}
+              tasks={filteredKanban?.[status] || []}
               agents={agents || []}
               onTaskSelect={onTaskSelect}
               isLoading={kanbanLoading}
@@ -78,12 +155,25 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
 interface QueueHeaderProps {
   totalTasks: number;
   activeTasks: number;
+  searchQuery: string;
+  onSearchChange: (query: string) => void;
+  showFilters: boolean;
+  onToggleFilters: () => void;
+  hasActiveFilters: boolean;
 }
 
-function QueueHeader({ totalTasks, activeTasks }: QueueHeaderProps) {
+function QueueHeader({
+  totalTasks,
+  activeTasks,
+  searchQuery,
+  onSearchChange,
+  showFilters,
+  onToggleFilters,
+  hasActiveFilters,
+}: QueueHeaderProps) {
   return (
     <div className="px-6 py-4 border-b border-[--color-border] bg-[--color-bg-card] relative">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <svg
             width="18"
@@ -103,7 +193,63 @@ function QueueHeader({ totalTasks, activeTasks }: QueueHeaderProps) {
             MISSION QUEUE
           </h2>
         </div>
-        <div className="flex items-center gap-4">
+
+        {/* Search */}
+        <div className="flex-1 max-w-xs">
+          <div className="relative">
+            <svg
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[--color-text-muted]"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search tasks..."
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 text-sm bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:outline-none focus:border-[--color-accent-primary] placeholder:text-[--color-text-muted]"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Filter Toggle */}
+          <button
+            onClick={onToggleFilters}
+            className={`p-2 rounded-lg transition-colors ${
+              showFilters || hasActiveFilters
+                ? "bg-[--color-accent-primary]/20 text-[--color-accent-primary]"
+                : "hover:bg-[--color-bg-muted] text-[--color-text-muted]"
+            }`}
+            title="Toggle filters"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+              />
+            </svg>
+            {hasActiveFilters && (
+              <span className="absolute -top-1 -right-1 w-2 h-2 bg-[--color-accent-primary] rounded-full" />
+            )}
+          </button>
+
+          {/* Stats */}
           <div className="flex items-center gap-2">
             <span className="mono text-xs text-[--color-text-muted]">
               {totalTasks}
@@ -126,6 +272,81 @@ function QueueHeader({ totalTasks, activeTasks }: QueueHeaderProps) {
   );
 }
 
+interface FiltersPanelProps {
+  priorityFilter: TaskPriority | "all";
+  onPriorityChange: (priority: TaskPriority | "all") => void;
+  assigneeFilter: string | "all";
+  onAssigneeChange: (assignee: string | "all") => void;
+  agents: Agent[];
+  onClearFilters: () => void;
+}
+
+function FiltersPanel({
+  priorityFilter,
+  onPriorityChange,
+  assigneeFilter,
+  onAssigneeChange,
+  agents,
+  onClearFilters,
+}: FiltersPanelProps) {
+  const priorities: (TaskPriority | "all")[] = [
+    "all",
+    "urgent",
+    "high",
+    "medium",
+    "low",
+  ];
+
+  return (
+    <div className="px-6 py-3 border-b border-[--color-border] bg-[--color-bg-muted]/50 flex items-center gap-4 flex-wrap">
+      {/* Priority Filter */}
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-[--color-text-muted]">Priority:</span>
+        <div className="flex gap-1">
+          {priorities.map((p) => (
+            <button
+              key={p}
+              onClick={() => onPriorityChange(p)}
+              className={`px-2 py-1 text-xs rounded transition-colors ${
+                priorityFilter === p
+                  ? "bg-[--color-accent-primary] text-[--color-bg-main]"
+                  : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-border]"
+              }`}
+            >
+              {p === "all" ? "All" : p.charAt(0).toUpperCase() + p.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Assignee Filter */}
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-[--color-text-muted]">Assignee:</span>
+        <select
+          value={assigneeFilter}
+          onChange={(e) => onAssigneeChange(e.target.value)}
+          className="px-2 py-1 text-xs bg-[--color-bg-muted] border border-[--color-border] rounded focus:outline-none focus:border-[--color-accent-primary]"
+        >
+          <option value="all">All Agents</option>
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.avatar_emoji} {agent.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Clear Filters */}
+      <button
+        onClick={onClearFilters}
+        className="ml-auto text-xs text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors"
+      >
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
 interface KanbanColumnProps {
   status: string;
   label: string;
@@ -137,7 +358,7 @@ interface KanbanColumnProps {
 }
 
 function KanbanColumn({
-  status: _status,
+  status,
   label,
   tasks,
   agents,
@@ -169,12 +390,8 @@ function KanbanColumn({
             <div className="shimmer h-24 rounded-lg" />
           </>
         ) : tasks.length === 0 ? (
-          // Empty state
-          <div className="text-center py-8 px-4 rounded-lg border border-dashed border-[--color-border] bg-[--color-bg-card]">
-            <div className="text-[--color-text-muted] mono text-xs">
-              NO TASKS
-            </div>
-          </div>
+          // Empty state with helpful message
+          <EmptyColumnState status={status} />
         ) : (
           // Task cards
           tasks.map((task) => (
@@ -269,6 +486,60 @@ function TaskCard({ task, agents, onClick }: TaskCardProps) {
           <span className="badge-status review">REVIEW</span>
         )}
       </div>
+    </div>
+  );
+}
+
+const EMPTY_STATE_CONFIG: Record<
+  string,
+  { icon: string; title: string; hint: string }
+> = {
+  inbox: {
+    icon: "📥",
+    title: "Inbox is empty",
+    hint: "Create a new task to get started",
+  },
+  assigned: {
+    icon: "👤",
+    title: "No assigned tasks",
+    hint: "Assign agents to tasks in the inbox",
+  },
+  in_progress: {
+    icon: "🔄",
+    title: "Nothing in progress",
+    hint: "Move assigned tasks here when work begins",
+  },
+  review: {
+    icon: "👀",
+    title: "Review queue empty",
+    hint: "Completed work will appear here for review",
+  },
+  done: {
+    icon: "✅",
+    title: "No completed tasks",
+    hint: "Finished tasks will be archived here",
+  },
+  blocked: {
+    icon: "🚫",
+    title: "No blocked tasks",
+    hint: "Tasks with blockers will appear here",
+  },
+};
+
+function EmptyColumnState({ status }: { status: string }) {
+  const config = EMPTY_STATE_CONFIG[status] || {
+    icon: "📋",
+    title: "No tasks",
+    hint: "",
+  };
+
+  return (
+    <div className="text-center py-8 px-4 rounded-lg border border-dashed border-[--color-border] bg-[--color-bg-card]/50">
+      <div className="text-2xl mb-2">{config.icon}</div>
+      <div className="text-sm font-medium text-[--color-text-secondary] mb-1">
+        {config.title}
+      </div>
+      <div className="text-xs text-[--color-text-muted]">{config.hint}</div>
     </div>
   );
 }
