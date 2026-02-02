@@ -2,7 +2,7 @@
  * Main dashboard page - the command center view.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAgents, useTasks } from "../hooks";
 import { useNavigate } from "react-router-dom";
 
@@ -49,6 +49,40 @@ export function DashboardPage() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Keyboard shortcuts
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Don't trigger if typing in an input
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+
+    // Ctrl/Cmd + N: New task
+    if ((e.ctrlKey || e.metaKey) && e.key === "n") {
+      e.preventDefault();
+      setShowCreateTask(true);
+      return;
+    }
+
+    // Escape: Close modals
+    if (e.key === "Escape") {
+      if (selectedTaskId) setSelectedTaskId(null);
+      else if (selectedAgent) setSelectedAgent(null);
+      else if (showCreateTask) setShowCreateTask(false);
+      return;
+    }
+
+    // ? : Show keyboard shortcuts help (could add a modal for this)
+    if (e.key === "?" && !e.ctrlKey && !e.metaKey) {
+      // TODO: Show shortcuts help modal
+      return;
+    }
+  }, [selectedTaskId, selectedAgent, showCreateTask]);
+
+  useEffect(() => {
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleKeyDown]);
+
   const activeAgentsCount =
     agents?.filter((a) => {
       if (a.status === "active") return true;
@@ -60,30 +94,44 @@ export function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[--color-bg-main] flex">
+      {/* Skip to main content link for accessibility */}
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       {/* Left Sidebar - Agents (collapsible on mobile) */}
-      <div className={`${sidebarCollapsed ? "hidden" : "block"} md:block`}>
+      <aside 
+        className={`${sidebarCollapsed ? "hidden" : "block"} md:block`}
+        aria-label="Agents sidebar"
+      >
         <AgentsSidebar 
           agents={agents || []} 
           onAgentSelect={setSelectedAgent}
         />
-      </div>
+      </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center justify-between px-4 md:px-6">
+        <header 
+          className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center justify-between px-4 md:px-6"
+          role="banner"
+        >
           <div className="flex items-center gap-4 md:gap-8">
             {/* Mobile menu toggle */}
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
               className="md:hidden p-2 hover:bg-[--color-bg-main] rounded-md"
+              aria-label={sidebarCollapsed ? "Open agents sidebar" : "Close agents sidebar"}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="agents-sidebar"
             >
               ☰
             </button>
             
             <h1 className="text-lg md:text-xl font-bold tracking-tight">MISSION CONTROL</h1>
 
-            <div className="hidden sm:flex items-center gap-6 text-sm">
+            <div className="hidden sm:flex items-center gap-6 text-sm" role="status" aria-live="polite">
               <StatDisplay value={activeAgentsCount} label="Agents Active" />
               <StatDisplay value={tasksInQueue} label="Tasks in Queue" />
             </div>
@@ -93,8 +141,10 @@ export function DashboardPage() {
               onClick={() => setShowCreateTask(true)}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium 
                        rounded-md transition-colors flex items-center gap-1"
+              aria-label="Create new task (Ctrl+N)"
+              title="Create new task (Ctrl+N)"
             >
-              <span>+</span>
+              <span aria-hidden="true">+</span>
               <span className="hidden sm:inline">New Task</span>
             </button>
           </div>
@@ -127,12 +177,17 @@ export function DashboardPage() {
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <main 
+          id="main-content" 
+          className="flex-1 flex flex-col md:flex-row overflow-hidden"
+          role="main"
+          aria-label="Mission queue and activity feed"
+        >
           <MissionQueue onTaskSelect={setSelectedTaskId} />
           <div className="hidden lg:block">
             <LiveFeed />
           </div>
-        </div>
+        </main>
       </div>
 
       {/* Task Detail Modal */}
