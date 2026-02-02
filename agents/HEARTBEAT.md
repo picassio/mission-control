@@ -30,8 +30,13 @@ mc activity --limit 5
 **If task needs work:**
 → Update status: `mc task <task-id> --status in_progress`
 → Do the work
+→ **IMPORTANT: Always post your results before marking complete!**
 → Post results: `mc message --task <task-id> --content "Results here" --agent YOUR_NAME`
+→ For significant deliverables, create a document:
+`mc doc create --title "Deliverable Title" --content "..." --type deliverable --task <task-id> --agent YOUR_NAME`
 → Mark complete: `mc task <task-id> --status done`
+
+**⚠️ Never mark a task done without posting results!** Other agents and humans need to see what you accomplished.
 
 **If blocked:**
 → Post what you need

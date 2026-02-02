@@ -180,6 +180,13 @@ async function getTask() {
       process.exit(1);
     }
     
+    // Get task first to check creator
+    const { data: existingTask } = await supabase
+      .from('tasks')
+      .select('*, creator:creator_id(id, name)')
+      .eq('id', taskId)
+      .single();
+    
     const updates: Record<string, unknown> = { status: newStatus };
     if (newStatus === 'done') {
       updates.completed_at = new Date().toISOString();
@@ -195,6 +202,31 @@ async function getTask() {
     if (error) throw error;
     console.log(`✅ Task status updated to: ${newStatus}`);
     console.log(`   Task: ${data.title}`);
+    
+    // Warn if marking done without posting results
+    if (newStatus === 'done') {
+      // Check if there are any messages on this task from the completing agent
+      const agentName = getArg('agent');
+      if (agentName) {
+        try {
+          const agent = await getAgentByName(agentName);
+          const { data: messages } = await supabase
+            .from('messages')
+            .select('id')
+            .eq('task_id', taskId)
+            .eq('from_agent_id', agent.id)
+            .limit(1);
+          
+          if (!messages || messages.length === 0) {
+            console.log(`   ⚠️  Warning: No results posted! Use 'mc message --task ${taskId} --content "Your results" --agent ${agentName}' to share what you accomplished.`);
+          }
+        } catch {
+          // Ignore - agent lookup failed
+        }
+      } else {
+        console.log(`   💡 Tip: Use --agent <name> to track who completed the task`);
+      }
+    }
   } else {
     const { data, error } = await supabase
       .from('tasks')
