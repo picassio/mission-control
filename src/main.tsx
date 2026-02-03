@@ -1,13 +1,19 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { router } from "./router";
+import { queryClient } from "./lib/queryClient";
 import { ToastProvider } from "./components/Toast";
 import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
 import "./index.css";
 
-// Supabase is initialized in src/lib/supabase.ts and used via hooks
-// No provider wrapper needed - hooks access the singleton client directly
+// TanStack Query provides:
+// - Data caching (staleTime: 1 min, gcTime: 30 min)
+// - Request deduplication
+// - Automatic refetch on window focus
+// - Optimistic updates for mutations
 
 // Prevent Vite HMR from causing full page reloads on mobile
 // This happens when switching apps and losing WebSocket connection
@@ -38,10 +44,14 @@ if (import.meta.hot) {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <ScreenReaderAnnouncer>
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>
-    </ScreenReaderAnnouncer>
+    <QueryClientProvider client={queryClient}>
+      <ScreenReaderAnnouncer>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </ScreenReaderAnnouncer>
+      {/* DevTools only in development - helps debug cache state */}
+      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} position="bottom" />}
+    </QueryClientProvider>
   </React.StrictMode>,
 );

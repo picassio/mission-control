@@ -1,16 +1,19 @@
 /**
  * useTasks Hook
- * React hook for tasks data with realtime updates
+ * React hook for tasks data using TanStack Query
+ * 
+ * Realtime updates are handled by the central realtimeManager,
+ * which invalidates queries on Supabase postgres_changes events.
  */
 
 import { useCallback } from 'react';
-import { useSupabaseQuery, useSupabaseMutation } from './useSupabaseQuery';
-import { tasksApi, type KanbanBoard } from '../lib/api';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { taskKeys } from '../lib/queryKeys';
+import { tasksApi } from '../lib/api';
 import type { Task, TaskStatus, TaskPriority } from '../lib/database.types';
 
 /**
  * Hook for listing tasks with optional filters
- * Filters: status, assigneeId, priority, tags
  */
 export function useTasks(filters?: {
   status?: TaskStatus;
@@ -18,122 +21,139 @@ export function useTasks(filters?: {
   priority?: TaskPriority;
   tags?: string[];
 }) {
-  // Memoize the queryFn to prevent unnecessary re-fetches
-  const queryFn = useCallback(
-    () => tasksApi.list(filters),
-    [filters?.status, filters?.assigneeId, filters?.priority, JSON.stringify(filters?.tags)]
-  );
-
-  // Memoize the realtime update handler
-  const onRealtimeUpdate = useCallback(
-    (current: Task[], payload: unknown) => {
-      const newTask = payload as Task;
-      const idx = current.findIndex(t => t.id === newTask.id);
-      
-      // Check if task still matches filters (with null-safe checks)
-      const matchesFilters = 
-        (!filters?.status || newTask.status === filters.status) &&
-        (!filters?.assigneeId || (newTask.assignee_ids?.includes(filters.assigneeId) ?? false)) &&
-        (!filters?.priority || newTask.priority === filters.priority);
-      
-      if (!matchesFilters) {
-        // Remove from list if no longer matches
-        return current.filter(t => t.id !== newTask.id);
-      }
-      
-      if (idx >= 0) {
-        const updated = [...current];
-        updated[idx] = newTask;
-        return updated;
-      }
-      return [newTask, ...current];
-    },
-    [filters?.status, filters?.assigneeId, filters?.priority]
-  );
-
-  return useSupabaseQuery({
-    queryFn,
-    subscribeFn: tasksApi.subscribeToChanges,
-    onRealtimeUpdate,
+  const query = useQuery({
+    queryKey: taskKeys.list(filters),
+    queryFn: () => tasksApi.list(filters),
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+    isStale: query.isStale,
+    isFetching: query.isFetching,
+  };
 }
 
 /**
  * Hook for kanban board data
+ * Uses shorter stale time since kanban is more dynamic
  */
 export function useKanban() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: taskKeys.kanban(),
     queryFn: () => tasksApi.getKanban(),
-    subscribeFn: tasksApi.subscribeToChanges,
-    onRealtimeUpdate: (current: KanbanBoard, payload: unknown) => {
-      const newTask = payload as Task;
-      const updated = { ...current };
-      
-      // Remove from all columns
-      for (const status of Object.keys(updated) as TaskStatus[]) {
-        updated[status] = updated[status].filter(t => t.id !== newTask.id);
-      }
-      
-      // Add to correct column
-      const status = newTask.status as keyof KanbanBoard;
-      if (status in updated) {
-        updated[status] = [newTask, ...updated[status]];
-      }
-      
-      return updated;
-    },
+    // Kanban is core UI, slightly shorter stale time
+    staleTime: 30 * 1000, // 30 seconds
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+    isStale: query.isStale,
+    isFetching: query.isFetching,
+  };
 }
 
 /**
- * Hook for single task with realtime updates
+ * Hook for single task
  */
 export function useTask(taskId: string | undefined) {
-  return useSupabaseQuery({
-    queryFn: () => taskId ? tasksApi.get(taskId) : Promise.resolve(null),
-    subscribeFn: taskId 
-      ? (callback) => tasksApi.subscribeToTask(taskId, callback as (task: Task) => void)
-      : undefined,
-    onRealtimeUpdate: (_current: Task | null, newTask: unknown) => newTask as Task,
+  const query = useQuery({
+    queryKey: taskKeys.detail(taskId!),
+    queryFn: () => tasksApi.get(taskId!),
     enabled: !!taskId,
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for task with details (subtasks, parent)
  */
 export function useTaskWithDetails(taskId: string | undefined) {
-  return useSupabaseQuery({
-    queryFn: () => taskId ? tasksApi.getWithDetails(taskId) : Promise.resolve(null),
+  const query = useQuery({
+    queryKey: taskKeys.detailFull(taskId!),
+    queryFn: () => tasksApi.getWithDetails(taskId!),
     enabled: !!taskId,
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for task mutations
  */
 export function useTaskMutations() {
-  const createTask = useSupabaseMutation({
+  const queryClient = useQueryClient();
+
+  const createTask = useMutation({
     mutationFn: tasksApi.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 
-  const updateTask = useSupabaseMutation({
+  const updateTask = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: Parameters<typeof tasksApi.update>[1] }) =>
       tasksApi.update(id, updates),
+    onSuccess: (_, { id }) => {
+      // Invalidate specific task and kanban
+      queryClient.invalidateQueries({ queryKey: taskKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: taskKeys.kanban() });
+    },
   });
 
-  const updateStatus = useSupabaseMutation({
+  const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
       tasksApi.updateStatus(id, status),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: taskKeys.kanban() });
+    },
   });
 
-  const assignAgents = useSupabaseMutation({
+  const assignAgents = useMutation({
     mutationFn: ({ id, agentIds }: { id: string; agentIds: string[] }) =>
       tasksApi.assignAgents(id, agentIds),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: taskKeys.kanban() });
+    },
   });
 
-  const deleteTask = useSupabaseMutation({
+  const deleteTask = useMutation({
     mutationFn: (id: string) => tasksApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
+  });
+
+  const archiveTask = useMutation({
+    mutationFn: (id: string) => tasksApi.archive(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
+  });
+
+  const unarchiveTask = useMutation({
+    mutationFn: (id: string) => tasksApi.unarchive(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 
   return {
@@ -147,10 +167,16 @@ export function useTaskMutations() {
     assignAgentsAsync: assignAgents.mutateAsync,
     delete: deleteTask.mutate,
     deleteAsync: deleteTask.mutateAsync,
-    loading: createTask.loading || updateTask.loading || updateStatus.loading || 
-             assignAgents.loading || deleteTask.loading,
+    archive: archiveTask.mutate,
+    archiveAsync: archiveTask.mutateAsync,
+    unarchive: unarchiveTask.mutate,
+    unarchiveAsync: unarchiveTask.mutateAsync,
+    loading: createTask.isPending || updateTask.isPending || updateStatus.isPending || 
+             assignAgents.isPending || deleteTask.isPending || archiveTask.isPending || 
+             unarchiveTask.isPending,
     error: createTask.error || updateTask.error || updateStatus.error || 
-           assignAgents.error || deleteTask.error,
+           assignAgents.error || deleteTask.error || archiveTask.error || 
+           unarchiveTask.error,
   };
 }
 
@@ -158,9 +184,18 @@ export function useTaskMutations() {
  * Hook for task counts
  */
 export function useTaskCounts() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: taskKeys.counts(),
     queryFn: () => tasksApi.getCounts(),
+    staleTime: 2 * 60 * 1000, // 2 minutes
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**

@@ -1,86 +1,102 @@
 /**
  * useSkills Hook
- * React hook for skills data with realtime updates
+ * React hook for skills data using TanStack Query
  */
 
-import { useSupabaseQuery, useSupabaseMutation } from "./useSupabaseQuery";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { skillKeys } from "../lib/queryKeys";
 import { skillsApi } from "../lib/api/skills";
-import type { Skill } from "../lib/database.types";
 import type { CreateSkillInput, UpdateSkillInput } from "../lib/api/skills";
 
 /**
  * Hook for listing all skills
  */
 export function useSkills() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: skillKeys.list(),
     queryFn: () => skillsApi.list(),
-    subscribeFn: skillsApi.subscribeToChanges,
-    onRealtimeUpdate: (current: Skill[], newSkill: unknown) => {
-      const skill = newSkill as Skill;
-      const idx = current.findIndex((s) => s.id === skill.id);
-      if (idx >= 0) {
-        const updated = [...current];
-        updated[idx] = skill;
-        return updated;
-      }
-      return [...current, skill];
-    },
+    // Skills change rarely, longer stale time
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for listing enabled skills only
  */
 export function useEnabledSkills() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: skillKeys.enabled(),
     queryFn: () => skillsApi.listEnabled(),
-    subscribeFn: skillsApi.subscribeToChanges,
-    onRealtimeUpdate: (current: Skill[], newSkill: unknown) => {
-      const skill = newSkill as Skill;
-      if (skill.enabled) {
-        const idx = current.findIndex((s) => s.id === skill.id);
-        if (idx >= 0) {
-          const updated = [...current];
-          updated[idx] = skill;
-          return updated;
-        }
-        return [...current, skill];
-      }
-      // Remove if no longer enabled
-      return current.filter((s) => s.id !== skill.id);
-    },
+    staleTime: 5 * 60 * 1000,
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for single skill
  */
 export function useSkill(id: string | undefined) {
-  return useSupabaseQuery({
-    queryFn: () => (id ? skillsApi.get(id) : Promise.resolve(null)),
+  const query = useQuery({
+    queryKey: skillKeys.detail(id!),
+    queryFn: () => skillsApi.get(id!),
     enabled: !!id,
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for skill mutations
  */
 export function useSkillMutations() {
-  const create = useSupabaseMutation({
+  const queryClient = useQueryClient();
+
+  const create = useMutation({
     mutationFn: (input: CreateSkillInput) => skillsApi.create(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: skillKeys.all });
+    },
   });
 
-  const update = useSupabaseMutation({
+  const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateSkillInput }) =>
       skillsApi.update(id, input),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: skillKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: skillKeys.list() });
+    },
   });
 
-  const remove = useSupabaseMutation({
+  const remove = useMutation({
     mutationFn: (id: string) => skillsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: skillKeys.all });
+    },
   });
 
-  const toggleEnabled = useSupabaseMutation({
+  const toggleEnabled = useMutation({
     mutationFn: (id: string) => skillsApi.toggleEnabled(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: skillKeys.all });
+    },
   });
 
   return {
@@ -93,9 +109,9 @@ export function useSkillMutations() {
     toggleEnabled: toggleEnabled.mutate,
     toggleEnabledAsync: toggleEnabled.mutateAsync,
     loading:
-      create.loading ||
-      update.loading ||
-      remove.loading ||
-      toggleEnabled.loading,
+      create.isPending ||
+      update.isPending ||
+      remove.isPending ||
+      toggleEnabled.isPending,
   };
 }

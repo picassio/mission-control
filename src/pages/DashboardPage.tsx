@@ -15,6 +15,7 @@ import { MobileNav, FloatingActionButton } from "../components/MobileNav";
 import { KeyboardShortcutsModal } from "../components/KeyboardShortcutsModal";
 import { SkipLink } from "../components/ScreenReaderAnnouncer";
 import { TopBar } from "../components/TopBar";
+import { initRealtimeSubscriptions, cleanupRealtimeSubscriptions } from "../lib/realtimeManager";
 import type { Agent } from "../lib/database.types";
 
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
@@ -36,6 +37,13 @@ export function DashboardPage() {
 
   const { data: agents } = useAgents();
   const { data: tasks } = useTasks();
+
+  // Initialize realtime subscriptions once
+  // This sets up debounced Supabase subscriptions that invalidate TanStack Query cache
+  useEffect(() => {
+    initRealtimeSubscriptions();
+    return () => cleanupRealtimeSubscriptions();
+  }, []);
 
   // Responsive sidebar collapse
   useEffect(() => {

@@ -1,88 +1,96 @@
 /**
  * useAgents Hook
- * React hook for agents data with realtime updates
+ * React hook for agents data using TanStack Query
+ * 
+ * Realtime updates are handled by the central realtimeManager,
+ * which invalidates queries on Supabase postgres_changes events.
  */
 
 import { useCallback } from 'react';
-import { useSupabaseQuery, useSupabaseMutation } from './useSupabaseQuery';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { agentKeys } from '../lib/queryKeys';
 import { agentsApi } from '../lib/api';
-import type { Agent, AgentStatus } from '../lib/database.types';
+import type { AgentStatus } from '../lib/database.types';
 
 /**
  * Hook for listing all agents
  */
 export function useAgents() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: agentKeys.list(),
     queryFn: () => agentsApi.list(),
-    subscribeFn: agentsApi.subscribeToChanges,
-    onRealtimeUpdate: (current: Agent[], newAgent: unknown) => {
-      const agent = newAgent as Agent;
-      const idx = current.findIndex(a => a.id === agent.id);
-      if (idx >= 0) {
-        const updated = [...current];
-        updated[idx] = agent;
-        return updated;
-      }
-      return [agent, ...current];
-    },
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+    isStale: query.isStale,
+    isFetching: query.isFetching,
+  };
 }
 
 /**
- * Hook for single agent with realtime updates
+ * Hook for single agent
  */
 export function useAgent(agentId: string | undefined) {
-  return useSupabaseQuery({
-    queryFn: () => agentId ? agentsApi.get(agentId) : Promise.resolve(null),
-    subscribeFn: agentId 
-      ? (callback) => agentsApi.subscribeToAgent(agentId, callback as (agent: Agent) => void)
-      : undefined,
-    onRealtimeUpdate: (_current: Agent | null, newAgent: unknown) => newAgent as Agent,
+  const query = useQuery({
+    queryKey: agentKeys.detail(agentId!),
+    queryFn: () => agentsApi.get(agentId!),
     enabled: !!agentId,
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for agents filtered by status
  */
 export function useAgentsByStatus(status: AgentStatus) {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: agentKeys.byStatus(status),
     queryFn: () => agentsApi.listByStatus(status),
-    subscribeFn: agentsApi.subscribeToChanges,
-    onRealtimeUpdate: (current: Agent[], newAgent: unknown) => {
-      const agent = newAgent as Agent;
-      // If agent matches filter, update list
-      if (agent.status === status) {
-        const idx = current.findIndex(a => a.id === agent.id);
-        if (idx >= 0) {
-          const updated = [...current];
-          updated[idx] = agent;
-          return updated;
-        }
-        return [agent, ...current];
-      }
-      // If agent no longer matches filter, remove from list
-      return current.filter(a => a.id !== agent.id);
-    },
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**
  * Hook for agent mutations
  */
 export function useAgentMutations() {
-  const updateStatus = useSupabaseMutation({
+  const queryClient = useQueryClient();
+
+  const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: AgentStatus }) =>
       agentsApi.updateStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+    },
   });
 
-  const assignTask = useSupabaseMutation({
+  const assignTask = useMutation({
     mutationFn: ({ agentId, taskId }: { agentId: string; taskId: string | null }) =>
       agentsApi.assignTask(agentId, taskId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+    },
   });
 
-  const heartbeat = useSupabaseMutation({
+  const heartbeat = useMutation({
     mutationFn: (sessionKey: string) => agentsApi.heartbeat(sessionKey),
+    // Don't invalidate on heartbeat - it's frequent and low impact
   });
 
   return {
@@ -92,7 +100,7 @@ export function useAgentMutations() {
     assignTaskAsync: assignTask.mutateAsync,
     heartbeat: heartbeat.mutate,
     heartbeatAsync: heartbeat.mutateAsync,
-    loading: updateStatus.loading || assignTask.loading || heartbeat.loading,
+    loading: updateStatus.isPending || assignTask.isPending || heartbeat.isPending,
   };
 }
 
@@ -100,9 +108,19 @@ export function useAgentMutations() {
  * Hook for active agent count
  */
 export function useActiveAgentCount() {
-  return useSupabaseQuery({
+  const query = useQuery({
+    queryKey: agentKeys.counts(),
     queryFn: () => agentsApi.getActiveCount(),
+    // Agent count changes less frequently, longer stale time
+    staleTime: 2 * 60 * 1000, // 2 minutes
   });
+
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**

@@ -14,6 +14,7 @@ import { UserMenu } from "./components/UserMenu";
 import { CreateTaskModal } from "./components/CreateTaskModal";
 import { formatClockTime, formatClockDate } from "./lib/utils";
 import { useAgents, useTasks } from "./hooks";
+import { initRealtimeSubscriptions, cleanupRealtimeSubscriptions } from "./lib/realtimeManager";
 
 const CLOCK_UPDATE_INTERVAL = 1000;
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
@@ -35,6 +36,12 @@ function Dashboard() {
 
   const { data: agents } = useAgents();
   const { data: tasks } = useTasks();
+
+  // Initialize realtime subscriptions once at the top level
+  useEffect(() => {
+    initRealtimeSubscriptions();
+    return () => cleanupRealtimeSubscriptions();
+  }, []);
 
   // Update clock every second
   useEffect(() => {
