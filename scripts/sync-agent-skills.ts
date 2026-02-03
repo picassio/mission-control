@@ -148,8 +148,9 @@ async function main() {
     const deniedSkills = allSkills.filter((s) => !dbSkills.includes(s));
 
     // Configure tools for this agent
+    // Default to "coding" profile which includes exec tool for running mc commands
     const toolsConfig: NonNullable<typeof openclawAgents[0]["tools"]> = {
-      profile: "full" as const,
+      profile: "coding" as const,
     };
 
     // If agent doesn't have all skills, add deny list
@@ -158,9 +159,10 @@ async function main() {
     }
     
     // If agent has very few skills, use allow instead
+    // Use "coding" profile so agents have exec tool to run mc commands
     if (dbSkills.length < allSkills.length / 2) {
       delete toolsConfig.deny;
-      toolsConfig.profile = "minimal" as const;
+      toolsConfig.profile = "coding" as const;
       toolsConfig.alsoAllow = dbSkills;
     }
 
