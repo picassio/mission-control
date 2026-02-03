@@ -24,6 +24,67 @@ Each agent in Mission Control has a `skills` array that indicates:
 
 This is stored in the `agents.skills` column (TEXT[]).
 
+## Restricting Skills Per-Agent (OpenClaw)
+
+OpenClaw **does** support per-agent tool/skill restrictions via the `tools` config:
+
+```json
+{
+  "agents": {
+    "list": [
+      {
+        "id": "jarvis",
+        "tools": {
+          "profile": "full",
+          "deny": ["docker-management"]
+        }
+      },
+      {
+        "id": "friday",
+        "tools": {
+          "profile": "minimal",
+          "alsoAllow": ["mission-control", "web-search"]
+        }
+      },
+      {
+        "id": "fury",
+        "tools": {
+          "allow": ["mission-control", "github", "security-scan"]
+        }
+      }
+    ]
+  }
+}
+```
+
+### Tool Profiles
+
+| Profile | Description |
+|---------|-------------|
+| `minimal` | Basic tools only (read, write, bash) |
+| `coding` | Coding tools (file ops, git, exec) |
+| `messaging` | Communication tools (send, reply) |
+| `full` | All available tools |
+
+### Tool Policy Options
+
+| Option | Description |
+|--------|-------------|
+| `profile` | Base profile (minimal/coding/messaging/full) |
+| `allow` | Explicit allowlist (overrides profile) |
+| `alsoAllow` | Add to profile's default set |
+| `deny` | Blocklist (removes from allowed set) |
+
+## Syncing Skills MC → OpenClaw
+
+To enforce Mission Control skill assignments in OpenClaw:
+
+```bash
+bun run scripts/sync-agent-skills.ts
+```
+
+This updates `~/.openclaw/openclaw.json` with per-agent tool configs.
+
 ## Skill Assignment
 
 ### Default Skills
@@ -35,6 +96,7 @@ Via Admin UI:
 1. Go to Admin → Agents
 2. Click "Skills" on an agent
 3. Toggle skills on/off
+4. Click "Sync to OpenClaw" to apply restrictions
 
 Via API:
 ```typescript
@@ -44,10 +106,11 @@ await supabase
   .eq('name', 'Shuri');
 ```
 
-Via CLI (future):
+Via CLI:
 ```bash
 mc agent shuri --add-skill github
 mc agent shuri --remove-skill tmux
+mc agent shuri --sync   # Push to OpenClaw
 ```
 
 ## How Agents Know Their Skills
@@ -82,17 +145,17 @@ When an agent needs help, they can:
 
 ## Syncing Skills
 
-### From OpenClaw → DB
+### From OpenClaw → DB (skill catalog)
 ```bash
 bun run scripts/sync-openclaw-skills.ts
 ```
 This syncs the skill catalog (names, descriptions, emojis).
 
-### Assigning to Agents
-Skills are assigned to agents via:
-- Admin UI (Agents → Skills modal)
-- Direct DB update
-- Future: `mc agent <name> --skills` command
+### From MC → OpenClaw (per-agent restrictions)
+```bash
+bun run scripts/sync-agent-skills.ts
+```
+This applies MC skill assignments as OpenClaw tool restrictions.
 
 ## Best Practices
 
@@ -109,9 +172,13 @@ Skills are assigned to agents via:
    - When an agent masters a new capability, add the skill
    - Document in their SOUL.md what they can do with it
 
+4. **Use deny for sensitive skills**
+   - Deny `docker-management` for non-ops agents
+   - Deny `github` for agents that shouldn't push code
+
 ## Future Enhancements
 
-- [ ] Per-agent skill configuration in OpenClaw
+- [x] Per-agent skill configuration in OpenClaw (supported!)
 - [ ] Skill proficiency levels (novice → expert)
 - [ ] Automatic skill detection based on usage
 - [ ] Skill-based task routing
