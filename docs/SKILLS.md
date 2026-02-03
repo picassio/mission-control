@@ -77,10 +77,26 @@ OpenClaw **does** support per-agent tool/skill restrictions via the `tools` conf
 
 ## Syncing Skills MC → OpenClaw
 
-To enforce Mission Control skill assignments in OpenClaw:
+### Automatic Sync (Recommended)
+
+When you create or update an agent via the Admin UI or API, skills are **automatically synced** to OpenClaw. No manual action needed!
+
+The agent-api-server handles:
+- Creating agent → skills synced
+- Updating agent skills → restrictions updated
+- Gateway auto-reloaded
+
+### Manual Sync
+
+For bulk sync or troubleshooting:
 
 ```bash
-bun run scripts/sync-agent-skills.ts
+# Via CLI
+bun run skills:assign
+
+# Via API
+curl -X POST http://localhost:3002/api/skills/assign \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 This updates `~/.openclaw/openclaw.json` with per-agent tool configs.
