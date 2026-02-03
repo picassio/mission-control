@@ -1,67 +1,149 @@
 /**
  * User settings page with profile, security, and preferences.
+ * 
+ * Redesigned with TimeFlow-inspired patterns:
+ * - Tabbed navigation with icons
+ * - Card sections with divide-y rows
+ * - Consistent spacing and typography
  */
 
-import { useState, FormEvent } from "react";
+import { useState, FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArrowLeft, User, Shield, Settings, Moon, Sun, Monitor, LogOut, Key } from "lucide-react";
 import { useAuth } from "../hooks";
 import { authApi } from "../lib/api";
-
+import { cn } from "../lib/utils";
+import { Toggle } from "../components/Toggle";
 import { Spinner } from "../components/LoadingStates";
-import { ThemeSelector } from "../components/ThemeToggle";
+
+type TabId = "profile" | "security" | "preferences";
+
+interface Tab {
+  id: TabId;
+  label: string;
+  icon: ReactNode;
+}
+
+const TABS: Tab[] = [
+  { id: "profile", label: "Profile", icon: <User className="w-4 h-4" /> },
+  { id: "security", label: "Security", icon: <Shield className="w-4 h-4" /> },
+  { id: "preferences", label: "Preferences", icon: <Settings className="w-4 h-4" /> },
+];
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<
-    "profile" | "security" | "preferences"
-  >("profile");
-
-  const tabs = [
-    { id: "profile" as const, label: "Profile", icon: "👤" },
-    { id: "security" as const, label: "Security", icon: "🔒" },
-    { id: "preferences" as const, label: "Preferences", icon: "⚙️" },
-  ];
+  const [activeTab, setActiveTab] = useState<TabId>("profile");
 
   return (
-    <div className="min-h-screen bg-[--color-bg-main]">
+    <div className="min-h-screen bg-bg-main">
       {/* Header */}
-      <header className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center px-6">
+      <header className="h-16 bg-bg-card border-b border-border flex items-center px-6">
         <button
           onClick={() => navigate("/")}
-          className="flex items-center gap-2 text-[--color-text-secondary] hover:text-[--color-text-primary] mr-6"
+          className="flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors mr-6"
         >
-          <span>←</span>
+          <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
         </button>
-        <h1 className="text-xl font-semibold">Settings</h1>
+        <h1 className="text-xl font-semibold text-text-primary">Settings</h1>
       </header>
 
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto p-4 sm:p-6">
         {/* Tab Navigation */}
-        <div className="flex gap-2 mb-6 border-b border-[--color-border]">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2
-                ${
-                  activeTab === tab.id
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-[--color-text-secondary] hover:text-[--color-text-primary]"
-                }`}
-            >
-              <span>{tab.icon}</span>
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
+        <SettingsTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
         {/* Tab Content */}
-        <div className="bg-[--color-bg-card] rounded-lg border border-[--color-border]">
+        <div className="mt-6">
           {activeTab === "profile" && <ProfileTab />}
           {activeTab === "security" && <SecurityTab />}
           {activeTab === "preferences" && <PreferencesTab />}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Settings Tabs
+// ============================================
+
+interface SettingsTabsProps {
+  activeTab: TabId;
+  onTabChange: (tab: TabId) => void;
+}
+
+function SettingsTabs({ activeTab, onTabChange }: SettingsTabsProps) {
+  return (
+    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="flex border-b border-border min-w-max">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => onTabChange(tab.id)}
+            className={cn(
+              "flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap",
+              activeTab === tab.id
+                ? "border-accent-500 text-accent-500"
+                : "border-transparent text-text-secondary hover:text-text-primary"
+            )}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Settings Section Component
+// ============================================
+
+interface SettingsSectionProps {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}
+
+function SettingsSection({ title, description, children }: SettingsSectionProps) {
+  return (
+    <section className="bg-bg-card rounded-xl border border-border overflow-hidden">
+      <div className="px-6 py-4 border-b border-border">
+        <h2 className="text-base font-semibold text-text-primary">{title}</h2>
+        {description && (
+          <p className="text-sm text-text-muted mt-0.5">{description}</p>
+        )}
+      </div>
+      <div className="divide-y divide-border">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+// ============================================
+// Settings Row Component
+// ============================================
+
+interface SettingsRowProps {
+  label: string;
+  description?: string;
+  children: ReactNode;
+  className?: string;
+}
+
+function SettingsRow({ label, description, children, className }: SettingsRowProps) {
+  return (
+    <div className={cn("px-6 py-4 flex items-center justify-between gap-4", className)}>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-text-primary">{label}</div>
+        {description && (
+          <div className="text-sm text-text-muted mt-0.5">{description}</div>
+        )}
+      </div>
+      <div className="flex-shrink-0">
+        {children}
       </div>
     </div>
   );
@@ -97,59 +179,44 @@ function ProfileTab() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold mb-1">Profile Information</h2>
-        <p className="text-sm text-[--color-text-muted]">
-          Update your account details
-        </p>
-      </div>
+    <div className="space-y-6">
+      <SettingsSection title="Profile Information" description="Your account details">
+        <SettingsRow label="Email" description="Email cannot be changed">
+          <span className="text-sm text-text-muted font-mono">{user?.email || "—"}</span>
+        </SettingsRow>
+        
+        <SettingsRow label="Role">
+          <RoleBadge role={user?.role || "member"} />
+        </SettingsRow>
+      </SettingsSection>
 
-      <form onSubmit={handleSubmit} className="space-y-4 max-w-md">
-        <Message message={message} />
+      <SettingsSection title="Edit Profile">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <Message message={message} />
 
-        <Field label="Email" hint="Email cannot be changed">
-          <input
-            type="email"
-            value={user?.email || ""}
-            disabled
-            className="input opacity-60"
-          />
-        </Field>
+          <Field label="Display Name">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+              className="input w-full max-w-sm"
+            />
+          </Field>
 
-        <Field label="Name">
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            className="input"
-          />
-        </Field>
-
-        <Field label="Role">
-          <div className="flex items-center gap-2">
-            <RoleBadge role={user?.role || "member"} />
-            <span className="text-sm text-[--color-text-muted]">
-              {user?.role === "admin"
-                ? "Full system access"
-                : user?.role === "member"
-                  ? "Standard access"
-                  : "Read-only access"}
-            </span>
+          <div className="pt-2">
+            <button type="submit" disabled={isSubmitting} className="btn btn-primary">
+              {isSubmitting ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size="sm" /> Saving...
+                </span>
+              ) : (
+                "Save Changes"
+              )}
+            </button>
           </div>
-        </Field>
-
-        <button type="submit" disabled={isSubmitting} className="btn-primary">
-          {isSubmitting ? (
-            <>
-              <Spinner size="sm" /> Saving...
-            </>
-          ) : (
-            "Save Changes"
-          )}
-        </button>
-      </form>
+        </form>
+      </SettingsSection>
     </div>
   );
 }
@@ -160,6 +227,7 @@ function ProfileTab() {
 
 function SecurityTab() {
   const { signOut } = useAuth();
+  const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -203,74 +271,76 @@ function SecurityTab() {
     }
   };
 
-  return (
-    <div className="divide-y divide-[--color-border]">
-      <div className="p-6 space-y-4">
-        <div>
-          <h3 className="font-semibold mb-1">Change Password</h3>
-          <p className="text-sm text-[--color-text-muted]">
-            Update your password regularly for security
-          </p>
-        </div>
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/login");
+  };
 
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-md">
+  return (
+    <div className="space-y-6">
+      <SettingsSection title="Change Password" description="Update your password regularly for security">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <Message message={message} />
 
-          <Field label="Current Password">
+          <Field label="Current Password" icon={<Key className="w-4 h-4" />}>
             <input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
-              className="input"
+              className="input w-full max-w-sm"
             />
           </Field>
 
-          <Field label="New Password" hint="Minimum 8 characters">
+          <Field label="New Password" hint="Minimum 8 characters" icon={<Key className="w-4 h-4" />}>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
               minLength={8}
-              className="input"
+              className="input w-full max-w-sm"
             />
           </Field>
 
-          <Field label="Confirm New Password">
+          <Field label="Confirm New Password" icon={<Key className="w-4 h-4" />}>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
-              className="input"
+              className="input w-full max-w-sm"
             />
           </Field>
 
-          <button type="submit" disabled={isSubmitting} className="btn-primary">
-            {isSubmitting ? (
-              <>
-                <Spinner size="sm" /> Changing...
-              </>
-            ) : (
-              "Change Password"
-            )}
-          </button>
+          <div className="pt-2">
+            <button type="submit" disabled={isSubmitting} className="btn btn-primary">
+              {isSubmitting ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size="sm" /> Updating...
+                </span>
+              ) : (
+                "Update Password"
+              )}
+            </button>
+          </div>
         </form>
-      </div>
+      </SettingsSection>
 
-      <div className="p-6 space-y-4">
-        <div>
-          <h3 className="font-semibold mb-1">Sign Out</h3>
-          <p className="text-sm text-[--color-text-muted]">
-            Sign out of your account on this device
-          </p>
-        </div>
-
-        <button onClick={signOut} className="btn-danger">
-          Sign Out
-        </button>
-      </div>
+      <SettingsSection title="Session">
+        <SettingsRow 
+          label="Sign Out" 
+          description="Sign out of your account on this device"
+        >
+          <button
+            onClick={handleSignOut}
+            className="btn btn-danger text-sm"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </button>
+        </SettingsRow>
+      </SettingsSection>
     </div>
   );
 }
@@ -280,179 +350,172 @@ function SecurityTab() {
 // ============================================
 
 function PreferencesTab() {
-  const { user, updatePreferences } = useAuth();
-  const [isSaving, setIsSaving] = useState(false);
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [desktopNotifications, setDesktopNotifications] = useState(false);
 
-  const preferences = user?.preferences || ({} as Record<string, unknown>);
-  const notifications = ((preferences as Record<string, unknown>)
-    .notifications as Record<string, boolean>) || {
-    taskAssigned: true,
-    taskCompleted: true,
-    mentions: true,
-    dailyDigest: false,
-  };
+  return (
+    <div className="space-y-6">
+      <SettingsSection title="Appearance" description="Customize how Mission Control looks">
+        <SettingsRow label="Theme" description="Choose your preferred theme">
+          <ThemeSelector />
+        </SettingsRow>
+      </SettingsSection>
 
-  const handleNotificationChange = async (key: string, value: boolean) => {
-    if (!user) return;
-    setIsSaving(true);
-    try {
-      await updatePreferences({
-        notifications: { ...notifications, [key]: value },
-      });
-    } catch (e) {
-      console.error("Failed to save notification preference:", e);
-    } finally {
-      setIsSaving(false);
+      <SettingsSection title="Notifications">
+        <SettingsRow 
+          label="Email Notifications" 
+          description="Receive task updates via email"
+        >
+          <Toggle
+            checked={emailNotifications}
+            onChange={setEmailNotifications}
+          />
+        </SettingsRow>
+        
+        <SettingsRow 
+          label="Desktop Notifications" 
+          description="Show browser notifications for updates"
+        >
+          <Toggle
+            checked={desktopNotifications}
+            onChange={setDesktopNotifications}
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Data & Privacy">
+        <SettingsRow 
+          label="Export Data" 
+          description="Download a copy of your data"
+        >
+          <button className="btn btn-secondary text-sm">
+            Export
+          </button>
+        </SettingsRow>
+      </SettingsSection>
+    </div>
+  );
+}
+
+// ============================================
+// Theme Selector (inline)
+// ============================================
+
+function ThemeSelector() {
+  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("theme") as "light" | "dark" | "system") || "dark";
+    }
+    return "dark";
+  });
+
+  const handleThemeChange = (newTheme: "light" | "dark" | "system") => {
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+    
+    if (newTheme === "system") {
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.classList.toggle("dark", prefersDark);
+    } else {
+      document.documentElement.classList.toggle("dark", newTheme === "dark");
     }
   };
 
   return (
-    <div className="divide-y divide-[--color-border]">
-      {/* Theme Section */}
-      <div className="p-6 space-y-4">
-        <div>
-          <h3 className="font-semibold mb-1">Appearance</h3>
-          <p className="text-sm text-[--color-text-muted]">
-            Customize how Mission Control looks
-          </p>
-        </div>
-
-        <ThemeSelector />
-      </div>
-
-      {/* Notifications Section */}
-      <div className="p-6 space-y-4">
-        <div>
-          <h3 className="font-semibold mb-1">Notifications</h3>
-          <p className="text-sm text-[--color-text-muted]">
-            Choose what you want to be notified about
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <NotificationToggle
-            label="Task assigned to me"
-            description="Get notified when a task is assigned to you"
-            checked={notifications.taskAssigned}
-            onChange={(v) => handleNotificationChange("taskAssigned", v)}
-            disabled={isSaving}
-          />
-          <NotificationToggle
-            label="Task completed"
-            description="Get notified when tasks you created are completed"
-            checked={notifications.taskCompleted}
-            onChange={(v) => handleNotificationChange("taskCompleted", v)}
-            disabled={isSaving}
-          />
-          <NotificationToggle
-            label="Mentions"
-            description="Get notified when someone mentions you"
-            checked={notifications.mentions}
-            onChange={(v) => handleNotificationChange("mentions", v)}
-            disabled={isSaving}
-          />
-          <NotificationToggle
-            label="Daily digest"
-            description="Receive a daily summary of activities"
-            checked={notifications.dailyDigest}
-            onChange={(v) => handleNotificationChange("dailyDigest", v)}
-            disabled={isSaving}
-          />
-        </div>
-      </div>
+    <div className="flex bg-bg-muted rounded-lg p-1">
+      <button
+        onClick={() => handleThemeChange("light")}
+        className={cn(
+          "p-2 rounded-md transition-colors",
+          theme === "light" ? "bg-bg-card shadow-sm" : "hover:bg-bg-hover"
+        )}
+        title="Light theme"
+      >
+        <Sun className={cn("w-4 h-4", theme === "light" ? "text-text-primary" : "text-text-muted")} />
+      </button>
+      <button
+        onClick={() => handleThemeChange("dark")}
+        className={cn(
+          "p-2 rounded-md transition-colors",
+          theme === "dark" ? "bg-bg-card shadow-sm" : "hover:bg-bg-hover"
+        )}
+        title="Dark theme"
+      >
+        <Moon className={cn("w-4 h-4", theme === "dark" ? "text-text-primary" : "text-text-muted")} />
+      </button>
+      <button
+        onClick={() => handleThemeChange("system")}
+        className={cn(
+          "p-2 rounded-md transition-colors",
+          theme === "system" ? "bg-bg-card shadow-sm" : "hover:bg-bg-hover"
+        )}
+        title="System theme"
+      >
+        <Monitor className={cn("w-4 h-4", theme === "system" ? "text-text-primary" : "text-text-muted")} />
+      </button>
     </div>
   );
 }
 
-function NotificationToggle({
-  label,
-  description,
-  checked,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label
-      className={`flex items-center justify-between p-3 bg-[--color-bg-main] rounded-lg ${disabled ? "opacity-60" : "cursor-pointer"}`}
-    >
-      <div>
-        <div className="font-medium">{label}</div>
-        <div className="text-sm text-[--color-text-muted]">{description}</div>
-      </div>
-      <button
-        type="button"
-        onClick={() => !disabled && onChange(!checked)}
-        disabled={disabled}
-        className={`w-11 h-6 rounded-full transition-colors relative ${checked ? "bg-blue-600" : "bg-gray-300"} ${disabled ? "cursor-not-allowed" : ""}`}
-      >
-        <div
-          className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`}
-        />
-      </button>
-    </label>
-  );
-}
-
 // ============================================
-// Shared Components
+// Utility Components
 // ============================================
 
-function Field({
-  label,
-  hint,
-  children,
-}: {
+interface FieldProps {
   label: string;
   hint?: string;
-  children: React.ReactNode;
-}) {
+  icon?: ReactNode;
+  children: ReactNode;
+}
+
+function Field({ label, hint, icon, children }: FieldProps) {
   return (
     <div>
-      <label className="block text-sm font-medium mb-1">{label}</label>
+      <label className="flex items-center gap-2 text-sm font-medium text-text-secondary mb-1.5">
+        {icon}
+        {label}
+        {hint && <span className="text-text-muted font-normal">({hint})</span>}
+      </label>
       {children}
-      {hint && <p className="text-xs text-[--color-text-muted] mt-1">{hint}</p>}
     </div>
   );
 }
 
-function Message({
-  message,
-}: {
+interface MessageProps {
   message: { type: "success" | "error"; text: string } | null;
-}) {
+}
+
+function Message({ message }: MessageProps) {
   if (!message) return null;
+
   return (
     <div
-      className={`px-3 py-2 rounded-md text-sm ${
+      className={cn(
+        "px-4 py-3 rounded-lg text-sm",
         message.type === "success"
-          ? "bg-green-50 text-green-700 border border-green-200"
-          : "bg-red-50 text-red-700 border border-red-200"
-      }`}
+          ? "toast toast-success"
+          : "toast toast-error"
+      )}
     >
       {message.text}
     </div>
   );
 }
 
-function RoleBadge({ role }: { role: string }) {
-  const colors: Record<string, string> = {
-    admin: "bg-purple-100 text-purple-700",
-    member: "bg-blue-100 text-blue-700",
-    viewer: "bg-gray-100 text-gray-700",
+interface RoleBadgeProps {
+  role: string;
+}
+
+function RoleBadge({ role }: RoleBadgeProps) {
+  const config: Record<string, { label: string; className: string }> = {
+    admin: { label: "Admin", className: "badge badge-lead" },
+    member: { label: "Member", className: "badge badge-spc" },
+    viewer: { label: "Viewer", className: "badge badge-int" },
   };
-  return (
-    <span
-      className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${colors[role] || colors.viewer}`}
-    >
-      {role}
-    </span>
-  );
+
+  const { label, className } = config[role] || { label: role, className: "badge" };
+
+  return <span className={className}>{label}</span>;
 }
 
 export default SettingsPage;

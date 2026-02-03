@@ -10,7 +10,7 @@ import {
   LoadingInline,
   Skeleton,
   SkeletonText,
-  SkeletonCard,
+  SkeletonTaskCard,
   SkeletonList,
   EmptyState,
   NoTasksEmpty,
@@ -98,10 +98,10 @@ describe("SkeletonText", () => {
   });
 });
 
-describe("SkeletonCard", () => {
+describe("SkeletonTaskCard", () => {
   it("should render card structure", () => {
-    const { container } = render(<SkeletonCard />);
-    const skeletons = container.querySelectorAll(".animate-pulse");
+    const { container } = render(<SkeletonTaskCard />);
+    const skeletons = container.querySelectorAll(".shimmer");
     expect(skeletons.length).toBeGreaterThan(0);
   });
 });

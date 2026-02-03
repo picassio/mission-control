@@ -1059,12 +1059,16 @@ function EmptyColumnState({ status }: { status: string }) {
   };
 
   return (
-    <div className="text-center py-8 px-4 rounded-xl border border-dashed border-[--color-border] bg-[--color-bg-card]/50">
-      <div className="text-[--color-text-muted] mb-3 opacity-60">{config.icon}</div>
-      <div className="text-sm font-semibold text-[--color-text-secondary] mb-1">
+    <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border bg-bg-card/50 transition-colors hover:border-base-500">
+      <div className="w-12 h-12 rounded-xl bg-bg-muted flex items-center justify-center mx-auto mb-3 text-text-muted">
+        {config.icon}
+      </div>
+      <div className="text-sm font-semibold text-text-secondary mb-1">
         {config.title}
       </div>
-      <div className="text-xs text-[--color-text-muted]">{config.hint}</div>
+      <div className="text-xs text-text-muted max-w-[150px] mx-auto">
+        {config.hint}
+      </div>
     </div>
   );
 }
