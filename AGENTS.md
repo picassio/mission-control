@@ -227,9 +227,124 @@ bun run docker:run
 ### CSS/Styling
 - **Tailwind CSS v4** with CSS variables for theming
 - **CSS custom properties** for colors, spacing, typography
-- **Dark theme** is default; light theme via `.dark` class removal
+- **Dark theme** is default (TimeFlow-inspired "Warm Industrial" aesthetic)
 - **Mobile-first** responsive design
 - **Accessibility**: Focus visible styles, reduced motion support
+
+## UI Design System
+
+The UI follows a clean, modern dark theme inspired by TimeFlow. When creating or modifying components, follow these patterns:
+
+### Color Palette (base scale)
+```
+bg-base-950  - Main background (#0a0a0a)
+bg-base-900  - Card/section background (#171717)
+bg-base-800  - Hover states, inputs (#262626)
+bg-base-700  - Borders on hover, dividers (#404040)
+text-base-100 - Primary text (white)
+text-base-400 - Secondary text
+text-base-500 - Muted/placeholder text
+accent-500   - Primary accent (interactive elements)
+```
+
+### Semantic Colors
+| Purpose | Color | Example |
+|---------|-------|---------|
+| Success/Online | `emerald-400/500` | Status dots, success messages |
+| Warning/Standby | `amber-400/500` | Alerts, pending states |
+| Error/Danger | `rose-400/500` | Delete buttons, errors |
+| Info/Active | `blue-400/500` | Links, info badges |
+| Purple/Agent | `purple-400/500` | Agent badges, special states |
+
+### Component Patterns
+
+**Cards**
+```tsx
+<div className="bg-base-900 rounded-xl border border-base-800 p-6">
+```
+
+**Buttons**
+```tsx
+// Primary
+<button className="px-4 py-2 bg-accent-500 hover:bg-accent-600 text-base-950 font-medium rounded-lg">
+
+// Secondary
+<button className="px-4 py-2 bg-base-800 hover:bg-base-700 border border-base-700 text-base-300 rounded-lg">
+
+// Danger
+<button className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg">
+```
+
+**Inputs**
+```tsx
+<input className="w-full px-3 py-2 bg-base-800 border border-base-700 rounded-lg text-base-100 placeholder-base-500 focus:outline-none focus:ring-2 focus:ring-accent-500/50 focus:border-accent-500" />
+```
+
+**Dropdowns**
+```tsx
+<div className="bg-base-800 border border-base-700 rounded-xl shadow-xl p-1.5">
+  <button className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-base-700/50">
+    <span>{label}</span>
+    {isSelected && <Check className="w-4 h-4 text-accent-500" />}
+  </button>
+</div>
+```
+
+**Status Indicators**
+```tsx
+// Dot + label
+<div className="flex items-center gap-1.5">
+  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+  <span className="text-xs text-emerald-400">Online</span>
+</div>
+
+// Badge
+<span className="px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/10 text-emerald-400">
+  Active
+</span>
+```
+
+**Section Headers**
+```tsx
+<div className="flex items-center gap-2 mb-4">
+  <Clock className="w-5 h-5 text-accent-500" />
+  <h2 className="text-lg font-semibold text-base-100">Section Title</h2>
+</div>
+```
+
+**Page Headers**
+```tsx
+<div className="flex items-center gap-3 mb-2">
+  <div className="p-2 rounded-lg bg-accent-500/10">
+    <Settings className="w-6 h-6 text-accent-500" />
+  </div>
+  <h1 className="text-2xl sm:text-3xl font-bold text-base-100">Page Title</h1>
+</div>
+<p className="text-base-400">Page description text.</p>
+```
+
+### Icons (Lucide React)
+- Inline: `w-4 h-4`
+- Section headers: `w-5 h-5`
+- Page headers: `w-6 h-6`
+- With colored background: `<div className="p-2 rounded-lg bg-{color}-500/10"><Icon className="w-5 h-5 text-{color}-500" /></div>`
+
+### Spacing Standards
+- **Padding**: `p-4` (compact), `p-6` (spacious)
+- **Gaps**: `gap-2` (tight), `gap-4` (normal), `gap-6` (between sections)
+- **Margins**: `mb-2` (tight), `mb-4` (normal), `mb-6` (sections)
+
+### Border Radius
+- Inputs/buttons: `rounded-lg`
+- Cards/dropdowns: `rounded-xl`
+- Page modals: `rounded-2xl`
+- Avatars/dots: `rounded-full`
+
+### Animations
+- Transitions: `transition-colors`, `transition-all`
+- Loading spinners: `animate-spin`
+- Pulse for active: `animate-pulse`
+- Dropdown entry: `animate-in fade-in slide-in-from-top-2`
 
 ## Testing Instructions
 
