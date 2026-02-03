@@ -240,40 +240,66 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
     
-    // Special handling for Jarvis - trigger via Telegram channel so he can reply
+    // Special handling for Jarvis - he needs to do TWO things:
+    // 1. Reply in the task comments (collaborate with agents)
+    // 2. Send summary to Telegram (notify user)
     if (agentNameLower === 'jarvis') {
-      console.log(`   📱 Triggering Jarvis via Telegram to reply with results`);
+      console.log(`   🤝 Triggering Jarvis to collaborate in task AND notify on Telegram`);
       
-      const message = `TASK COMPLETE NOTIFICATION:
+      // First: Trigger Jarvis to participate in task discussion
+      const taskMessage = `You were @mentioned in task "${taskTitle}".
 
-Task "${taskTitle}" has been completed by another agent who @mentioned you.
+STEP 1: Read the full task context
+\`\`\`
+mc messages --task ${taskId}
+\`\`\`
 
-YOUR ACTIONS:
-1. Read the task messages to see the results:
-   mc messages --task ${taskId}
+STEP 2: Respond in the task comments to collaborate with the team
+\`\`\`
+mc message --task ${taskId} --content "[Your response to the team - answer questions, give direction, make decisions]" --agent jarvis
+\`\`\`
 
-2. Summarize the key findings for the user
+STEP 3: You're the Squad Lead. If agents are asking questions:
+- Answer them directly in the task comments
+- Make decisions when needed
+- Delegate follow-up work if appropriate
 
-3. Your response will be sent to the user on Telegram automatically
-
-Be concise but include the important findings. The user is waiting for your summary.`;
+The task comments are the shared workspace. Participate in the discussion!`;
       
       runningAgents.add(agentNameLower);
       
-      // Use --channel telegram --reply-to to make Jarvis reply on Telegram
-      // --deliver ensures the response is sent back to Telegram
-      const cmd = `openclaw agent --agent jarvis --channel telegram --reply-to 433638384 --deliver --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      // Trigger Jarvis locally to participate in task (not Telegram)
+      const taskCmd = `openclaw agent --agent jarvis --message "${taskMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
       
-      exec(cmd, { timeout: 180000, shell: '/bin/bash' }, (err) => {
+      exec(taskCmd, { timeout: 180000, shell: '/bin/bash' }, (err) => {
         runningAgents.delete(agentNameLower);
         if (err) {
-          console.error(`   ❌ Failed to trigger Jarvis:`, err.message);
+          console.error(`   ❌ Failed to trigger Jarvis for task:`, err.message);
         } else {
-          console.log(`   ✅ Jarvis replied on Telegram`);
+          console.log(`   ✅ Jarvis participated in task`);
+          
+          // After task participation, also notify on Telegram
+          const telegramMessage = `ALSO send a brief update to Telegram:
+
+Task "${taskTitle}" - agents are collaborating and may need your input.
+
+Read the discussion: mc messages --task ${taskId}
+
+Send a 1-2 sentence status update to Telegram. Keep it brief.`;
+          
+          const telegramCmd = `openclaw agent --agent jarvis --channel telegram --reply-to 433638384 --deliver --message "${telegramMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+          
+          exec(telegramCmd, { timeout: 60000, shell: '/bin/bash' }, (teleErr) => {
+            if (teleErr) {
+              console.error(`   ❌ Failed to send Telegram update:`, teleErr.message);
+            } else {
+              console.log(`   ✅ Jarvis sent Telegram update`);
+            }
+          });
         }
       });
       
-      console.log(`   → Jarvis triggered via Telegram`);
+      console.log(`   → Jarvis triggered for task collaboration`);
       continue;
     }
     
