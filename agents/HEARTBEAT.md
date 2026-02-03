@@ -68,16 +68,21 @@ mc activity --limit 5
 5. **Provide updates**: `"Made progress on step 1, moving to step 2"`
 6. **Delegate subtasks**: Create new tasks and assign to the right agent
 
-### Agent Specialties (who to @mention):
+### Agent Specialties & Skills (who to @mention):
 
-Run `mc agents` to see all team members and their specialties:
+Run `mc agents` to see all team members:
 
 ```bash
-mc agents
+mc agents              # Quick overview with skills icons
+mc agents --verbose    # Detailed view with full skill names
+mc skills              # List all available skills
 ```
 
-This shows a live list of all agents, their roles, specialties, and online status.
-Pick the right agent to @mention based on their expertise!
+This shows:
+- **Specialties**: What they're good at (soft skills)
+- **Skills**: What tools/capabilities they have (hard skills)
+
+Pick the right agent based on both their expertise AND their skills!
 
 ### Comment Etiquette:
 
