@@ -19,10 +19,16 @@ import {
   SignalLow,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Search,
   Filter,
   X
 } from "lucide-react";
+
+// Pagination configuration
+const COLUMN_PAGE_SIZE = 10; // Initial items to show
+const PAGINATION_THRESHOLD = 12; // Show pagination if more than this
 
 interface MissionQueueProps {
   onTaskSelect: (taskId: string) => void;
@@ -410,6 +416,7 @@ function ArchivedColumn({
   isLoading,
 }: ArchivedColumnProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
   const config = COLUMN_CONFIG.archived;
   
   // Don't show if no archived tasks and not loading
@@ -419,6 +426,12 @@ function ArchivedColumn({
 
   // Calculate fill percentage based on task count (max at 20 tasks)
   const fillPercent = Math.min(tasks.length / 20, 1) * 100;
+  
+  // Pagination
+  const needsPagination = tasks.length > PAGINATION_THRESHOLD;
+  const visibleTasks = needsPagination ? tasks.slice(0, visibleCount) : tasks;
+  const hiddenCount = tasks.length - visibleCount;
+  const hasMore = needsPagination && visibleCount < tasks.length;
 
   return (
     <div
@@ -481,19 +494,38 @@ function ArchivedColumn({
               <div className="shimmer h-20 rounded-xl" />
             </>
           ) : (
-            tasks.map((task, index) => (
-              <div 
-                key={task.id}
-                className="animate-fade-in"
-                style={{ animationDelay: `${index * 0.03}s` }}
-              >
-                <ArchivedTaskCard
-                  task={task}
-                  agents={agents}
-                  onClick={() => onTaskSelect(task.id)}
-                />
-              </div>
-            ))
+            <>
+              {visibleTasks.map((task, index) => (
+                <div 
+                  key={task.id}
+                  className="animate-fade-in"
+                  style={{ animationDelay: `${index * 0.03}s` }}
+                >
+                  <ArchivedTaskCard
+                    task={task}
+                    agents={agents}
+                    onClick={() => onTaskSelect(task.id)}
+                  />
+                </div>
+              ))}
+              
+              {/* Load More button for archived */}
+              {hasMore && (
+                <button
+                  onClick={() => setVisibleCount(prev => Math.min(prev + COLUMN_PAGE_SIZE, tasks.length))}
+                  className={cn(
+                    "w-full py-2.5 px-3 rounded-lg text-xs font-bold",
+                    "flex items-center justify-center gap-2",
+                    "bg-base-800/50 text-base-400 border border-dashed border-base-700",
+                    "hover:bg-base-800 hover:text-base-200 hover:border-base-600",
+                    "transition-all"
+                  )}
+                >
+                  <ChevronDown className="w-4 h-4" />
+                  Load more ({hiddenCount} remaining)
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
@@ -586,6 +618,14 @@ function KanbanColumn({
   selectedTaskIds,
   onToggleSelection,
 }: KanbanColumnProps) {
+  // Pagination state - how many items to show
+  const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
+  
+  // Reset visible count when tasks change significantly (e.g., filter applied)
+  useEffect(() => {
+    setVisibleCount(COLUMN_PAGE_SIZE);
+  }, [tasks.length > PAGINATION_THRESHOLD ? 'paginated' : 'all']);
+
   const colorConfig: Record<string, { bg: string; text: string; border: string; glow: string }> = {
     gray: { 
       bg: "bg-base-700/50", 
@@ -626,6 +666,21 @@ function KanbanColumn({
   };
 
   const colors = colorConfig[config.color] || colorConfig.gray;
+  
+  // Determine if pagination is needed
+  const needsPagination = tasks.length > PAGINATION_THRESHOLD;
+  const visibleTasks = needsPagination ? tasks.slice(0, visibleCount) : tasks;
+  const hiddenCount = tasks.length - visibleCount;
+  const hasMore = needsPagination && visibleCount < tasks.length;
+  const isExpanded = visibleCount >= tasks.length;
+
+  const handleLoadMore = () => {
+    setVisibleCount(prev => Math.min(prev + COLUMN_PAGE_SIZE, tasks.length));
+  };
+
+  const handleShowLess = () => {
+    setVisibleCount(COLUMN_PAGE_SIZE);
+  };
 
   return (
     <div
@@ -672,17 +727,54 @@ function KanbanColumn({
           // Empty state with helpful message
           <EmptyColumnState status={status} />
         ) : (
-          // Task cards
-          tasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              agents={agents}
-              onClick={() => onTaskSelect(task.id)}
-              isSelected={selectedTaskIds.has(task.id)}
-              onToggleSelection={onToggleSelection}
-            />
-          ))
+          <>
+            {/* Task cards - only show visible ones */}
+            {visibleTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                agents={agents}
+                onClick={() => onTaskSelect(task.id)}
+                isSelected={selectedTaskIds.has(task.id)}
+                onToggleSelection={onToggleSelection}
+              />
+            ))}
+            
+            {/* Load More / Show Less buttons */}
+            {needsPagination && (
+              <div className="pt-2 space-y-2">
+                {hasMore && (
+                  <button
+                    onClick={handleLoadMore}
+                    className={cn(
+                      "w-full py-2.5 px-3 rounded-lg text-xs font-bold",
+                      "flex items-center justify-center gap-2",
+                      "bg-base-800/50 text-base-400 border border-dashed border-base-700",
+                      "hover:bg-base-800 hover:text-base-200 hover:border-base-600",
+                      "transition-all"
+                    )}
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                    Load more ({hiddenCount} remaining)
+                  </button>
+                )}
+                {isExpanded && tasks.length > COLUMN_PAGE_SIZE && (
+                  <button
+                    onClick={handleShowLess}
+                    className={cn(
+                      "w-full py-2 px-3 rounded-lg text-xs font-medium",
+                      "flex items-center justify-center gap-2",
+                      "text-base-500 hover:text-base-300",
+                      "transition-all"
+                    )}
+                  >
+                    <ChevronUp className="w-3 h-3" />
+                    Show less
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

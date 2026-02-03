@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useLiveFeed, useAgents } from "../hooks";
 import { formatTime } from "../lib/utils";
+import { cn } from "../lib/utils";
 import { 
   FileText, 
   CheckCircle2, 
@@ -20,7 +21,9 @@ import {
   LogOut,
   Activity,
   Zap,
-  Clock
+  Clock,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 
 // Activity type icons with Lucide
@@ -39,11 +42,14 @@ const ACTIVITY_ICONS: Record<string, React.ReactNode> = {
   user_logout: <LogOut className="w-4 h-4" />,
 };
 
-const FEED_LIMIT = 30;
+const FEED_LIMIT = 50; // Fetch more, paginate display
+const FEED_PAGE_SIZE = 15; // Show 15 at a time
+const FEED_PAGINATION_THRESHOLD = 20; // Show pagination if > 20 items
 const MAX_VISIBLE_FILTERS = 6;
 
 export function LiveFeed() {
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
 
   const { feed, loading } = useLiveFeed(FEED_LIMIT);
   const { data: agents } = useAgents();
@@ -55,6 +61,13 @@ export function LiveFeed() {
       ? feed.filter((a) => a.actor?.name === selectedAgent)
       : feed;
 
+  // Pagination
+  const needsPagination = filteredFeed.length > FEED_PAGINATION_THRESHOLD;
+  const visibleFeed = needsPagination ? filteredFeed.slice(0, visibleCount) : filteredFeed;
+  const hiddenCount = filteredFeed.length - visibleCount;
+  const hasMore = needsPagination && visibleCount < filteredFeed.length;
+  const isExpanded = visibleCount >= filteredFeed.length;
+
   return (
     <div
       className="bg-base-900 flex flex-col h-full border-l border-base-800 relative"
@@ -65,7 +78,10 @@ export function LiveFeed() {
         count={filteredFeed.length}
         agentFilters={agentFilters}
         selectedAgent={selectedAgent}
-        onAgentSelect={setSelectedAgent}
+        onAgentSelect={(agent) => {
+          setSelectedAgent(agent);
+          setVisibleCount(FEED_PAGE_SIZE); // Reset pagination on filter change
+        }}
       />
 
       {/* Feed Items */}
@@ -85,18 +101,55 @@ export function LiveFeed() {
             </div>
           </div>
         ) : (
-          filteredFeed.map((activity, index) => (
-            <div
-              key={activity.id}
-              className="animate-fade-in opacity-0"
-              style={{
-                animationDelay: `${index * 0.02}s`,
-                animationFillMode: "forwards",
-              }}
-            >
-              <FeedItem activity={activity} />
-            </div>
-          ))
+          <>
+            {visibleFeed.map((activity, index) => (
+              <div
+                key={activity.id}
+                className="animate-fade-in opacity-0"
+                style={{
+                  animationDelay: `${index * 0.02}s`,
+                  animationFillMode: "forwards",
+                }}
+              >
+                <FeedItem activity={activity} />
+              </div>
+            ))}
+            
+            {/* Load More / Show Less */}
+            {needsPagination && (
+              <div className="pt-3 space-y-2">
+                {hasMore && (
+                  <button
+                    onClick={() => setVisibleCount(prev => Math.min(prev + FEED_PAGE_SIZE, filteredFeed.length))}
+                    className={cn(
+                      "w-full py-2 px-3 rounded-lg text-xs font-bold",
+                      "flex items-center justify-center gap-2",
+                      "bg-base-800/50 text-base-400 border border-dashed border-base-700",
+                      "hover:bg-base-800 hover:text-base-200 hover:border-base-600",
+                      "transition-all"
+                    )}
+                  >
+                    <ChevronDown className="w-3 h-3" />
+                    Load more ({hiddenCount})
+                  </button>
+                )}
+                {isExpanded && filteredFeed.length > FEED_PAGE_SIZE && (
+                  <button
+                    onClick={() => setVisibleCount(FEED_PAGE_SIZE)}
+                    className={cn(
+                      "w-full py-1.5 px-3 rounded-lg text-xs font-medium",
+                      "flex items-center justify-center gap-1",
+                      "text-base-500 hover:text-base-300",
+                      "transition-all"
+                    )}
+                  >
+                    <ChevronUp className="w-3 h-3" />
+                    Show less
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
