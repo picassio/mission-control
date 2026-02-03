@@ -2,10 +2,11 @@
  * MarkdownViewer - Renders markdown content with syntax highlighting
  * 
  * Used for rendering comments that may contain markdown formatting
- * such as code blocks, lists, links, etc.
+ * such as code blocks, lists, links, tables, etc.
  */
 
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { cn } from "../lib/utils";
 
 interface MarkdownViewerProps {
@@ -27,10 +28,11 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
     );
   }
 
-  // Render markdown
+  // Render markdown with GFM (GitHub Flavored Markdown) support
   return (
     <div className={cn("markdown-content", className)}>
       <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
         components={{
           // Headings
           h1: ({ children }) => (
@@ -71,6 +73,40 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
             <li className="text-base-300">{children}</li>
           ),
           
+          // Tables (GFM)
+          table: ({ children }) => (
+            <div className="overflow-x-auto my-3">
+              <table className="min-w-full border-collapse text-sm">
+                {children}
+              </table>
+            </div>
+          ),
+          thead: ({ children }) => (
+            <thead className="bg-base-800 border-b border-base-700">
+              {children}
+            </thead>
+          ),
+          tbody: ({ children }) => (
+            <tbody className="divide-y divide-base-800">
+              {children}
+            </tbody>
+          ),
+          tr: ({ children }) => (
+            <tr className="hover:bg-base-800/50 transition-colors">
+              {children}
+            </tr>
+          ),
+          th: ({ children }) => (
+            <th className="px-3 py-2 text-left text-xs font-semibold text-base-200 uppercase tracking-wider">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="px-3 py-2 text-base-300 whitespace-nowrap">
+              {children}
+            </td>
+          ),
+          
           // Code
           code: ({ className, children, ...props }) => {
             const isInline = !className;
@@ -85,7 +121,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
             return (
               <code
                 className={cn(
-                  "block p-3 bg-base-800 rounded-lg text-[13px] font-mono overflow-x-auto",
+                  "block p-3 bg-base-800 rounded-lg text-[13px] font-mono overflow-x-auto text-base-200",
                   className
                 )}
                 {...props}
@@ -130,9 +166,19 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
             <em className="italic text-base-300">{children}</em>
           ),
           
-          // Strikethrough
+          // Strikethrough (GFM)
           del: ({ children }) => (
             <del className="line-through text-base-500">{children}</del>
+          ),
+          
+          // Task lists (GFM)
+          input: ({ checked }) => (
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled
+              className="mr-2 rounded border-base-600 bg-base-800 text-accent-500"
+            />
           ),
         }}
       >
