@@ -36,7 +36,7 @@ export function SwipeableTaskCard({
   const toast = useToast();
 
   const assignee =
-    task.assignee_ids.length > 0
+    task.assignee_ids && task.assignee_ids.length > 0
       ? agents.find((a) => a.id === task.assignee_ids[0])
       : null;
 

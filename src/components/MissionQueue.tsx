@@ -2,9 +2,10 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents, useTasks, useIsTouchDevice } from "../hooks";
 import { BulkActions } from "./BulkActions";
 import { SwipeableTaskCard } from "./SwipeableTaskCard";
+import { TaskCard } from "./TaskCard";
 import { cn } from "../lib/utils";
 import { formatRelativeTime } from "../lib/formatters";
-import type { Task, Agent, TaskPriority, TaskStatus } from "../lib/database.types";
+import type { Task, Agent, TaskPriority } from "../lib/database.types";
 import { 
   Inbox, 
   UserCheck, 
@@ -16,7 +17,6 @@ import {
   SignalHigh,
   SignalMedium,
   SignalLow,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -51,94 +51,6 @@ const VISIBLE_STATUSES = [
 ] as const;
 
 // Priority configuration with Lucide icons
-const PRIORITY_CONFIG: Record<TaskPriority, { 
-  label: string; 
-  icon: React.ReactNode; 
-  color: string;
-  bgColor: string;
-  borderColor: string;
-}> = {
-  urgent: { 
-    label: "Urgent", 
-    icon: <AlertTriangle className="w-3 h-3" />, 
-    color: "#ef4444",
-    bgColor: "rgba(239, 68, 68, 0.1)",
-    borderColor: "rgba(239, 68, 68, 0.3)"
-  },
-  high: { 
-    label: "High", 
-    icon: <SignalHigh className="w-3 h-3" />, 
-    color: "#f59e0b",
-    bgColor: "rgba(245, 158, 11, 0.1)",
-    borderColor: "rgba(245, 158, 11, 0.3)"
-  },
-  medium: { 
-    label: "Medium", 
-    icon: <SignalMedium className="w-3 h-3" />, 
-    color: "#6366f1",
-    bgColor: "rgba(99, 102, 241, 0.1)",
-    borderColor: "rgba(99, 102, 241, 0.3)"
-  },
-  low: { 
-    label: "Low", 
-    icon: <SignalLow className="w-3 h-3" />, 
-    color: "#6b7280",
-    bgColor: "rgba(107, 114, 128, 0.1)",
-    borderColor: "rgba(107, 114, 128, 0.3)"
-  },
-};
-
-// Status configuration with Lucide icons
-const STATUS_CONFIG: Record<TaskStatus, {
-  label: string;
-  color: string;
-  bgColor: string;
-  icon: React.ReactNode;
-}> = {
-  inbox: { 
-    label: "Inbox", 
-    color: "#6b7280", 
-    bgColor: "rgba(107, 114, 128, 0.15)",
-    icon: <Inbox className="w-3 h-3" />
-  },
-  assigned: { 
-    label: "Assigned", 
-    color: "#f59e0b", 
-    bgColor: "rgba(245, 158, 11, 0.15)",
-    icon: <UserCheck className="w-3 h-3" />
-  },
-  in_progress: { 
-    label: "In Progress", 
-    color: "#3b82f6", 
-    bgColor: "rgba(59, 130, 246, 0.15)",
-    icon: <Zap className="w-3 h-3" />
-  },
-  review: { 
-    label: "Review", 
-    color: "#a855f7", 
-    bgColor: "rgba(168, 85, 247, 0.15)",
-    icon: <Eye className="w-3 h-3" />
-  },
-  done: { 
-    label: "Done", 
-    color: "#10b981", 
-    bgColor: "rgba(16, 185, 129, 0.15)",
-    icon: <CheckCircle2 className="w-3 h-3" />
-  },
-  blocked: { 
-    label: "Blocked", 
-    color: "#ef4444", 
-    bgColor: "rgba(239, 68, 68, 0.15)",
-    icon: <AlertCircle className="w-3 h-3" />
-  },
-  archived: {
-    label: "Archived",
-    color: "#64748b",
-    bgColor: "rgba(100, 116, 139, 0.15)",
-    icon: <Archive className="w-3 h-3" />
-  },
-};
-
 export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
   const {
     data: kanban,
@@ -223,7 +135,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       // Assignee filter
       if (
         assigneeFilter !== "all" &&
-        !task.assignee_ids.includes(assigneeFilter)
+        !(task.assignee_ids || []).includes(assigneeFilter)
       )
         return false;
 
@@ -617,7 +529,7 @@ function ArchivedTaskCard({
   agents: Agent[];
   onClick: () => void;
 }) {
-  const assignees = task.assignee_ids
+  const assignees = (task.assignee_ids || [])
     .map((id) => agents.find((a) => a.id === id))
     .filter(Boolean);
 
@@ -794,225 +706,6 @@ function KanbanColumn({
       </div>
     </div>
   );
-}
-
-interface TaskCardProps {
-  task: Task;
-  agents: Agent[];
-  onClick: () => void;
-  isSelected?: boolean;
-  onToggleSelection?: (taskId: string, event: React.MouseEvent) => void;
-}
-
-function TaskCard({
-  task,
-  agents,
-  onClick,
-  isSelected,
-  onToggleSelection,
-}: TaskCardProps) {
-  const getAgentInfo = (agentId: string) => {
-    const agent = agents.find((a) => a.id === agentId);
-    return agent
-      ? { name: agent.name?.toUpperCase(), emoji: agent.avatar_emoji }
-      : null;
-  };
-
-  const formatTag = (tag: string) => {
-    return tag.split("-").join(" ").toUpperCase();
-  };
-
-  const assignees = task.assignee_ids
-    .map((id) => getAgentInfo(id))
-    .filter(Boolean) as { name: string; emoji: string }[];
-
-  const priorityConfig = PRIORITY_CONFIG[task.priority];
-  const statusConfig = STATUS_CONFIG[task.status];
-
-  const isOverdue =
-    task.due_date &&
-    new Date(task.due_date).getTime() < Date.now() &&
-    task.status !== "done";
-
-  const handleTaskClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onClick();
-  };
-
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={handleTaskClick}
-      onKeyDown={(e) => e.key === "Enter" && onClick()}
-      className={`task-card cursor-pointer group relative overflow-hidden ${
-        isSelected
-          ? "ring-2 ring-[--color-accent-primary] bg-[--color-accent-primary]/5"
-          : ""
-      }`}
-      style={{
-        borderLeftWidth: "3px",
-        borderLeftColor: priorityConfig.color,
-      }}
-      aria-label={`View task: ${task.title}`}
-    >
-      {/* Priority glow effect on hover */}
-      <div 
-        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
-        style={{
-          background: `linear-gradient(135deg, ${priorityConfig.bgColor} 0%, transparent 50%)`
-        }}
-      />
-
-      {/* Selection checkbox */}
-      {onToggleSelection && (
-        <button
-          onClick={(e) => onToggleSelection(task.id, e)}
-          className={`absolute top-3 right-3 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all z-10 ${
-            isSelected
-              ? "bg-[--color-accent-primary] border-[--color-accent-primary]"
-              : "border-[--color-border] hover:border-[--color-accent-primary] opacity-0 group-hover:opacity-100"
-          }`}
-          aria-label={isSelected ? "Deselect task" : "Select task"}
-        >
-          {isSelected && (
-            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-            </svg>
-          )}
-        </button>
-      )}
-
-      {/* Header: Priority + Status */}
-      <div className="flex items-center justify-between gap-2 mb-3 pr-8">
-        <span 
-          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider"
-          style={{
-            backgroundColor: priorityConfig.bgColor,
-            color: priorityConfig.color,
-            border: `1px solid ${priorityConfig.borderColor}`
-          }}
-        >
-          {priorityConfig.icon}
-          <span className="hidden sm:inline">{priorityConfig.label}</span>
-        </span>
-        
-        <span 
-          className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
-          style={{
-            backgroundColor: statusConfig.bgColor,
-            color: statusConfig.color
-          }}
-        >
-          {statusConfig.icon}
-          {statusConfig.label}
-        </span>
-      </div>
-
-      {/* Title */}
-      <h3 className="text-[13px] font-semibold text-[--color-text-primary] leading-snug mb-3 pr-6 group-hover:text-[--color-accent-primary] transition-colors">
-        {task.title}
-      </h3>
-
-      {/* Tags */}
-      {task.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {task.tags.slice(0, 2).map((tag, index) => (
-            <span 
-              key={tag} 
-              className="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider"
-              style={{
-                backgroundColor: index === 0 ? "var(--color-tag-blue-bg)" : "var(--color-tag-gray-bg)",
-                color: index === 0 ? "var(--color-tag-blue-text)" : "var(--color-tag-gray-text)"
-              }}
-            >
-              {formatTag(tag)}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Divider */}
-      <div 
-        className="h-px mb-3"
-        style={{
-          background: `linear-gradient(90deg, ${priorityConfig.color}30, var(--color-border) 50%, transparent)`
-        }}
-      />
-
-      {/* Footer: Assignees & Status */}
-      <div className="flex items-center justify-between">
-        {/* Assignees */}
-        <div className="flex items-center">
-          {assignees.length > 0 ? (
-            <div className="flex -space-x-1.5">
-              {assignees.slice(0, 3).map((assignee, index) => (
-                <div
-                  key={index}
-                  className="w-6 h-6 flex items-center justify-center text-sm rounded-full border-2 border-[--color-bg-card] bg-[--color-bg-muted] shadow-sm"
-                  style={{ zIndex: 3 - index }}
-                  title={assignee.name}
-                >
-                  {assignee.emoji}
-                </div>
-              ))}
-              {assignees.length > 3 && (
-                <div className="w-6 h-6 bg-[--color-bg-muted] border-2 border-[--color-bg-card] rounded-full flex items-center justify-center text-[9px] font-bold text-[--color-text-muted]">
-                  +{assignees.length - 3}
-                </div>
-              )}
-            </div>
-          ) : (
-            <span className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-wider">
-              Unassigned
-            </span>
-          )}
-        </div>
-
-        {/* Due date / Overdue */}
-        <div className="flex items-center gap-2">
-          {isOverdue && (
-            <span 
-              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider"
-              style={{
-                backgroundColor: "rgba(239, 68, 68, 0.15)",
-                color: "#ef4444"
-              }}
-            >
-              <AlertTriangle className="w-3 h-3" />
-              Overdue
-            </span>
-          )}
-          {task.due_date && !isOverdue && task.status !== "done" && (
-            <span 
-              className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-md"
-              style={{
-                backgroundColor: "var(--color-bg-muted)",
-                color: "var(--color-text-muted)"
-              }}
-            >
-              <Calendar className="w-3 h-3" />
-              {formatDueDate(new Date(task.due_date).getTime())}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function formatDueDate(timestamp: number): string {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diffDays = Math.ceil(
-    (date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-  );
-
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Tomorrow";
-  if (diffDays > 0 && diffDays <= 7) return `${diffDays}d`;
-
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 const EMPTY_STATE_CONFIG: Record<
