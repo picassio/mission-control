@@ -331,7 +331,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   }
 
   const assignees =
-    agents?.filter((a) => taskDetails.assignee_ids.includes(a.id)) || [];
+    agents?.filter((a) => (taskDetails.assignee_ids || []).includes(a.id)) || [];
   const statusConfig = STATUS_CONFIG[taskDetails.status] || STATUS_CONFIG.inbox;
   const priorityConfig =
     PRIORITY_CONFIG[taskDetails.priority] || PRIORITY_CONFIG.medium;
@@ -659,7 +659,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             </section>
 
             {/* Tags */}
-            {taskDetails.tags.length > 0 && (
+            {taskDetails.tags && taskDetails.tags.length > 0 && (
               <section>
                 <SectionHeader
                   icon={<Tag className="w-4 h-4" />}
