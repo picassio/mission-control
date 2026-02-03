@@ -179,4 +179,20 @@ export const agentSyncApi = {
   async syncSkills(): Promise<SkillsSyncResult> {
     return fetchApi<SkillsSyncResult>("/api/skills/sync");
   },
+
+  /**
+   * Sync agent skills to OpenClaw and regenerate SOUL.md
+   * Call this after updating an agent's skills in the database
+   */
+  async syncAgentSkills(agentName: string): Promise<{
+    success: boolean;
+    updated: number;
+    soulGenerated: number;
+    error?: string;
+  }> {
+    return fetchApi("/api/skills/assign", {
+      method: "POST",
+      body: JSON.stringify({ agent_name: agentName }),
+    });
+  },
 };

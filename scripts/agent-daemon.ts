@@ -87,7 +87,7 @@ function markTriggered(taskId: string, agentId: string) {
 }
 
 // Trigger specific agent with a direct message
-async function triggerAgent(agentName: string, taskId: string, taskTitle: string): Promise<void> {
+async function triggerAgent(agentName: string, taskId: string, taskTitle: string, taskDescription?: string, creatorName?: string): Promise<void> {
   const agentId = agentName.toLowerCase();
   
   // Mark as running
@@ -96,16 +96,84 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   console.log(`\n🔔 Triggering ${agentName} for task: ${taskTitle}`);
   
   try {
-    const message = `You have a new task assigned. Work on it now:
-1. mc task ${taskId} --status in_progress
-2. Do the work described in the task
-3. mc message --task ${taskId} --content "Your results here" --agent ${agentId}
-4. mc task ${taskId} --status done`;
+    // More explicit, action-oriented message
+    const desc = taskDescription ? taskDescription.substring(0, 500) : taskTitle;
+    const creatorMention = creatorName ? `@${creatorName}` : "the task creator";
+    
+    const message = `TASK ASSIGNED: "${taskTitle}"
 
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, ' ')}" --local`;
+You have been assigned this task. The task board is your PERSISTENT CONTEXT.
+Comments are the shared memory - read them before working!
+
+═══════════════════════════════════════════════════════════
+STEP 1: READ FULL CONTEXT (Task + All Comments)
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+Read ALL messages carefully! Other agents may have:
+- Started work you should continue
+- Posted findings you should build on
+- Asked questions you should answer
+- Provided context that affects your approach
+
+═══════════════════════════════════════════════════════════
+STEP 2: Mark In Progress
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId} --status in_progress --agent ${agentId}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: Do The Work
+═══════════════════════════════════════════════════════════
+Task: ${desc}
+
+Build on any previous work found in the comments!
+
+═══════════════════════════════════════════════════════════
+STEP 4: Post Results (This becomes context for future work!)
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc message --task ${taskId} --content "## [Your Work Title]
+
+### Context
+[What previous comments/work did you build on?]
+
+### Findings
+[Detailed findings with file paths, line numbers, code]
+
+### Recommendations
+[Prioritized action items]
+
+### Next Steps
+[What should happen next? Who should pick this up?]
+
+${creatorMention} - Work complete!" --agent ${agentId}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 5: Mark Done
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId} --status done --agent ${agentId}
+\`\`\`
+
+⚠️ IMPORTANT:
+- READ the existing comments FIRST - they are your context!
+- Your comment becomes PERSISTENT MEMORY for future agents
+- Include "Next Steps" so others know how to continue
+- @mention ${creatorMention} so they're notified
+
+START NOW by reading the task and messages.`;
+
+    // Use gateway (not --local) for better reliability
+    const cmd = `openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
     
     exec(cmd, { 
-      timeout: 120000,
+      timeout: 180000, // 3 minutes
       shell: '/bin/bash'
     }, (err) => {
       // Remove from running set when done
@@ -125,11 +193,20 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   }
 }
 
-async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTitle: string, taskStatus: string) {
+async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTitle: string, taskStatus: string, taskDescription?: string, agentCreatorId?: string) {
   // Only trigger for 'assigned' status, not 'done' or 'in_progress'
   if (taskStatus !== 'assigned' && taskStatus !== 'inbox') {
     console.log(`   ⏭️ Task status is '${taskStatus}', skipping trigger`);
     return;
+  }
+  
+  // Get creator name if we have the ID
+  let creatorName: string | undefined;
+  if (agentCreatorId) {
+    const creator = agents.get(agentCreatorId);
+    if (creator) {
+      creatorName = creator.name;
+    }
   }
   
   for (const agentId of assigneeIds) {
@@ -145,7 +222,7 @@ async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTit
     }
     
     markTriggered(taskId, agentId);
-    await triggerAgent(agent.name, taskId, taskTitle);
+    await triggerAgent(agent.name, taskId, taskTitle, taskDescription, creatorName);
   }
 }
 
@@ -162,11 +239,76 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
+    
+    // Special handling for Jarvis - he needs to do TWO things:
+    // 1. Reply in the task comments (collaborate with agents)
+    // 2. Send summary to Telegram (notify user)
+    if (agentNameLower === 'jarvis') {
+      console.log(`   🤝 Triggering Jarvis to collaborate in task AND notify on Telegram`);
+      
+      // First: Trigger Jarvis to participate in task discussion
+      const taskMessage = `You were @mentioned in task "${taskTitle}".
+
+STEP 1: Read the full task context
+\`\`\`
+mc messages --task ${taskId}
+\`\`\`
+
+STEP 2: Respond in the task comments to collaborate with the team
+\`\`\`
+mc message --task ${taskId} --content "[Your response to the team - answer questions, give direction, make decisions]" --agent jarvis
+\`\`\`
+
+STEP 3: You're the Squad Lead. If agents are asking questions:
+- Answer them directly in the task comments
+- Make decisions when needed
+- Delegate follow-up work if appropriate
+
+The task comments are the shared workspace. Participate in the discussion!`;
+      
+      runningAgents.add(agentNameLower);
+      
+      // Trigger Jarvis locally to participate in task (not Telegram)
+      const taskCmd = `openclaw agent --agent jarvis --message "${taskMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      
+      exec(taskCmd, { timeout: 180000, shell: '/bin/bash' }, (err) => {
+        runningAgents.delete(agentNameLower);
+        if (err) {
+          console.error(`   ❌ Failed to trigger Jarvis for task:`, err.message);
+        } else {
+          console.log(`   ✅ Jarvis participated in task`);
+          
+          // After task participation, also notify on Telegram
+          const telegramMessage = `ALSO send a brief update to Telegram:
+
+Task "${taskTitle}" - agents are collaborating and may need your input.
+
+Read the discussion: mc messages --task ${taskId}
+
+Send a 1-2 sentence status update to Telegram. Keep it brief.`;
+          
+          const telegramCmd = `openclaw agent --agent jarvis --channel telegram --reply-to 433638384 --deliver --message "${telegramMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+          
+          exec(telegramCmd, { timeout: 60000, shell: '/bin/bash' }, (teleErr) => {
+            if (teleErr) {
+              console.error(`   ❌ Failed to send Telegram update:`, teleErr.message);
+            } else {
+              console.log(`   ✅ Jarvis sent Telegram update`);
+            }
+          });
+        }
+      });
+      
+      console.log(`   → Jarvis triggered for task collaboration`);
+      continue;
+    }
+    
+    // For other agents, trigger them normally
     const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
     
     runningAgents.add(agentNameLower);
     
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"')}" --local`;
+    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}" --local`;
     
     exec(cmd, { timeout: 120000, shell: '/bin/bash' }, () => {
       runningAgents.delete(agentNameLower);
@@ -184,10 +326,10 @@ async function setupRealtimeListeners() {
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'tasks' },
       async (payload) => {
-        const task = payload.new as { id: string; title: string; assignee_ids: string[]; status: string };
+        const task = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         if (task.assignee_ids?.length > 0) {
           console.log(`\n📋 New task: ${task.title} (status: ${task.status})`);
-          await handleTaskAssigned(task.id, task.assignee_ids, task.title, task.status);
+          await handleTaskAssigned(task.id, task.assignee_ids, task.title, task.status, task.description, task.agent_creator_id);
         }
       }
     )
@@ -196,7 +338,7 @@ async function setupRealtimeListeners() {
       { event: 'UPDATE', schema: 'public', table: 'tasks' },
       async (payload) => {
         const oldTask = payload.old as { assignee_ids?: string[]; status?: string };
-        const newTask = payload.new as { id: string; title: string; assignee_ids: string[]; status: string };
+        const newTask = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         
         // Only trigger if status changed TO 'assigned' (not from assigned to something else)
         if (oldTask.status !== 'assigned' && newTask.status === 'assigned') {
@@ -207,7 +349,7 @@ async function setupRealtimeListeners() {
           
           if (addedAssignees.length > 0) {
             console.log(`\n📋 Task assigned: ${newTask.title}`);
-            await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status);
+            await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
           }
         }
       }

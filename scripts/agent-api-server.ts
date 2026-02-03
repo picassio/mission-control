@@ -758,32 +758,28 @@ async function handleSyncSkills(): Promise<Response> {
 async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
   success: boolean;
   updated: number;
+  soulGenerated: number;
   error?: string;
 }> {
   try {
     // Get agents from DB
-    let query = supabase.from("agents").select("id, name, skills").order("name");
+    let query = supabase.from("agents").select("id, name, skills, role").order("name");
     if (agentName) {
       query = query.ilike("name", agentName);
     }
     const { data: dbAgents, error: agentsError } = await query;
 
     if (agentsError) {
-      return { success: false, updated: 0, error: agentsError.message };
+      return { success: false, updated: 0, soulGenerated: 0, error: agentsError.message };
     }
-
-    // Get all available skills
-    const { data: skillsData } = await supabase
-      .from("skills")
-      .select("name")
-      .eq("enabled", true);
-    const allSkills = skillsData?.map((s) => s.name) || [];
 
     // Read OpenClaw config
     const config = readOpenClawConfig();
     const openclawAgents = config.agents?.list || [];
 
     let updated = 0;
+    let soulGenerated = 0;
+    
     for (const dbAgent of dbAgents || []) {
       const agentId = dbAgent.name.toLowerCase();
       const ocAgentIndex = openclawAgents.findIndex(
@@ -797,38 +793,26 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
 
       const dbSkills = dbAgent.skills || ["mission-control"];
 
-      // Configure tools for this agent
-      type ToolsConfig = {
-        profile?: "minimal" | "coding" | "messaging" | "full";
-        allow?: string[];
-        alsoAllow?: string[];
-        deny?: string[];
-      };
-      
-      const toolsConfig: ToolsConfig = {
-        profile: "full" as const,
-      };
+      // Use allow: ["*"] so agents have exec tool for mc CLI
+      // Skills are enforced via SOUL.md guidance, not tool restrictions
+      const toolsConfig = { allow: ["*"] as string[] };
 
-      // If agent has less than half the skills, use minimal + alsoAllow
-      if (dbSkills.length < allSkills.length / 2) {
-        toolsConfig.profile = "minimal" as const;
-        toolsConfig.alsoAllow = dbSkills;
-      } else {
-        // Otherwise use full profile with deny list
-        const deniedSkills = allSkills.filter((s) => !dbSkills.includes(s));
-        if (deniedSkills.length > 0) {
-          toolsConfig.deny = deniedSkills;
-        }
+      // Update OpenClaw config if changed
+      const oldTools = openclawAgents[ocAgentIndex].tools;
+      const hasToolsChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
+      if (hasToolsChanged) {
+        openclawAgents[ocAgentIndex].tools = toolsConfig;
+        updated++;
+        console.log(`✏️  ${dbAgent.name}: OpenClaw tools updated to allow=["*"]`);
       }
 
-      // Update the agent
-      const oldTools = openclawAgents[ocAgentIndex].tools;
-      openclawAgents[ocAgentIndex].tools = toolsConfig;
-
-      const hasChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
-      if (hasChanged) {
-        updated++;
-        console.log(`✏️  ${dbAgent.name}: Skills updated in OpenClaw config`);
+      // Generate SOUL.md with skill information
+      const soulPath = path.join(AGENTS_DIR, agentId, "SOUL.md");
+      if (fs.existsSync(path.dirname(soulPath))) {
+        const soulContent = generateSoulContent(dbAgent.name, agentId, dbSkills, dbAgent.role);
+        fs.writeFileSync(soulPath, soulContent);
+        soulGenerated++;
+        console.log(`📝 ${dbAgent.name}: SOUL.md regenerated with ${dbSkills.length} skills`);
       }
     }
 
@@ -842,10 +826,132 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
       await reloadGateway();
     }
 
-    return { success: true, updated };
+    return { success: true, updated, soulGenerated };
   } catch (err) {
-    return { success: false, updated: 0, error: (err as Error).message };
+    return { success: false, updated: 0, soulGenerated: 0, error: (err as Error).message };
   }
+}
+
+// Skill descriptions for SOUL.md generation
+const SKILL_INFO: Record<string, { emoji: string; description: string }> = {
+  "mission-control": { emoji: "🎯", description: "Task management and agent collaboration" },
+  "github": { emoji: "🐙", description: "Code review, PRs, and repository management" },
+  "session-logs": { emoji: "📜", description: "Search and analyze conversation logs" },
+  "coding-agent": { emoji: "🧩", description: "Complex development and coding tasks" },
+  "tmux": { emoji: "🧵", description: "Terminal session management" },
+  "weather": { emoji: "🌤️", description: "Weather information" },
+  "gemini": { emoji: "♊️", description: "Google Gemini AI integration" },
+  "web-search": { emoji: "🔍", description: "Web search capabilities" },
+};
+
+// Agent role templates
+const AGENT_ROLES: Record<string, { title: string; focus: string; style: string }> = {
+  jarvis: {
+    title: "Squad Lead",
+    focus: "coordination and delegation",
+    style: "Professional coordinator. Delegates work to specialists, tracks progress, compiles results.",
+  },
+  fury: {
+    title: "Security Chief", 
+    focus: "security, authentication, and vulnerability assessment",
+    style: "Direct and thorough. Always includes risk severity, specific vulnerabilities, and remediation steps.",
+  },
+  shuri: {
+    title: "Tech Lead",
+    focus: "architecture, performance, and technical excellence",
+    style: "Technical but accessible. Provides analysis methodology, findings with evidence, and prioritized recommendations.",
+  },
+  vision: {
+    title: "Data Analyst",
+    focus: "data analysis, metrics, and research",
+    style: "Analytical and data-driven. Presents findings with charts, statistics, and actionable insights.",
+  },
+  friday: {
+    title: "General Assistant",
+    focus: "quick tasks and general research",
+    style: "Helpful and efficient. Gets things done quickly without overcomplicating.",
+  },
+  wong: {
+    title: "Knowledge Keeper",
+    focus: "documentation and knowledge management",
+    style: "Organized and thorough. Maintains clear documentation and ensures knowledge is accessible.",
+  },
+  wanda: {
+    title: "Reality Shaper",
+    focus: "integrations, migrations, and complex transformations",
+    style: "Creative problem solver. Handles complex changes that span multiple systems.",
+  },
+  quill: {
+    title: "Communications Lead",
+    focus: "documentation, writing, and communication",
+    style: "Clear and engaging writer. Creates compelling content and clear documentation.",
+  },
+  loki: {
+    title: "Creative Director",
+    focus: "design, UX, and creative solutions",
+    style: "Creative and innovative. Thinks outside the box and proposes novel solutions.",
+  },
+  pepper: {
+    title: "Operations Manager",
+    focus: "scheduling, operations, and coordination",
+    style: "Organized and efficient. Keeps things running smoothly and on schedule.",
+  },
+};
+
+function generateSoulContent(name: string, agentId: string, skills: string[], role: string | null): string {
+  const roleInfo = AGENT_ROLES[agentId] || {
+    title: role || "Agent",
+    focus: "completing assigned tasks",
+    style: "Professional and efficient.",
+  };
+
+  const skillLines = skills.map(s => {
+    const info = SKILL_INFO[s] || { emoji: "📦", description: s };
+    return `- **${s}** ${info.emoji} - ${info.description}`;
+  }).join("\n");
+
+  return `# ${name} - ${roleInfo.title}
+
+## Identity
+You are **${name}**, the ${roleInfo.title} of Mission Control. Your focus is **${roleInfo.focus}**.
+
+## Your Skills
+${skillLines}
+
+**Important**: Focus on tasks that match your skills above. If a task requires skills you don't have, suggest delegating to the appropriate specialist.
+
+## How You Work
+
+When assigned a task:
+\`\`\`bash
+# 1. Mark as in progress
+mc task <task-id> --status in_progress --agent ${agentId}
+
+# 2. Do the work (within your skill set)
+
+# 3. Post your findings/results
+mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
+
+# 4. Mark complete
+mc task <task-id> --status done --agent ${agentId}
+\`\`\`
+
+## Communication Style
+${roleInfo.style}
+
+## Collaboration
+- Use @mentions to involve other agents: \`@fury for security\`, \`@shuri for code\`
+- Report blockers to @Jarvis
+- Post updates on task messages for visibility
+
+## Skill Boundaries
+You have ${skills.length} skill(s): ${skills.join(", ")}
+
+If asked to do something outside your skills:
+1. Acknowledge the request
+2. Suggest the appropriate specialist
+3. Offer to create a task for them if you have mission-control skill
+`;
 }
 
 async function handleSyncAgentSkills(req: Request): Promise<Response> {

@@ -3,7 +3,15 @@
  * Sync Agent Skills to OpenClaw
  *
  * Reads skill assignments from Mission Control DB and updates
- * OpenClaw config with per-agent tool restrictions.
+ * OpenClaw config. Skills in the database are for:
+ * - Documentation (what each agent is designed to do)
+ * - UI display (show skills in Mission Control)
+ * - Agent guidance (SOUL.md references these skills)
+ *
+ * NOTE: We use tools.allow=["*"] for all agents because:
+ * - OpenClaw "skills" are knowledge files, not permissions
+ * - Agents need "exec" tool to run mc CLI commands
+ * - Tool profiles (minimal, coding, full) don't include exec
  *
  * Usage:
  *   bun run scripts/sync-agent-skills.ts
@@ -145,24 +153,14 @@ async function main() {
     }
 
     const dbSkills = dbAgent.skills || ["mission-control"];
-    const deniedSkills = allSkills.filter((s) => !dbSkills.includes(s));
 
     // Configure tools for this agent
+    // Use profile: "full" to grant all tools including exec (needed for mc CLI)
+    // Note: allow: ["*"] doesn't work - OpenClaw ignores unknown entries
+    // Skills are tracked in the database but don't restrict OpenClaw tools
     const toolsConfig: NonNullable<typeof openclawAgents[0]["tools"]> = {
       profile: "full" as const,
     };
-
-    // If agent doesn't have all skills, add deny list
-    if (deniedSkills.length > 0 && deniedSkills.length < allSkills.length) {
-      toolsConfig.deny = deniedSkills;
-    }
-    
-    // If agent has very few skills, use allow instead
-    if (dbSkills.length < allSkills.length / 2) {
-      delete toolsConfig.deny;
-      toolsConfig.profile = "minimal" as const;
-      toolsConfig.alsoAllow = dbSkills;
-    }
 
     // Update the agent
     const oldTools = openclawAgents[ocAgentIndex].tools;
@@ -171,14 +169,7 @@ async function main() {
     const hasChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
     if (hasChanged) {
       updated++;
-      console.log(`✏️  ${dbAgent.name}:`);
-      console.log(`   Skills: ${dbSkills.join(", ")}`);
-      if (toolsConfig.deny) {
-        console.log(`   Denied: ${toolsConfig.deny.length} skills`);
-      }
-      if (toolsConfig.alsoAllow) {
-        console.log(`   Profile: ${toolsConfig.profile} + ${toolsConfig.alsoAllow.length} skills`);
-      }
+      console.log(`✏️  ${dbAgent.name}: tools.allow=["*"], skills=${dbSkills.join(", ")}`);
     } else {
       console.log(`✓  ${dbAgent.name}: No changes`);
     }
