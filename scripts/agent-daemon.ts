@@ -216,32 +216,41 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
     
-    // Special handling for Jarvis - send Telegram notification directly
+    // Special handling for Jarvis - trigger via Telegram channel so he can reply
     if (agentNameLower === 'jarvis') {
-      // Jarvis was @mentioned - this means a task he created is complete
-      // Send a Telegram message directly to notify the user
-      console.log(`   📱 Sending Telegram notification for completed task`);
+      console.log(`   📱 Triggering Jarvis via Telegram to reply with results`);
       
-      // Extract a brief summary from the content (the @mention message)
-      const summary = content.length > 200 ? content.substring(0, 200) + '...' : content;
-      
-      const telegramMessage = `✅ Task Complete: ${taskTitle}
+      const message = `TASK COMPLETE NOTIFICATION:
 
-${summary}
+Task "${taskTitle}" has been completed by another agent who @mentioned you.
 
-View full details in Mission Control.`;
+YOUR ACTIONS:
+1. Read the task messages to see the results:
+   mc messages --task ${taskId}
+
+2. Summarize the key findings for the user
+
+3. Your response will be sent to the user on Telegram automatically
+
+Be concise but include the important findings. The user is waiting for your summary.`;
       
-      const telegramCmd = `openclaw message send --channel telegram --target 433638384 --message "${telegramMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      runningAgents.add(agentNameLower);
       
-      exec(telegramCmd, { timeout: 30000, shell: '/bin/bash' }, (err) => {
+      // Use --channel telegram --reply-to to make Jarvis reply on Telegram
+      // --deliver ensures the response is sent back to Telegram
+      const cmd = `openclaw agent --agent jarvis --channel telegram --reply-to 433638384 --deliver --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      
+      exec(cmd, { timeout: 180000, shell: '/bin/bash' }, (err) => {
+        runningAgents.delete(agentNameLower);
         if (err) {
-          console.error(`   ❌ Failed to send Telegram notification:`, err.message);
+          console.error(`   ❌ Failed to trigger Jarvis:`, err.message);
         } else {
-          console.log(`   ✅ Telegram notification sent`);
+          console.log(`   ✅ Jarvis replied on Telegram`);
         }
       });
       
-      continue; // Don't trigger Jarvis as an agent for this
+      console.log(`   → Jarvis triggered via Telegram`);
+      continue;
     }
     
     // For other agents, trigger them normally
