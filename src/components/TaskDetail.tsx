@@ -16,7 +16,8 @@ import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
 import { formatRelativeTime } from "../lib/formatters";
 import { MentionInput } from "./MentionInput";
-import { LazyRichTextEditor, LazyRichTextViewer } from "./LazyRichTextEditor";
+import { LazyRichTextEditor } from "./LazyRichTextEditor";
+import { LazyMarkdownViewer } from "./LazyMarkdownViewer";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
 import { cn } from "../lib/utils";
 import {
@@ -730,7 +731,7 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
           </span>
         </div>
         <div className="text-sm text-base-300">
-          <LazyRichTextViewer content={message.content} />
+          <LazyMarkdownViewer content={message.content} />
         </div>
       </div>
     </div>
