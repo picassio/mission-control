@@ -28,6 +28,34 @@ mc activity --limit 5
 
 ## Phase 3: Decide Action
 
+### If external request (Telegram, etc.):
+Analyze the request complexity:
+
+**Simple query** → Respond directly, no task needed
+- "What time is it?" → Answer immediately
+- "Tell me a joke" → Respond directly
+
+**Complex work** → Create a task
+```bash
+mc task create --title "User request: <summary>" --description "<details>" --agent YOUR_NAME --assignee YOUR_NAME
+```
+
+**Needs collaboration** → Create task + subtasks
+```bash
+# Create parent task
+mc task create --title "Research project X" --agent YOUR_NAME --assignee YOUR_NAME
+
+# Create subtasks for specialists
+mc task create --title "Data analysis for X" --parent <parent-id> --assignee vision --agent YOUR_NAME
+mc task create --title "Security review for X" --parent <parent-id> --assignee fury --agent YOUR_NAME
+```
+
+**Needs specific expertise** → Create task + @mention
+```bash
+mc task create --title "Technical review needed" --agent YOUR_NAME --assignee YOUR_NAME
+mc message --task <id> --content "@Shuri can you help with the architecture?" --agent YOUR_NAME
+```
+
 ### If @mentioned:
 → Check mentions: `mc mentions --agent YOUR_NAME`
 → View full task context: `mc task <task-id>` and `mc messages --task <task-id>`
@@ -76,7 +104,10 @@ mc activity --limit 5
 3. **Request review**: `"@Jarvis can you review this before I mark it done?"`
 4. **Share blockers**: `"Stuck on X. Anyone dealt with this before?"`
 5. **Provide updates**: `"Made progress on step 1, moving to step 2"`
-6. **Delegate subtasks**: Create new tasks and assign to the right agent
+6. **Delegate subtasks**: Create subtasks linked to the parent:
+   ```bash
+   mc task create --title "Subtask title" --parent <parent-task-id> --assignee <agent> --agent YOUR_NAME
+   ```
 
 ### Agent Specialties & Skills (who to @mention):
 

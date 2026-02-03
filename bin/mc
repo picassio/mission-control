@@ -91,12 +91,14 @@ async function createTask() {
   const creatorAgentName = getArg('agent') || getArg('from');
   const tagsStr = getArg('tags');
   const status = getArg('status') || 'inbox';
+  const parentTaskId = getArg('parent');
   
   if (!title) {
-    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>]');
+    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>]');
     console.error('\nPriorities: low, medium, high, critical');
     console.error('Statuses: inbox, assigned, in_progress, review, done, blocked');
     console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
+    console.error('Use --parent to create a subtask linked to a parent task');
     process.exit(1);
   }
   
@@ -155,6 +157,7 @@ async function createTask() {
       assignee_ids: assigneeIds.length > 0 ? assigneeIds : null,
       agent_creator_id: agentCreatorId,
       tags: tags.length > 0 ? tags : null,
+      parent_task_id: parentTaskId || null,
     })
     .select()
     .single();
@@ -173,6 +176,9 @@ async function createTask() {
   }
   if (tags.length > 0) {
     console.log(`   Tags: ${tags.join(', ')}`);
+  }
+  if (parentTaskId) {
+    console.log(`   Parent: ${parentTaskId}`);
   }
 }
 
@@ -273,7 +279,7 @@ async function getTask() {
   } else {
     const { data, error } = await supabase
       .from('tasks')
-      .select('*')
+      .select('*, parent:parent_task_id(id, title)')
       .eq('id', taskId)
       .single();
     
@@ -286,7 +292,26 @@ async function getTask() {
     console.log(`Priority: ${data.priority}`);
     console.log(`Description: ${data.description || 'None'}`);
     console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
+    if (data.parent) {
+      console.log(`Parent: ${data.parent.title} (${data.parent.id})`);
+    }
     console.log(`Created: ${data.created_at}`);
+    
+    // Check for subtasks
+    const { data: subtasks } = await supabase
+      .from('tasks')
+      .select('id, title, status')
+      .eq('parent_task_id', taskId)
+      .order('created_at');
+    
+    if (subtasks && subtasks.length > 0) {
+      console.log(`\n📂 SUBTASKS (${subtasks.length}):`);
+      for (const sub of subtasks) {
+        const statusIcon = sub.status === 'done' ? '✅' : sub.status === 'in_progress' ? '🔄' : '⬜';
+        console.log(`   ${statusIcon} [${sub.status}] ${sub.title}`);
+        console.log(`      ID: ${sub.id}`);
+      }
+    }
     
     // Also show recent messages if any
     const { data: messages } = await supabase
@@ -869,8 +894,8 @@ Mission Control CLI (mc)
 TASK COMMANDS:
   mc tasks [--mine] [--agent <name>]      List tasks
   mc task <id> [--status <status>]        Get or update a task
-  mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>]
-                                          Create a new task
+  mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>] [--parent <id>]
+                                          Create a new task (or subtask with --parent)
 
 MESSAGE COMMANDS:
   mc message --task <id> --content <text> [--agent <name>]
