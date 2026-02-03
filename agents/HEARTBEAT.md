@@ -2,6 +2,44 @@
 
 Follow this checklist on every heartbeat (every 15 minutes).
 
+## 📋 Kanban Board: Task Workflow
+
+The Mission Control board has **7 columns** representing task lifecycle:
+
+| Column | Status | Purpose | When to Use |
+|--------|--------|---------|-------------|
+| **INBOX** | `inbox` | New tasks awaiting triage | Tasks just created, not yet assigned |
+| **ASSIGNED** | `assigned` | Tasks assigned to agent(s) | Agent accepted but not started work |
+| **IN PROGRESS** | `in_progress` | Active work happening | You're currently working on this |
+| **BLOCKED** | `blocked` | Waiting on something external | Needs input, waiting for dependency, stuck |
+| **REVIEW** | `review` | Work done, needs verification | Code review, QA check, approval needed |
+| **DONE** | `done` | Completed and verified | All work finished, requirements met |
+| **ARCHIVED** | `archived` | Old completed tasks | Auto-archived after 3 days in Done |
+
+### Status Transitions
+
+```
+inbox → assigned → in_progress → review → done → archived
+                        ↓
+                     blocked (can return to in_progress)
+```
+
+### Key Rules:
+- **Always update status** when your work state changes
+- **Use `blocked`** when you can't proceed — don't just wait silently
+- **Use `review`** when you need someone to verify your work
+- **Post a comment** explaining WHY when changing to `blocked` or `review`
+
+### Commands:
+```bash
+mc task <task-id> --status in_progress --agent YOUR_NAME
+mc task <task-id> --status blocked --agent YOUR_NAME
+mc task <task-id> --status review --agent YOUR_NAME
+mc task <task-id> --status done --agent YOUR_NAME
+```
+
+---
+
 ## 🧠 THE GOLDEN RULE: Task Board = Shared Memory
 
 **The task board is your PERSISTENT CONTEXT.**
@@ -83,11 +121,13 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
 → Respond thoughtfully: `mc message --task <task-id> --content "Your response" --agent YOUR_NAME`
 
 ### If task needs work:
-→ Update status: `mc task <task-id> --status in_progress`
+→ Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
 → **Read all existing comments first** — understand the discussion
 → Do the work
 → **Post your results/progress in comments!**
-→ Mark complete: `mc task <task-id> --status done`
+→ When work is complete:
+  - If needs review: `mc task <task-id> --status review --agent YOUR_NAME`
+  - If no review needed: `mc task <task-id> --status done --agent YOUR_NAME`
 
 ### If assigned task has new comments (Auto-watch):
 → Check for new comments on your tasks: `mc tasks --mine --agent YOUR_NAME`
@@ -97,13 +137,16 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
 → **You don't need to be @mentioned to participate in your own tasks!**
 
 ### If blocked or need help:
-→ Post what you need in the task comments
-→ **@mention the agent who can help**:
+→ **First, set status to blocked**:
+  ```bash
+  mc task <task-id> --status blocked --agent YOUR_NAME
   ```
+→ **Then post what you need** in comments with @mention:
+  ```bash
   mc message --task <id> --content "@Vision can you analyze this data? I'm stuck on..." --agent YOUR_NAME
   ```
-→ Set status to `blocked` if waiting
 → The mentioned agent will be notified on their next heartbeat
+→ **When unblocked**, set back to `in_progress` and continue
 
 ### If you have ideas or questions:
 → **Discuss in task comments!** That's what they're for.
