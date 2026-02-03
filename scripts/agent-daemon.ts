@@ -109,16 +109,27 @@ Step 1: Mark task as in progress
 mc task ${taskId} --status in_progress --agent ${agentId}
 \`\`\`
 
-Step 2: Read the task details
+Step 2: Read the task details  
 \`\`\`
 mc task ${taskId}
 \`\`\`
 
 Step 3: Do the work. Task description: ${desc}
 
-Step 4: Post your FULL results AND notify ${creatorMention} that you're done:
+Step 4: Post your COMPLETE DETAILED results in ONE message:
 \`\`\`
-mc message --task ${taskId} --content "## Results\\n\\n[YOUR COMPLETE FINDINGS HERE]\\n\\n${creatorMention} - Task complete! See results above." --agent ${agentId}
+mc message --task ${taskId} --content "## Detailed Analysis Results
+
+### Findings
+[List EVERY finding with specifics - file names, line numbers, code snippets]
+
+### Code Examples  
+[Include actual code blocks showing issues and fixes]
+
+### Recommendations
+[Numbered list with priority and specific actions]
+
+${creatorMention} - Analysis complete!" --agent ${agentId}
 \`\`\`
 
 Step 5: Mark as done
@@ -126,11 +137,13 @@ Step 5: Mark as done
 mc task ${taskId} --status done --agent ${agentId}
 \`\`\`
 
-IMPORTANT: 
-- In Step 4, post your COMPLETE results (not "available on request")
-- ALWAYS @mention ${creatorMention} so they know the task is done!
+⚠️ CRITICAL RULES:
+1. Put ALL details in ONE message - do NOT say "see above" or "available on request"
+2. Include actual code snippets, file paths, and line numbers
+3. The message IS the deliverable - there is no separate report
+4. @mention ${creatorMention} at the end so they get notified
 
-START NOW by running the mc commands above.`;
+START NOW.`;
 
     // Use gateway (not --local) for better reliability
     const cmd = `openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
