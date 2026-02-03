@@ -216,22 +216,36 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
     
-    // Special handling for Jarvis - remind him to reply on Telegram
-    let message: string;
+    // Special handling for Jarvis - send Telegram notification directly
     if (agentNameLower === 'jarvis') {
-      message = `NOTIFICATION: Task "${taskTitle}" is complete!
+      // Jarvis was @mentioned - this means a task he created is complete
+      // Send a Telegram message directly to notify the user
+      console.log(`   📱 Sending Telegram notification for completed task`);
+      
+      // Extract a brief summary from the content (the @mention message)
+      const summary = content.length > 200 ? content.substring(0, 200) + '...' : content;
+      
+      const telegramMessage = `✅ Task Complete: ${taskTitle}
 
-An agent just @mentioned you after completing work. 
+${summary}
 
-ACTION REQUIRED:
-1. Read the task and messages: mc messages --task ${taskId}
-2. REPLY ON TELEGRAM to the user with a summary of the results
-
-This task was created from a Telegram message. The user is waiting for your response on Telegram.
-Send a brief summary of what was found/completed.`;
-    } else {
-      message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
+View full details in Mission Control.`;
+      
+      const telegramCmd = `openclaw message send --channel telegram --target 433638384 --message "${telegramMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      
+      exec(telegramCmd, { timeout: 30000, shell: '/bin/bash' }, (err) => {
+        if (err) {
+          console.error(`   ❌ Failed to send Telegram notification:`, err.message);
+        } else {
+          console.log(`   ✅ Telegram notification sent`);
+        }
+      });
+      
+      continue; // Don't trigger Jarvis as an agent for this
     }
+    
+    // For other agents, trigger them normally
+    const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
     
     runningAgents.add(agentNameLower);
     
