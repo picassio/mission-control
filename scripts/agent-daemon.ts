@@ -215,11 +215,27 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
-    const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
+    
+    // Special handling for Jarvis - remind him to reply on Telegram
+    let message: string;
+    if (agentNameLower === 'jarvis') {
+      message = `NOTIFICATION: Task "${taskTitle}" is complete!
+
+An agent just @mentioned you after completing work. 
+
+ACTION REQUIRED:
+1. Read the task and messages: mc messages --task ${taskId}
+2. REPLY ON TELEGRAM to the user with a summary of the results
+
+This task was created from a Telegram message. The user is waiting for your response on Telegram.
+Send a brief summary of what was found/completed.`;
+    } else {
+      message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
+    }
     
     runningAgents.add(agentNameLower);
     
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"')}" --local`;
+    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}" --local`;
     
     exec(cmd, { timeout: 120000, shell: '/bin/bash' }, () => {
       runningAgents.delete(agentNameLower);
