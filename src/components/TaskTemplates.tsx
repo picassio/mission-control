@@ -169,22 +169,22 @@ export function TaskTemplates({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[80vh] bg-[--color-bg-card] border border-[--color-border] rounded-xl shadow-2xl overflow-hidden animate-scale-in"
+        className="w-full max-w-2xl max-h-[80vh] bg-base-900 border border-base-800 rounded-xl shadow-2xl overflow-hidden animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[--color-border]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-base-800">
           <div>
-            <h2 className="text-lg font-semibold text-[--color-text-primary]">
+            <h2 className="text-lg font-semibold text-base-100">
               Task Templates
             </h2>
-            <p className="text-sm text-[--color-text-muted]">
+            <p className="text-sm text-base-500">
               Start with a template to save time
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-[--color-bg-muted] rounded-lg transition-colors"
+            className="p-2 hover:bg-base-800 rounded-lg transition-colors"
           >
             <svg
               className="w-5 h-5"
@@ -230,7 +230,7 @@ export function TaskTemplates({
               {/* Create Custom */}
               <button
                 onClick={() => setShowCreateForm(true)}
-                className="w-full mt-4 p-4 border-2 border-dashed border-[--color-border] rounded-lg text-[--color-text-muted] hover:border-[--color-accent-primary] hover:text-[--color-accent-primary] transition-colors"
+                className="w-full mt-4 p-4 border-2 border-dashed border-base-800 rounded-lg text-base-500 hover:border-accent-500 hover:text-accent-500 transition-colors"
               >
                 + Create Custom Template
               </button>
@@ -258,20 +258,20 @@ function TemplateCard({ template, onSelect, onDelete }: TemplateCardProps) {
 
   return (
     <div
-      className="relative group p-4 bg-[--color-bg-muted] hover:bg-[--color-bg-hover] border border-[--color-border] rounded-lg cursor-pointer transition-colors"
+      className="relative group p-4 bg-base-800 hover:bg-base-800 border border-base-800 rounded-lg cursor-pointer transition-colors"
       onClick={onSelect}
     >
       <div className="flex items-start gap-3">
         <span className="text-2xl">{template.icon}</span>
         <div className="flex-1 min-w-0">
-          <h3 className="font-medium text-[--color-text-primary]">
+          <h3 className="font-medium text-base-100">
             {template.name}
           </h3>
           <div className="flex items-center gap-2 mt-1">
             <span className={`text-xs ${priorityColors[template.priority]}`}>
               {template.priority.toUpperCase()}
             </span>
-            <span className="text-xs text-[--color-text-muted]">
+            <span className="text-xs text-base-500">
               {template.tags.length} tags
             </span>
           </div>
@@ -341,19 +341,19 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="flex items-center gap-4">
         <div>
-          <label className="block text-xs text-[--color-text-muted] mb-1">
+          <label className="block text-xs text-base-500 mb-1">
             Icon
           </label>
           <input
             type="text"
             value={icon}
             onChange={(e) => setIcon(e.target.value)}
-            className="w-16 p-2 text-center text-2xl bg-[--color-bg-muted] border border-[--color-border] rounded-lg"
+            className="w-16 p-2 text-center text-2xl bg-base-800 border border-base-800 rounded-lg"
             maxLength={2}
           />
         </div>
         <div className="flex-1">
-          <label className="block text-xs text-[--color-text-muted] mb-1">
+          <label className="block text-xs text-base-500 mb-1">
             Template Name *
           </label>
           <input
@@ -361,14 +361,14 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Sprint Task"
-            className="w-full p-2 bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:border-[--color-accent-primary] focus:outline-none"
+            className="w-full p-2 bg-base-800 border border-base-800 rounded-lg focus:border-accent-500 focus:outline-none"
             required
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-xs text-[--color-text-muted] mb-1">
+        <label className="block text-xs text-base-500 mb-1">
           Title Prefix
         </label>
         <input
@@ -376,12 +376,12 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="e.g., Sprint: "
-          className="w-full p-2 bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:border-[--color-accent-primary] focus:outline-none"
+          className="w-full p-2 bg-base-800 border border-base-800 rounded-lg focus:border-accent-500 focus:outline-none"
         />
       </div>
 
       <div>
-        <label className="block text-xs text-[--color-text-muted] mb-1">
+        <label className="block text-xs text-base-500 mb-1">
           Description Template
         </label>
         <textarea
@@ -389,19 +389,19 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Use markdown..."
           rows={4}
-          className="w-full p-2 bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:border-[--color-accent-primary] focus:outline-none resize-none"
+          className="w-full p-2 bg-base-800 border border-base-800 rounded-lg focus:border-accent-500 focus:outline-none resize-none"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs text-[--color-text-muted] mb-1">
+          <label className="block text-xs text-base-500 mb-1">
             Priority
           </label>
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
-            className="w-full p-2 bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:border-[--color-accent-primary] focus:outline-none"
+            className="w-full p-2 bg-base-800 border border-base-800 rounded-lg focus:border-accent-500 focus:outline-none"
           >
             <option value="low">Low</option>
             <option value="medium">Medium</option>
@@ -410,7 +410,7 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
           </select>
         </div>
         <div>
-          <label className="block text-xs text-[--color-text-muted] mb-1">
+          <label className="block text-xs text-base-500 mb-1">
             Tags (comma-separated)
           </label>
           <input
@@ -418,7 +418,7 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
             value={tags}
             onChange={(e) => setTags(e.target.value)}
             placeholder="bug, fix, urgent"
-            className="w-full p-2 bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:border-[--color-accent-primary] focus:outline-none"
+            className="w-full p-2 bg-base-800 border border-base-800 rounded-lg focus:border-accent-500 focus:outline-none"
           />
         </div>
       </div>
@@ -427,14 +427,14 @@ function CreateTemplateForm({ onSave, onCancel }: CreateTemplateFormProps) {
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 text-sm text-[--color-text-secondary] hover:text-[--color-text-primary] transition-colors"
+          className="px-4 py-2 text-sm text-base-400 hover:text-base-100 transition-colors"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!name.trim()}
-          className="px-4 py-2 text-sm bg-[--color-accent-primary] text-[--color-bg-main] rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="px-4 py-2 text-sm bg-accent-500 text-base-950 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
         >
           Save Template
         </button>

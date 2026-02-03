@@ -129,13 +129,13 @@ export function BulkActions({
   return (
     <>
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-slide-up">
-        <div className="flex items-center gap-3 px-4 py-3 bg-[--color-bg-card] border border-[--color-accent-primary] rounded-xl shadow-lg shadow-[--color-accent-primary]/20">
+        <div className="flex items-center gap-3 px-4 py-3 bg-base-900 border border-accent-500 rounded-xl shadow-lg shadow-accent-500/20">
           {/* Selection count */}
-          <div className="flex items-center gap-2 pr-3 border-r border-[--color-border]">
-            <span className="w-6 h-6 flex items-center justify-center bg-[--color-accent-primary] text-[--color-bg-main] rounded-full text-xs font-bold">
+          <div className="flex items-center gap-2 pr-3 border-r border-base-800">
+            <span className="w-6 h-6 flex items-center justify-center bg-accent-500 text-base-950 rounded-full text-xs font-bold">
               {count}
             </span>
-            <span className="text-sm text-[--color-text-secondary]">
+            <span className="text-sm text-base-400">
               selected
             </span>
           </div>
@@ -149,7 +149,7 @@ export function BulkActions({
                 setShowPriorityMenu(false);
               }}
               disabled={isProcessing}
-              className="px-3 py-1.5 text-xs bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 text-xs bg-base-800 hover:bg-base-800 rounded-lg transition-colors disabled:opacity-50"
             >
               Status ▾
             </button>
@@ -165,7 +165,7 @@ export function BulkActions({
                 setShowPriorityMenu(false);
               }}
               disabled={isProcessing}
-              className="px-3 py-1.5 text-xs bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 text-xs bg-base-800 hover:bg-base-800 rounded-lg transition-colors disabled:opacity-50"
             >
               Assign ▾
             </button>
@@ -183,7 +183,7 @@ export function BulkActions({
                 setShowAssignMenu(false);
               }}
               disabled={isProcessing}
-              className="px-3 py-1.5 text-xs bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 text-xs bg-base-800 hover:bg-base-800 rounded-lg transition-colors disabled:opacity-50"
             >
               Priority ▾
             </button>
@@ -205,7 +205,7 @@ export function BulkActions({
           <button
             onClick={onClearSelection}
             disabled={isProcessing}
-            className="p-1.5 text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors disabled:opacity-50"
+            className="p-1.5 text-base-500 hover:text-base-100 transition-colors disabled:opacity-50"
             title="Clear selection"
           >
             <svg
@@ -251,12 +251,12 @@ function StatusMenu({ onSelect }: { onSelect: (status: TaskStatus) => void }) {
   ];
 
   return (
-    <div className="absolute bottom-full left-0 mb-2 w-36 bg-[--color-bg-card] border border-[--color-border] rounded-lg shadow-lg overflow-hidden">
+    <div className="absolute bottom-full left-0 mb-2 w-36 bg-base-900 border border-base-800 rounded-lg shadow-lg overflow-hidden">
       {statuses.map((s) => (
         <button
           key={s.value}
           onClick={() => onSelect(s.value)}
-          className={`w-full px-3 py-2 text-left text-xs hover:bg-[--color-bg-muted] transition-colors ${s.color}`}
+          className={`w-full px-3 py-2 text-left text-xs hover:bg-base-800 transition-colors ${s.color}`}
         >
           {s.label}
         </button>
@@ -273,19 +273,19 @@ function AssignMenu({
   onSelect: (agentId: string | null) => void;
 }) {
   return (
-    <div className="absolute bottom-full left-0 mb-2 w-48 max-h-64 overflow-y-auto bg-[--color-bg-card] border border-[--color-border] rounded-lg shadow-lg">
+    <div className="absolute bottom-full left-0 mb-2 w-48 max-h-64 overflow-y-auto bg-base-900 border border-base-800 rounded-lg shadow-lg">
       <button
         onClick={() => onSelect(null)}
-        className="w-full px-3 py-2 text-left text-xs hover:bg-[--color-bg-muted] transition-colors text-[--color-text-muted]"
+        className="w-full px-3 py-2 text-left text-xs hover:bg-base-800 transition-colors text-base-500"
       >
         Unassign
       </button>
-      <div className="border-t border-[--color-border]" />
+      <div className="border-t border-base-800" />
       {agents.map((agent) => (
         <button
           key={agent.id}
           onClick={() => onSelect(agent.id)}
-          className="w-full px-3 py-2 text-left text-xs hover:bg-[--color-bg-muted] transition-colors flex items-center gap-2"
+          className="w-full px-3 py-2 text-left text-xs hover:bg-base-800 transition-colors flex items-center gap-2"
         >
           <span>{agent.avatar_emoji}</span>
           <span>{agent.name}</span>
@@ -308,12 +308,12 @@ function PriorityMenu({
   ];
 
   return (
-    <div className="absolute bottom-full left-0 mb-2 w-32 bg-[--color-bg-card] border border-[--color-border] rounded-lg shadow-lg overflow-hidden">
+    <div className="absolute bottom-full left-0 mb-2 w-32 bg-base-900 border border-base-800 rounded-lg shadow-lg overflow-hidden">
       {priorities.map((p) => (
         <button
           key={p.value}
           onClick={() => onSelect(p.value)}
-          className={`w-full px-3 py-2 text-left text-xs hover:bg-[--color-bg-muted] transition-colors ${p.color}`}
+          className={`w-full px-3 py-2 text-left text-xs hover:bg-base-800 transition-colors ${p.color}`}
         >
           {p.label}
         </button>

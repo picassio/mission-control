@@ -186,7 +186,7 @@ export function SwipeableTaskCard({
 
       {/* Card content */}
       <div
-        className="relative bg-[--color-bg-card] border border-[--color-border] p-4 transition-transform touch-pan-y"
+        className="relative bg-base-900 border border-base-800 p-4 transition-transform touch-pan-y"
         style={{
           transform: `translateX(${offsetX}px)`,
           transition: isDragging ? "none" : "transform 0.2s ease-out",
@@ -197,7 +197,7 @@ export function SwipeableTaskCard({
         onClick={handleClick}
       >
         {/* Title */}
-        <h3 className="text-sm font-medium text-[--color-text-primary] mb-2 line-clamp-2">
+        <h3 className="text-sm font-medium text-base-100 mb-2 line-clamp-2">
           {task.title}
         </h3>
 
@@ -224,7 +224,7 @@ export function SwipeableTaskCard({
           {assignee && (
             <div className="flex items-center gap-1.5">
               <span className="text-sm">{assignee.avatar_emoji}</span>
-              <span className="text-xs text-[--color-text-muted]">
+              <span className="text-xs text-base-500">
                 {assignee.name}
               </span>
             </div>
@@ -234,7 +234,7 @@ export function SwipeableTaskCard({
 
       {/* Swipe hint for mobile */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2 md:hidden">
-        <div className="w-8 h-1 bg-[--color-border] rounded-full opacity-50" />
+        <div className="w-8 h-1 bg-base-800 rounded-full opacity-50" />
       </div>
     </div>
   );

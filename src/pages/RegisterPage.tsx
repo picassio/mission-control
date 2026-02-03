@@ -1,9 +1,22 @@
 /**
  * Registration page with email/password.
+ * Uses TimeFlow-inspired design system
  */
 
 import { useState, FormEvent } from "react";
 import { useAuth } from "../stores/authStore";
+import {
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Loader2,
+  AlertCircle,
+  X,
+  UserPlus,
+} from "lucide-react";
 
 interface RegisterPageProps {
   onSwitchToLogin: () => void;
@@ -41,94 +54,97 @@ export function RegisterPage({ onSwitchToLogin }: RegisterPageProps) {
   const displayError = localError || error;
   
   return (
-    <div className="min-h-screen bg-[--color-bg-main] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-base-950 flex items-center justify-center p-4">
+      {/* Background gradient */}
+      <div
+        className="fixed inset-0 -z-10 hidden md:block"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 30%, rgba(99, 102, 241, 0.08) 0%, transparent 50%)",
+        }}
+      />
+
       <div className="w-full max-w-md">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">
-            MISSION CONTROL
+          <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-accent-500 flex items-center justify-center shadow-lg shadow-accent-500/30">
+            <UserPlus className="w-10 h-10 text-base-950" />
+          </div>
+
+          <h1 className="text-3xl font-bold text-base-100 mb-2">
+            Mission Control
           </h1>
-          <p className="text-[--color-text-secondary]">
+          <p className="text-base-400">
             Create your account
           </p>
         </div>
         
         {/* Register Card */}
-        <div className="bg-[--color-bg-card] rounded-lg border border-[--color-border] p-6 shadow-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="bg-base-900 rounded-2xl p-8 border border-base-800 shadow-xl">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {/* Error Message */}
             {displayError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center justify-between">
-                <span>{displayError}</span>
+              <div className="px-4 py-3 rounded-xl text-sm flex items-center gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                <span className="flex-1">{displayError}</span>
                 <button 
                   type="button"
                   onClick={() => {
                     setLocalError(null);
                     clearError();
                   }}
-                  className="text-red-500 hover:text-red-700"
+                  className="p-1 hover:text-rose-300 transition-colors"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             )}
             
             {/* Name Field */}
             <div>
-              <label 
-                htmlFor="name" 
-                className="block text-sm font-medium text-[--color-text-primary] mb-1"
-              >
-                Name <span className="text-[--color-text-muted]">(optional)</span>
+              <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-base-400">
+                Name <span className="text-base-500 font-normal">(optional)</span>
               </label>
-              <input
-                id="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                autoComplete="name"
-                className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md 
-                         text-[--color-text-primary] placeholder-[--color-text-muted]
-                         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                         transition-colors"
-              />
+              <div className="relative">
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none text-base-500" />
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your name"
+                  autoComplete="name"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-xl text-base bg-base-800 border border-base-700 text-base-100 placeholder:text-base-500 outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition-colors"
+                />
+              </div>
             </div>
             
             {/* Email Field */}
             <div>
-              <label 
-                htmlFor="email" 
-                className="block text-sm font-medium text-[--color-text-primary] mb-1"
-              >
+              <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-base-400">
                 Email
               </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                autoComplete="email"
-                className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md 
-                         text-[--color-text-primary] placeholder-[--color-text-muted]
-                         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                         transition-colors"
-              />
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none text-base-500" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  autoComplete="email"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-xl text-base bg-base-800 border border-base-700 text-base-100 placeholder:text-base-500 outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition-colors"
+                />
+              </div>
             </div>
             
             {/* Password Field */}
             <div>
-              <label 
-                htmlFor="password" 
-                className="block text-sm font-medium text-[--color-text-primary] mb-1"
-              >
+              <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-base-400">
                 Password
               </label>
               <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none text-base-500" />
                 <input
-                  id="password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -136,64 +152,61 @@ export function RegisterPage({ onSwitchToLogin }: RegisterPageProps) {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  className="w-full px-3 py-2 pr-10 bg-[--color-bg-main] border border-[--color-border] rounded-md 
-                           text-[--color-text-primary] placeholder-[--color-text-muted]
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                           transition-colors"
+                  className="w-full pl-12 pr-12 py-3.5 rounded-xl text-base bg-base-800 border border-base-700 text-base-100 placeholder:text-base-500 outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[--color-text-muted] 
-                           hover:text-[--color-text-primary] transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-base-500 hover:text-base-300 transition-colors"
+                  tabIndex={-1}
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? (
+                    <EyeOff className="w-5 h-5" />
+                  ) : (
+                    <Eye className="w-5 h-5" />
+                  )}
                 </button>
               </div>
-              <p className="mt-1 text-xs text-[--color-text-muted]">
+              <p className="mt-1.5 text-xs text-base-500">
                 Minimum 8 characters
               </p>
             </div>
             
             {/* Confirm Password Field */}
             <div>
-              <label 
-                htmlFor="confirmPassword" 
-                className="block text-sm font-medium text-[--color-text-primary] mb-1"
-              >
+              <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-base-400">
                 Confirm Password
               </label>
-              <input
-                id="confirmPassword"
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                autoComplete="new-password"
-                className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md 
-                         text-[--color-text-primary] placeholder-[--color-text-muted]
-                         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                         transition-colors"
-              />
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none text-base-500" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  autoComplete="new-password"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-xl text-base bg-base-800 border border-base-700 text-base-100 placeholder:text-base-500 outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition-colors"
+                />
+              </div>
             </div>
             
             {/* Submit Button */}
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400
-                       text-white font-medium rounded-md
-                       focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
-                       transition-colors flex items-center justify-center gap-2"
+              className="w-full py-4 rounded-xl font-bold text-base-950 bg-accent-500 hover:bg-accent-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
             >
               {isLoading ? (
                 <>
-                  <LoadingSpinner />
-                  Creating account...
+                  <Loader2 className="animate-spin h-5 w-5" />
+                  <span>Creating account...</span>
                 </>
               ) : (
-                "Create Account"
+                <>
+                  <span>Create Account</span>
+                  <ArrowRight className="w-5 h-5" />
+                </>
               )}
             </button>
           </form>
@@ -201,58 +214,37 @@ export function RegisterPage({ onSwitchToLogin }: RegisterPageProps) {
           {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[--color-border]" />
+              <div className="w-full border-t border-base-800" />
             </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-[--color-bg-card] text-[--color-text-muted]">
-                or
+            <div className="relative flex justify-center">
+              <span className="px-3 text-xs font-bold uppercase tracking-wider bg-base-900 text-base-500">
+                Or
               </span>
             </div>
           </div>
           
           {/* Login Link */}
-          <p className="text-center text-sm text-[--color-text-secondary]">
+          <p className="text-center text-sm text-base-400">
             Already have an account?{" "}
             <button
               type="button"
               onClick={onSwitchToLogin}
-              className="text-blue-600 hover:text-blue-700 font-medium"
+              className="font-bold text-accent-500 hover:text-accent-400 inline-flex items-center gap-1 transition-colors"
             >
               Sign in
+              <ArrowRight className="w-4 h-4" />
             </button>
           </p>
         </div>
         
         {/* Footer */}
-        <p className="text-center text-xs text-[--color-text-muted] mt-4">
-          AI Agent Team Coordination System
-        </p>
+        <div className="text-center mt-8">
+          <p className="text-xs text-base-500">
+            AI Agent Team Coordination System
+          </p>
+        </div>
       </div>
     </div>
-  );
-}
-
-function LoadingSpinner() {
-  return (
-    <svg 
-      className="animate-spin h-4 w-4" 
-      viewBox="0 0 24 24"
-      fill="none"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
   );
 }
 

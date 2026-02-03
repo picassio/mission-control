@@ -64,7 +64,7 @@ export function Pagination({
       <button
         onClick={() => canGoPrev && onPageChange(currentPage - 1)}
         disabled={!canGoPrev}
-        className="px-3 py-1.5 text-sm bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+        className="px-3 py-1.5 text-sm bg-base-800 hover:bg-base-800 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
         aria-label="Previous page"
       >
         <svg
@@ -90,7 +90,7 @@ export function Pagination({
             page === "..." ? (
               <span
                 key={`ellipsis-${index}`}
-                className="px-2 py-1 text-[--color-text-muted]"
+                className="px-2 py-1 text-base-500"
               >
                 ...
               </span>
@@ -100,8 +100,8 @@ export function Pagination({
                 onClick={() => onPageChange(page)}
                 className={`min-w-[32px] px-2 py-1 text-sm rounded-lg transition-colors ${
                   page === currentPage
-                    ? "bg-[--color-accent-primary] text-[--color-bg-main] font-semibold"
-                    : "bg-[--color-bg-muted] hover:bg-[--color-border]"
+                    ? "bg-accent-500 text-base-950 font-semibold"
+                    : "bg-base-800 hover:bg-base-800"
                 }`}
                 aria-current={page === currentPage ? "page" : undefined}
               >
@@ -116,7 +116,7 @@ export function Pagination({
       <button
         onClick={() => canGoNext && onPageChange(currentPage + 1)}
         disabled={!canGoNext}
-        className="px-3 py-1.5 text-sm bg-[--color-bg-muted] hover:bg-[--color-border] rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+        className="px-3 py-1.5 text-sm bg-base-800 hover:bg-base-800 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
         aria-label="Next page"
       >
         <span className="hidden sm:inline">Next</span>
@@ -158,13 +158,13 @@ export function PaginationInfo({
   const end = Math.min(currentPage * pageSize, totalItems);
 
   return (
-    <div className={`text-sm text-[--color-text-muted] ${className}`}>
+    <div className={`text-sm text-base-500 ${className}`}>
       Showing{" "}
-      <span className="font-medium text-[--color-text-secondary]">{start}</span>{" "}
+      <span className="font-medium text-base-400">{start}</span>{" "}
       to{" "}
-      <span className="font-medium text-[--color-text-secondary]">{end}</span>{" "}
+      <span className="font-medium text-base-400">{end}</span>{" "}
       of{" "}
-      <span className="font-medium text-[--color-text-secondary]">
+      <span className="font-medium text-base-400">
         {totalItems}
       </span>{" "}
       results

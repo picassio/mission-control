@@ -59,7 +59,7 @@ interface ErrorFallbackProps {
 
 export function ErrorFallback({ error, onRetry }: ErrorFallbackProps) {
   return (
-    <div className="min-h-screen bg-[--color-bg-main] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-base-950 flex items-center justify-center p-4">
       <div className="max-w-md w-full text-center">
         {/* Icon */}
         <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
@@ -67,12 +67,12 @@ export function ErrorFallback({ error, onRetry }: ErrorFallbackProps) {
         </div>
         
         {/* Title */}
-        <h1 className="text-2xl font-bold text-[--color-text-primary] mb-2">
+        <h1 className="text-2xl font-bold text-base-100 mb-2">
           Something went wrong
         </h1>
         
         {/* Description */}
-        <p className="text-[--color-text-secondary] mb-4">
+        <p className="text-base-400 mb-4">
           An unexpected error occurred. Please try again.
         </p>
         
@@ -103,8 +103,8 @@ export function ErrorFallback({ error, onRetry }: ErrorFallbackProps) {
           )}
           <button
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-[--color-bg-card] text-[--color-text-primary] rounded-md 
-                     border border-[--color-border] hover:bg-[--color-bg-main]
+            className="px-4 py-2 bg-base-900 text-base-100 rounded-md 
+                     border border-base-800 hover:bg-base-950
                      transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500"
           >
             Reload Page

@@ -89,13 +89,13 @@ export function ThemeToggle({
   return (
     <button
       onClick={cycleTheme}
-      className={`flex items-center gap-2 p-2.5 rounded-xl hover:bg-[--color-bg-hover] transition-all hover:scale-105 ${className}`}
+      className={`flex items-center gap-2 p-2.5 rounded-xl hover:bg-base-800 transition-all hover:scale-105 ${className}`}
       title={`Theme: ${getLabel()} (click to change)`}
       aria-label={`Current theme: ${getLabel()}. Click to change.`}
     >
-      <span className="text-[--color-text-secondary]">{getIcon()}</span>
+      <span className="text-base-400">{getIcon()}</span>
       {showLabel && (
-        <span className="text-sm font-medium text-[--color-text-secondary]">
+        <span className="text-sm font-medium text-base-400">
           {getLabel()}
         </span>
       )}
@@ -177,8 +177,8 @@ export function ThemeSelector() {
           onClick={() => setTheme(t.value)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all ${
             theme === t.value
-              ? "border-[--color-accent-primary] bg-[--color-accent-primary]/10 text-[--color-accent-primary] shadow-md shadow-[--color-accent-primary]/10"
-              : "border-[--color-border] hover:border-[--color-text-muted] text-[--color-text-secondary]"
+              ? "border-accent-500 bg-accent-500/10 text-accent-500 shadow-md shadow-accent-500/10"
+              : "border-base-800 hover:border-base-500 text-base-400"
           }`}
         >
           {t.icon}

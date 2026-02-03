@@ -47,18 +47,18 @@ export function Breadcrumbs() {
   const lastIndex = breadcrumbs.length - 1;
   
   return (
-    <nav className="flex items-center gap-2 text-sm text-[--color-text-muted] mb-4">
+    <nav className="flex items-center gap-2 text-sm text-base-500 mb-4">
       {breadcrumbs.map((item, index) => (
         <span key={item.path || index} className="flex items-center gap-2">
           {index > 0 && <span>/</span>}
           {index === lastIndex ? (
-            <span className="text-[--color-text-primary] font-medium">
+            <span className="text-base-100 font-medium">
               {item.label}
             </span>
           ) : (
             <Link
               to={item.path || "/"}
-              className="hover:text-[--color-text-primary] transition-colors"
+              className="hover:text-base-100 transition-colors"
             >
               {item.label}
             </Link>

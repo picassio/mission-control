@@ -161,7 +161,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
     assigneeFilter !== "all";
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 border-r border-[--color-border] relative z-10">
+    <div className="flex-1 flex flex-col min-w-0 border-r border-base-800 relative z-10">
       {/* Header */}
       <QueueHeader
         totalTasks={totalTasks}
@@ -190,7 +190,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       )}
 
       {/* Kanban Columns */}
-      <div className="flex-1 overflow-x-auto p-4 bg-[--color-bg-main]">
+      <div className="flex-1 overflow-x-auto p-4 bg-base-950">
         <div className="flex gap-5 h-full min-w-max">
           {VISIBLE_STATUSES.map((status, index) => (
             <KanbanColumn
@@ -341,10 +341,10 @@ function FiltersPanel({
   };
 
   return (
-    <div className="px-4 py-3 border-b border-[--color-border] bg-[--color-bg-elevated] flex items-center gap-4 flex-wrap animate-slide-down">
+    <div className="px-4 py-3 border-b border-base-800 bg-base-900 flex items-center gap-4 flex-wrap animate-slide-down">
       {/* Priority Filter */}
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold text-[--color-text-muted] uppercase tracking-wider">
+        <span className="text-[10px] font-bold text-base-500 uppercase tracking-wider">
           Priority
         </span>
         <div className="flex gap-1">
@@ -354,8 +354,8 @@ function FiltersPanel({
               onClick={() => onPriorityChange(p)}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all uppercase tracking-wider ${
                 priorityFilter === p
-                  ? `bg-[--color-accent-primary] text-white shadow-md shadow-[--color-accent-primary]/30`
-                  : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-[--color-bg-hover]"
+                  ? "bg-accent-500 text-base-950 shadow-md shadow-accent-500/30"
+                  : "bg-base-800 text-base-400 hover:text-base-100 hover:bg-base-700"
               }`}
             >
               {priorityIcons[p]}
@@ -367,13 +367,13 @@ function FiltersPanel({
 
       {/* Assignee Filter */}
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold text-[--color-text-muted] uppercase tracking-wider">
+        <span className="text-[10px] font-bold text-base-500 uppercase tracking-wider">
           Assignee
         </span>
         <select
           value={assigneeFilter}
           onChange={(e) => onAssigneeChange(e.target.value)}
-          className="px-3 py-1.5 text-[12px] bg-[--color-bg-muted] border border-[--color-border] rounded-lg focus:outline-none focus:border-[--color-accent-primary] text-[--color-text-primary]"
+          className="px-3 py-1.5 text-[12px] bg-base-800 border border-base-700 rounded-lg focus:outline-none focus:border-accent-500 text-base-100"
         >
           <option value="all">All Agents</option>
           {agents.map((agent) => (
@@ -387,7 +387,7 @@ function FiltersPanel({
       {/* Clear Filters */}
       <button
         onClick={onClearFilters}
-        className="ml-auto text-[11px] font-bold text-[--color-text-muted] hover:text-[--color-accent-danger] transition-colors px-3 py-1.5 rounded-lg hover:bg-[--color-bg-hover]"
+        className="ml-auto text-[11px] font-bold text-base-500 hover:text-rose-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-base-800"
       >
         Clear Filters
       </button>

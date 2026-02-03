@@ -221,7 +221,7 @@ export function MentionInput({
       {showMentions && filteredAgents.length > 0 && (
         <div
           ref={dropdownRef}
-          className="absolute z-50 bg-[--color-bg-card] border border-[--color-border] rounded-lg shadow-lg overflow-hidden min-w-[200px] max-h-[200px] overflow-y-auto"
+          className="absolute z-50 bg-base-900 border border-base-800 rounded-lg shadow-lg overflow-hidden min-w-[200px] max-h-[200px] overflow-y-auto"
           style={{
             top: `${dropdownPosition.top}px`,
             left: `${dropdownPosition.left}px`,
@@ -235,8 +235,8 @@ export function MentionInput({
               onMouseEnter={() => setSelectedIndex(index)}
               className={`w-full px-3 py-2 flex items-center gap-2 text-left text-sm transition-colors ${
                 index === selectedIndex
-                  ? "bg-[--color-accent-primary] text-white"
-                  : "hover:bg-[--color-bg-hover]"
+                  ? "bg-accent-500 text-white"
+                  : "hover:bg-base-800"
               }`}
             >
               <span className="text-lg">{agent.avatar_emoji}</span>
@@ -245,7 +245,7 @@ export function MentionInput({
                 className={`text-xs ${
                   index === selectedIndex
                     ? "text-white/70"
-                    : "text-[--color-text-muted]"
+                    : "text-base-500"
                 }`}
               >
                 {agent.role}
@@ -259,7 +259,7 @@ export function MentionInput({
       {showMentions && filteredAgents.length === 0 && mentionQuery && (
         <div
           ref={dropdownRef}
-          className="absolute z-50 bg-[--color-bg-card] border border-[--color-border] rounded-lg shadow-lg p-3 text-sm text-[--color-text-muted]"
+          className="absolute z-50 bg-base-900 border border-base-800 rounded-lg shadow-lg p-3 text-sm text-base-500"
           style={{
             top: `${dropdownPosition.top}px`,
             left: `${dropdownPosition.left}px`,

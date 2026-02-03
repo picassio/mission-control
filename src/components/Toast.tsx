@@ -184,18 +184,18 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
           {TOAST_ICONS[toast.type]}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm text-[--color-text-primary]">
+          <p className="font-semibold text-sm text-base-100">
             {toast.title}
           </p>
           {toast.message && (
-            <p className="text-xs text-[--color-text-secondary] mt-0.5">
+            <p className="text-xs text-base-400 mt-0.5">
               {toast.message}
             </p>
           )}
         </div>
         <button
           onClick={handleClose}
-          className="p-1 hover:bg-white/10 rounded transition-colors text-[--color-text-muted] hover:text-[--color-text-primary]"
+          className="p-1 hover:bg-white/10 rounded transition-colors text-base-500 hover:text-base-100"
           aria-label="Close notification"
         >
           <svg
