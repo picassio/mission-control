@@ -97,7 +97,7 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   
   try {
     // More explicit, action-oriented message
-    const desc = taskDescription ? taskDescription.substring(0, 200) : taskTitle;
+    const desc = taskDescription ? taskDescription.substring(0, 500) : taskTitle;
     const message = `URGENT: You have been assigned task "${taskTitle}". 
 
 EXECUTE THESE COMMANDS NOW:
@@ -114,15 +114,17 @@ mc task ${taskId}
 
 Step 3: Do the work. Task description: ${desc}
 
-Step 4: Post your results
+Step 4: Post your FULL results to the task (not "available on request" - put ALL details here!)
 \`\`\`
-mc message --task ${taskId} --content "YOUR_RESULTS_HERE" --agent ${agentId}
+mc message --task ${taskId} --content "## Results\\n\\n[PUT YOUR COMPLETE FINDINGS HERE - code examples, recommendations, everything]" --agent ${agentId}
 \`\`\`
 
 Step 5: Mark as done
 \`\`\`
 mc task ${taskId} --status done --agent ${agentId}
 \`\`\`
+
+IMPORTANT: In Step 4, post your COMPLETE results. Do NOT say "details available on request" - put everything in the message!
 
 START NOW by running the mc commands above.`;
 
