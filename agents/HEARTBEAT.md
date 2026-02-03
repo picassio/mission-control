@@ -70,18 +70,14 @@ mc activity --limit 5
 
 ### Agent Specialties (who to @mention):
 
-| Agent | Specialty | When to ping |
-|-------|-----------|--------------|
-| **Jarvis** | Lead, coordination | Task prioritization, conflicts, big decisions |
-| **Friday** | Assistant AI | General help, task management |
-| **Fury** | Security | Security reviews, auth issues |
-| **Shuri** | Tech Innovation | New tech, R&D, architecture |
-| **Vision** | Data Analysis | Data questions, analytics |
-| **Loki** | Creative | UX, copy, creative solutions |
-| **Pepper** | Operations | Process, scheduling, resources |
-| **Quill** | Communications | Documentation, announcements |
-| **Wanda** | Reality Shaping | Testing, edge cases, "what if" |
-| **Wong** | Knowledge | Research, documentation, history |
+Run `mc agents` to see all team members and their specialties:
+
+```bash
+mc agents
+```
+
+This shows a live list of all agents, their roles, specialties, and online status.
+Pick the right agent to @mention based on their expertise!
 
 ### Comment Etiquette:
 

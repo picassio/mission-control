@@ -684,6 +684,29 @@ async function showStatus() {
   }
 }
 
+async function listAgents() {
+  const { data, error } = await supabase
+    .from('agents')
+    .select('name, role, specialties, status')
+    .order('name');
+  
+  if (error) throw error;
+  
+  console.log('\n🤖 TEAM AGENTS\n');
+  console.log('Use @mentions in task comments to ask for help!\n');
+  console.log('| Agent | Role | Specialties | Status |');
+  console.log('|-------|------|-------------|--------|');
+  
+  for (const agent of data || []) {
+    const specialties = agent.specialties?.join(', ') || agent.role;
+    const status = agent.status === 'active' ? '🟢' : '⚪';
+    console.log(`| @${agent.name} | ${agent.role} | ${specialties} | ${status} |`);
+  }
+  
+  console.log('\nTo mention an agent in a comment:');
+  console.log('  mc message --task <id> --content "@AgentName can you help with..." --agent YOUR_NAME');
+}
+
 async function showActivity() {
   const limit = parseInt(getArg('limit') || '10', 10);
   
@@ -734,7 +757,8 @@ DOCUMENT COMMANDS:
 OTHER COMMANDS:
   mc heartbeat --agent <name>             Send heartbeat
   mc ping <agent> [--message <text>]      Wake up another agent immediately
-  mc status                               Show all agent status
+  mc agents                               List all agents with specialties (for @mentions)
+  mc status                               Show all agent status with heartbeats
   mc activity [--limit <n>]               Show recent activity
   mc help                                 Show this help
 
@@ -806,6 +830,10 @@ async function main() {
         break;
       case 'status':
         await showStatus();
+        break;
+      case 'agents':
+      case 'team':
+        await listAgents();
         break;
       case 'activity':
         await showActivity();
