@@ -43,7 +43,7 @@ export const tasksApi = {
       query = query.overlaps("tags", filters.tags);
     }
 
-    const { data, error } = await query.order("created_at", {
+    const { data, error } = await query.order("updated_at", {
       ascending: false,
     });
     if (error) throw error;
@@ -52,13 +52,13 @@ export const tasksApi = {
 
   /**
    * Get tasks organized for kanban board
+   * Ordered by updated_at DESC so recently touched tasks appear at top
    */
   async getKanban(): Promise<KanbanBoard> {
     const { data, error } = await supabase
       .from("tasks")
       .select("*")
-      .order("priority", { ascending: false })
-      .order("created_at", { ascending: false });
+      .order("updated_at", { ascending: false });
 
     if (error) throw error;
 
