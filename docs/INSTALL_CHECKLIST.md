@@ -1,0 +1,182 @@
+# Fresh Install Checklist
+
+Use this checklist to verify a fresh Mission Control installation.
+
+## Prerequisites
+
+- [ ] Docker & Docker Compose installed
+- [ ] Bun >= 1.0.0 installed
+- [ ] KIMI_API_KEY environment variable set (for OpenClaw)
+
+## Quick Install
+
+```bash
+git clone https://github.com/your-org/mission-control.git
+cd mission-control
+./scripts/setup.sh
+```
+
+## Manual Install Steps
+
+### 1. Dependencies
+```bash
+bun install
+```
+
+### 2. Supabase
+```bash
+./scripts/setup-supabase.sh
+# or
+bun run supabase:setup
+```
+
+Verify:
+- [ ] Supabase API running at http://localhost:8000
+- [ ] Supabase Studio at http://localhost:3001
+- [ ] `.env.local` created with credentials
+
+### 3. OpenClaw
+```bash
+./scripts/setup-openclaw.sh
+```
+
+Verify:
+- [ ] `openclaw --version` works
+- [ ] Gateway running at ws://localhost:18789
+- [ ] 10 agents configured in `~/.openclaw/openclaw.json`
+- [ ] `mc` CLI available (`mc --help`)
+
+### 4. Skills Sync
+```bash
+bun run skills:sync
+```
+
+Verify:
+- [ ] Skills table populated: `mc skills`
+- [ ] Should show 10+ skills
+
+### 5. Agent Skills Assignment
+```bash
+bun run skills:assign
+# or with dry-run first:
+bun run scripts/sync-agent-skills.ts --dry-run
+```
+
+Verify:
+- [ ] Agents have skills: `mc agents`
+- [ ] OpenClaw config updated with per-agent tools
+
+### 6. Agent API Server
+```bash
+tmux new-session -d -s agent-api 'source .env.local && bun run agent:api'
+```
+
+Verify:
+- [ ] Running on port 3002
+- [ ] `curl http://localhost:3002/health` returns OK
+
+### 7. Agent Daemon
+```bash
+tmux new-session -d -s agent-daemon 'source .env.local && bun run agent:daemon'
+```
+
+Verify:
+- [ ] Listening for task triggers
+- [ ] `tmux attach -t agent-daemon` shows logs
+
+### 8. UI Dev Server
+```bash
+tmux new-session -d -s mc-ui 'bun run dev --host 0.0.0.0'
+```
+
+Verify:
+- [ ] Running at http://localhost:3000
+- [ ] Login page loads
+
+### 9. Create Admin User
+```bash
+./scripts/create-admin.sh
+```
+
+Verify:
+- [ ] Can login with admin@mission-control.local / MissionControl2026!
+
+## Verification Commands
+
+```bash
+# Check all services
+mc status                    # Agent heartbeat status
+mc agents                    # All agents with skills
+mc skills                    # Available skills
+mc tasks                     # Task list
+
+# Check tmux sessions
+tmux ls                      # Should show: mc-ui, agent-api, agent-daemon, openclaw-gateway
+
+# Check Supabase
+curl http://localhost:8000/rest/v1/ -H "apikey: $VITE_SUPABASE_ANON_KEY"
+```
+
+## Troubleshooting
+
+### Skills not showing
+```bash
+# Re-sync from OpenClaw
+bun run skills:sync
+```
+
+### Agents not showing skills
+```bash
+# Check DB
+mc agents --verbose
+
+# Re-assign and sync
+bun run skills:assign
+```
+
+### Agent API not starting
+```bash
+# Check env vars
+source .env.local
+echo $VITE_SUPABASE_URL
+
+# Run manually
+bun run scripts/agent-api-server.ts
+```
+
+### Gateway not connecting
+```bash
+# Check OpenClaw status
+openclaw gateway status
+
+# Restart
+systemctl --user restart openclaw-gateway
+```
+
+## Services Summary
+
+| Service | Port | tmux Session |
+|---------|------|--------------|
+| Mission Control UI | 3000 | mc-ui |
+| Agent API | 3002 | agent-api |
+| Supabase API | 8000 | (docker) |
+| Supabase Studio | 3001 | (docker) |
+| OpenClaw Gateway | 18789 | openclaw-gateway |
+
+## Files Created
+
+```
+~/.openclaw/
+├── openclaw.json          # Agent configuration
+└── skills/
+    └── mission-control/   # MC skill definition
+
+/home/ubuntu/projects/mission-control/
+├── .env.local             # Environment variables
+├── bin/mc                 # MC CLI
+└── agents/
+    ├── HEARTBEAT.md       # Shared heartbeat protocol
+    ├── jarvis/            # Agent workspaces
+    ├── shuri/
+    └── ...
+```
