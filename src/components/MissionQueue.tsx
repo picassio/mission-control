@@ -52,6 +52,7 @@ const VISIBLE_STATUSES = [
   "inbox",
   "assigned",
   "in_progress",
+  "blocked",
   "review",
   "done",
 ] as const;
