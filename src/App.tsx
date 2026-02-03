@@ -52,7 +52,7 @@ function Dashboard() {
   const tasksInQueue = tasks?.filter((t) => t.status !== "done").length || 0;
 
   return (
-    <div className="min-h-screen bg-[--color-bg-main] flex">
+    <div className="min-h-screen bg-base-950 flex">
       {/* Left Sidebar - Agents */}
       <AgentsSidebar agents={agents || []} />
 
@@ -99,9 +99,9 @@ interface HeaderProps {
 
 function Header({ activeAgentsCount, tasksInQueue, currentTime, onCreateTask }: HeaderProps) {
   return (
-    <header className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center justify-between px-6">
+    <header className="h-16 bg-base-900 border-b border-base-800 flex items-center justify-between px-6">
       <div className="flex items-center gap-8">
-        <h1 className="text-xl font-bold tracking-tight">MISSION CONTROL</h1>
+        <h1 className="text-xl font-bold tracking-tight text-base-100">MISSION CONTROL</h1>
 
         <div className="flex items-center gap-6 text-sm">
           <StatDisplay value={activeAgentsCount} label="Agents Active" />
@@ -111,8 +111,8 @@ function Header({ activeAgentsCount, tasksInQueue, currentTime, onCreateTask }: 
         {/* Create Task Button */}
         <button
           onClick={onCreateTask}
-          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium 
-                   rounded-md transition-colors flex items-center gap-1"
+          className="px-3 py-1.5 bg-accent-500 hover:bg-accent-600 text-base-950 text-sm font-medium 
+                   rounded-lg transition-colors flex items-center gap-1"
         >
           <span>+</span>
           <span className="hidden sm:inline">New Task</span>
@@ -136,8 +136,8 @@ interface StatDisplayProps {
 function StatDisplay({ value, label }: StatDisplayProps) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-3xl font-light mono">{value}</span>
-      <span className="text-[--color-text-secondary] uppercase text-xs tracking-wide">
+      <span className="text-3xl font-light mono text-base-100">{value}</span>
+      <span className="text-base-400 uppercase text-xs tracking-wide">
         {label}
       </span>
     </div>
@@ -151,8 +151,8 @@ interface ClockProps {
 function Clock({ time }: ClockProps) {
   return (
     <div className="text-right">
-      <div className="text-2xl font-light mono">{formatClockTime(time)}</div>
-      <div className="text-xs text-[--color-text-muted] tracking-wide">
+      <div className="text-2xl font-light mono text-base-100">{formatClockTime(time)}</div>
+      <div className="text-xs text-base-500 tracking-wide">
         {formatClockDate(time)}
       </div>
     </div>
@@ -162,8 +162,8 @@ function Clock({ time }: ClockProps) {
 function OnlineIndicator() {
   return (
     <div className="flex items-center gap-2">
-      <div className="w-2 h-2 rounded-full bg-[--color-status-online] status-pulse" />
-      <span className="text-sm font-medium text-[--color-status-online]">ONLINE</span>
+      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+      <span className="text-sm font-medium text-emerald-400">ONLINE</span>
     </div>
   );
 }
