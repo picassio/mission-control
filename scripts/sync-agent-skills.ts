@@ -145,26 +145,13 @@ async function main() {
     }
 
     const dbSkills = dbAgent.skills || ["mission-control"];
-    const deniedSkills = allSkills.filter((s) => !dbSkills.includes(s));
 
     // Configure tools for this agent
-    // Default to "coding" profile which includes exec tool for running mc commands
+    // Use allow: ["*"] to grant all tools including exec (needed for mc CLI)
+    // Skills are tracked in the database but don't restrict OpenClaw tools
     const toolsConfig: NonNullable<typeof openclawAgents[0]["tools"]> = {
-      profile: "coding" as const,
+      allow: ["*"] as string[],
     };
-
-    // If agent doesn't have all skills, add deny list
-    if (deniedSkills.length > 0 && deniedSkills.length < allSkills.length) {
-      toolsConfig.deny = deniedSkills;
-    }
-    
-    // If agent has very few skills, use allow instead
-    // Use "coding" profile so agents have exec tool to run mc commands
-    if (dbSkills.length < allSkills.length / 2) {
-      delete toolsConfig.deny;
-      toolsConfig.profile = "coding" as const;
-      toolsConfig.alsoAllow = dbSkills;
-    }
 
     // Update the agent
     const oldTools = openclawAgents[ocAgentIndex].tools;
@@ -173,14 +160,7 @@ async function main() {
     const hasChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
     if (hasChanged) {
       updated++;
-      console.log(`✏️  ${dbAgent.name}:`);
-      console.log(`   Skills: ${dbSkills.join(", ")}`);
-      if (toolsConfig.deny) {
-        console.log(`   Denied: ${toolsConfig.deny.length} skills`);
-      }
-      if (toolsConfig.alsoAllow) {
-        console.log(`   Profile: ${toolsConfig.profile} + ${toolsConfig.alsoAllow.length} skills`);
-      }
+      console.log(`✏️  ${dbAgent.name}: tools.allow=["*"], skills=${dbSkills.join(", ")}`);
     } else {
       console.log(`✓  ${dbAgent.name}: No changes`);
     }
