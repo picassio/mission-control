@@ -119,7 +119,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = task.title.toLowerCase().includes(query);
         const matchesDesc = task.description?.toLowerCase().includes(query);
-        const matchesTags = task.tags.some((t) =>
+        const matchesTags = (task.tags || []).some((t) =>
           t.toLowerCase().includes(query),
         );
         if (!matchesTitle && !matchesDesc && !matchesTags) return false;
