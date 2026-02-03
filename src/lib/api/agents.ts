@@ -177,10 +177,23 @@ export const agentsApi = {
   },
 
   /**
-   * Update agent skills
+   * Update agent skills and regenerate SOUL.md
    */
   async updateSkills(id: string, skills: string[]): Promise<Agent> {
-    return this.update(id, { skills } as Partial<Agent>);
+    // Update in database
+    const agent = await this.update(id, { skills } as Partial<Agent>);
+    
+    // Try to sync to OpenClaw and regenerate SOUL.md
+    // This is fire-and-forget - we don't want to block the UI
+    import("./agentSync").then(({ agentSyncApi }) => {
+      agentSyncApi.syncAgentSkills(agent.name).catch((err) => {
+        console.warn("Failed to sync agent skills to OpenClaw:", err);
+      });
+    }).catch(() => {
+      // Module load failed, ignore
+    });
+    
+    return agent;
   },
 
   /**
