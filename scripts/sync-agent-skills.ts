@@ -3,7 +3,15 @@
  * Sync Agent Skills to OpenClaw
  *
  * Reads skill assignments from Mission Control DB and updates
- * OpenClaw config with per-agent tool restrictions.
+ * OpenClaw config. Skills in the database are for:
+ * - Documentation (what each agent is designed to do)
+ * - UI display (show skills in Mission Control)
+ * - Agent guidance (SOUL.md references these skills)
+ *
+ * NOTE: We use tools.allow=["*"] for all agents because:
+ * - OpenClaw "skills" are knowledge files, not permissions
+ * - Agents need "exec" tool to run mc CLI commands
+ * - Tool profiles (minimal, coding, full) don't include exec
  *
  * Usage:
  *   bun run scripts/sync-agent-skills.ts
