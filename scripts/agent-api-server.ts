@@ -9,14 +9,20 @@
  *   bun run scripts/agent-api-server.ts
  *
  * Endpoints:
- *   POST /api/agents/create     - Create agent in DB + OpenClaw
- *   POST /api/agents/update     - Update agent and sync SOUL
+ *   POST /api/agents/create     - Create agent in DB + OpenClaw (auto-syncs skills)
+ *   POST /api/agents/update     - Update agent and sync SOUL (auto-syncs skills if changed)
  *   POST /api/agents/delete     - Delete agent from both systems
  *   POST /api/agents/sync       - Sync all agents to OpenClaw
  *   POST /api/agents/sync-one   - Sync single agent to OpenClaw
  *   GET  /api/agents/status     - Check sync status
- *   GET  /api/skills/sync       - Sync skills from OpenClaw
+ *   GET  /api/skills/sync       - Sync skill catalog from OpenClaw to DB
+ *   POST /api/skills/assign     - Push agent skill assignments to OpenClaw
  *   GET  /health                - Health check
+ * 
+ * Auto-sync behavior:
+ *   - Creating an agent auto-syncs its skills to OpenClaw
+ *   - Updating an agent's skills auto-syncs to OpenClaw
+ *   - Gateway is auto-reloaded after sync
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -427,6 +433,10 @@ async function handleCreateAgent(req: Request): Promise<Response> {
     const workspacePath = createWorkspace(agent.name, body.soul);
     addAgentToOpenClaw(agentId, workspacePath, body.is_default || false);
 
+    // Sync skills to OpenClaw (apply restrictions)
+    const skillsSync = await syncAgentSkillsToOpenClaw(agent.name);
+    console.log(`🔄 Skills sync for ${agent.name}:`, skillsSync);
+
     // Reload gateway
     const reloaded = await reloadGateway();
 
@@ -435,6 +445,7 @@ async function handleCreateAgent(req: Request): Promise<Response> {
       agent,
       workspace: workspacePath,
       gatewayReloaded: reloaded,
+      skillsSynced: skillsSync.success,
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -528,12 +539,21 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
       }
     }
 
+    // Sync skills to OpenClaw if skills changed
+    let skillsSynced = false;
+    if (body.skills !== undefined) {
+      const skillsSync = await syncAgentSkillsToOpenClaw(body.name || current.name);
+      skillsSynced = skillsSync.success;
+      console.log(`🔄 Skills sync for ${body.name || current.name}:`, skillsSync);
+    }
+
     const reloaded = await reloadGateway();
 
     return Response.json({
       success: true,
       agent,
       gatewayReloaded: reloaded,
+      skillsSynced,
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -734,6 +754,115 @@ async function handleSyncSkills(): Promise<Response> {
   return Response.json(result);
 }
 
+// Sync agent skills to OpenClaw (apply restrictions)
+async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
+  success: boolean;
+  updated: number;
+  error?: string;
+}> {
+  try {
+    // Get agents from DB
+    let query = supabase.from("agents").select("id, name, skills").order("name");
+    if (agentName) {
+      query = query.ilike("name", agentName);
+    }
+    const { data: dbAgents, error: agentsError } = await query;
+
+    if (agentsError) {
+      return { success: false, updated: 0, error: agentsError.message };
+    }
+
+    // Get all available skills
+    const { data: skillsData } = await supabase
+      .from("skills")
+      .select("name")
+      .eq("enabled", true);
+    const allSkills = skillsData?.map((s) => s.name) || [];
+
+    // Read OpenClaw config
+    const config = readOpenClawConfig();
+    const openclawAgents = config.agents?.list || [];
+
+    let updated = 0;
+    for (const dbAgent of dbAgents || []) {
+      const agentId = dbAgent.name.toLowerCase();
+      const ocAgentIndex = openclawAgents.findIndex(
+        (a) => a.id.toLowerCase() === agentId
+      );
+
+      if (ocAgentIndex === -1) {
+        console.log(`⚠️  ${dbAgent.name}: Not found in OpenClaw, skipping`);
+        continue;
+      }
+
+      const dbSkills = dbAgent.skills || ["mission-control"];
+
+      // Configure tools for this agent
+      type ToolsConfig = {
+        profile?: "minimal" | "coding" | "messaging" | "full";
+        allow?: string[];
+        alsoAllow?: string[];
+        deny?: string[];
+      };
+      
+      const toolsConfig: ToolsConfig = {
+        profile: "full" as const,
+      };
+
+      // If agent has less than half the skills, use minimal + alsoAllow
+      if (dbSkills.length < allSkills.length / 2) {
+        toolsConfig.profile = "minimal" as const;
+        toolsConfig.alsoAllow = dbSkills;
+      } else {
+        // Otherwise use full profile with deny list
+        const deniedSkills = allSkills.filter((s) => !dbSkills.includes(s));
+        if (deniedSkills.length > 0) {
+          toolsConfig.deny = deniedSkills;
+        }
+      }
+
+      // Update the agent
+      const oldTools = openclawAgents[ocAgentIndex].tools;
+      openclawAgents[ocAgentIndex].tools = toolsConfig;
+
+      const hasChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
+      if (hasChanged) {
+        updated++;
+        console.log(`✏️  ${dbAgent.name}: Skills updated in OpenClaw config`);
+      }
+    }
+
+    // Write config if changed
+    if (updated > 0) {
+      config.agents = config.agents || {};
+      config.agents.list = openclawAgents;
+      writeOpenClawConfig(config);
+      
+      // Reload gateway
+      await reloadGateway();
+    }
+
+    return { success: true, updated };
+  } catch (err) {
+    return { success: false, updated: 0, error: (err as Error).message };
+  }
+}
+
+async function handleSyncAgentSkills(req: Request): Promise<Response> {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const agentName = body.agent_name as string | undefined;
+    
+    const result = await syncAgentSkillsToOpenClaw(agentName);
+    if (!result.success) {
+      return Response.json({ error: result.error }, { status: 500 });
+    }
+    return Response.json(result);
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
 async function handleStatus(): Promise<Response> {
   try {
     // Get DB agents
@@ -821,6 +950,7 @@ const server = Bun.serve({
         "/api/agents/sync",
         "/api/agents/sync-one",
         "/api/skills/sync",
+        "/api/skills/assign",
       ];
 
       // Status endpoint requires auth but not admin
@@ -865,6 +995,11 @@ const server = Bun.serve({
 
       if (url.pathname === "/api/skills/sync" && method === "GET") {
         return respond(await handleSyncSkills());
+      }
+
+      // Sync agent skills to OpenClaw (apply restrictions)
+      if (url.pathname === "/api/skills/assign" && method === "POST") {
+        return respond(await handleSyncAgentSkills(req));
       }
 
       return respond(Response.json({ error: "Not found" }, { status: 404 }));
@@ -939,16 +1074,18 @@ Auth:
   - API Token: ${API_TOKEN ? "configured ✓" : "not set"}
 
 Endpoints:
-  POST /api/agents/create     Create agent in DB + OpenClaw  [admin]
-  POST /api/agents/update     Update agent and sync          [admin]
-  POST /api/agents/delete     Delete agent from both         [admin]
-  POST /api/agents/sync       Sync all agents to OpenClaw    [admin]
-  POST /api/agents/sync-one   Sync single agent              [admin]
-  GET  /api/agents/status     Check sync status              [auth]
-  GET  /api/skills/sync       Sync skills from OpenClaw      [admin]
-  GET  /health                Health check                   [public]
+  POST /api/agents/create     Create agent (auto-syncs skills)  [admin]
+  POST /api/agents/update     Update agent (auto-syncs skills)  [admin]
+  POST /api/agents/delete     Delete agent from both            [admin]
+  POST /api/agents/sync       Sync all agents to OpenClaw       [admin]
+  POST /api/agents/sync-one   Sync single agent                 [admin]
+  GET  /api/agents/status     Check sync status                 [auth]
+  GET  /api/skills/sync       Sync skill catalog from OpenClaw  [admin]
+  POST /api/skills/assign     Push skill assignments to OpenClaw[admin]
+  GET  /health                Health check                      [public]
 
-Skills sync: on startup + every ${Math.round(SKILL_SYNC_INTERVAL_MS / 60000)} minutes
+Auto-sync: Agent skills → OpenClaw on create/update
+Skills catalog: synced on startup + every ${Math.round(SKILL_SYNC_INTERVAL_MS / 60000)} minutes
 
 Press Ctrl+C to stop.
 `);
