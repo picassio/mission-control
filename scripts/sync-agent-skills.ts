@@ -155,10 +155,11 @@ async function main() {
     const dbSkills = dbAgent.skills || ["mission-control"];
 
     // Configure tools for this agent
-    // Use allow: ["*"] to grant all tools including exec (needed for mc CLI)
+    // Use profile: "full" to grant all tools including exec (needed for mc CLI)
+    // Note: allow: ["*"] doesn't work - OpenClaw ignores unknown entries
     // Skills are tracked in the database but don't restrict OpenClaw tools
     const toolsConfig: NonNullable<typeof openclawAgents[0]["tools"]> = {
-      allow: ["*"] as string[],
+      profile: "full" as const,
     };
 
     // Update the agent
