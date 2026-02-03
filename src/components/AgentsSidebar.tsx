@@ -1,4 +1,17 @@
+/**
+ * Agents Sidebar - TimeFlow-inspired team member list
+ * 
+ * Features:
+ * - Clean card-based agent list
+ * - Status dots with semantic colors
+ * - Level badges (Lead, SPC, INT)
+ * - Search functionality
+ * - Keyboard navigation
+ */
+
 import { useState, useCallback, useRef, useEffect } from "react";
+import { Search, Users, Wifi, WifiOff, Clock } from "lucide-react";
+import { cn } from "../lib/utils";
 import type { Agent } from "../lib/database.types";
 
 interface AgentsSidebarProps {
@@ -6,28 +19,39 @@ interface AgentsSidebarProps {
   onAgentSelect?: (agent: Agent) => void;
 }
 
-// Status text mapping
-const STATUS_TEXT = {
-  active: "Online",
-  blocked: "Blocked",
-  idle: "Standby",
-  offline: "Offline",
+// Status configuration
+const STATUS_CONFIG = {
+  active: {
+    label: "Online",
+    icon: Wifi,
+    color: "text-emerald-400",
+    dotColor: "bg-emerald-400",
+  },
+  blocked: {
+    label: "Blocked",
+    icon: WifiOff,
+    color: "text-rose-400",
+    dotColor: "bg-rose-400",
+  },
+  idle: {
+    label: "Standby",
+    icon: Clock,
+    color: "text-amber-400",
+    dotColor: "bg-amber-400",
+  },
+  offline: {
+    label: "Offline",
+    icon: WifiOff,
+    color: "text-base-500",
+    dotColor: "bg-base-500",
+  },
 } as const;
 
 // Level badge configuration
-const LEVEL_BADGES = {
-  lead: {
-    label: "Lead",
-    className: "badge-lead",
-  },
-  specialist: {
-    label: "SPC",
-    className: "badge-spc",
-  },
-  intern: {
-    label: "INT",
-    className: "badge-int",
-  },
+const LEVEL_CONFIG = {
+  lead: { label: "Lead", className: "bg-amber-500/20 text-amber-400" },
+  specialist: { label: "SPC", className: "bg-accent-500/20 text-accent-400" },
+  intern: { label: "INT", className: "bg-purple-500/20 text-purple-400" },
 } as const;
 
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
@@ -43,49 +67,17 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
     onAgentSelect?.(agent);
   };
 
-  const getAgentStatus = (
-    agent: Agent,
-  ): "active" | "blocked" | "idle" | "offline" => {
+  const getAgentStatus = (agent: Agent): "active" | "blocked" | "idle" | "offline" => {
     if (agent.status === "active") return "active";
     if (agent.status === "blocked") return "blocked";
     if (agent.status === "offline") return "offline";
-    // Check recent heartbeat
     if (
       agent.last_heartbeat &&
-      Date.now() - new Date(agent.last_heartbeat).getTime() <
-        HEARTBEAT_TIMEOUT_MS
+      Date.now() - new Date(agent.last_heartbeat).getTime() < HEARTBEAT_TIMEOUT_MS
     ) {
       return "active";
     }
     return "idle";
-  };
-
-  const getStatusStyles = (
-    status: "active" | "blocked" | "idle" | "offline",
-  ) => {
-    const styles = {
-      active: {
-        text: "text-[--color-accent-success]",
-        dot: "bg-[--color-accent-success]",
-        glow: "shadow-[--color-accent-success]/50",
-      },
-      blocked: {
-        text: "text-[--color-accent-danger]",
-        dot: "bg-[--color-accent-danger]",
-        glow: "shadow-[--color-accent-danger]/50",
-      },
-      idle: {
-        text: "text-[--color-accent-warning]",
-        dot: "bg-[--color-accent-warning]",
-        glow: "shadow-[--color-accent-warning]/50",
-      },
-      offline: {
-        text: "text-[--color-text-muted]",
-        dot: "bg-[--color-text-muted]",
-        glow: "",
-      },
-    };
-    return styles[status];
   };
 
   // Filter agents by search query
@@ -93,8 +85,12 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
     (agent) =>
       searchQuery === "" ||
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      agent.role.toLowerCase().includes(searchQuery.toLowerCase()),
+      agent.role.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // Count online/standby
+  const onlineCount = agents.filter((a) => getAgentStatus(a) === "active").length;
+  const standbyCount = agents.filter((a) => getAgentStatus(a) === "idle").length;
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -110,7 +106,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
         handleAgentClick(filteredAgents[focusedIndex]);
       }
     },
-    [filteredAgents, focusedIndex],
+    [filteredAgents, focusedIndex]
   );
 
   // Reset focus when search changes
@@ -120,182 +116,133 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
 
   return (
     <aside
-      id="agents-sidebar"
-      className="sidebar flex flex-col h-screen"
-      style={{ width: "var(--spacing-sidebar-width)" }}
+      className="flex flex-col h-screen bg-base-950 border-r border-base-800"
+      style={{ width: "280px" }}
       role="complementary"
       aria-label="Agents list"
     >
-      {/* Sidebar Header */}
-      <div className="p-4 border-b border-[--color-border] bg-[--gradient-subtle]">
+      {/* Header */}
+      <div className="px-4 py-4 border-b border-base-800">
         <div className="flex items-center justify-between">
-          <h2
-            className="text-sm font-bold text-[--color-text-primary] uppercase tracking-wider"
-            id="agents-list-label"
-          >
+          <h2 className="text-sm font-bold text-base-100 uppercase tracking-wider">
             Team Agents
           </h2>
-          <span className="text-xs font-bold text-[--color-text-muted] bg-[--color-bg-muted] px-2.5 py-1 rounded-full">
+          <span className="px-2 py-0.5 text-xs font-medium text-base-400 bg-base-800 rounded-full">
             {agents.length}
           </span>
         </div>
       </div>
 
-      {/* Search Input */}
-      <div className="px-3 py-3 border-b border-[--color-border-subtle]">
+      {/* Search */}
+      <div className="px-3 py-3 border-b border-base-800">
         <div className="relative">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[--color-text-muted]"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-500" />
           <input
             type="search"
             placeholder="Search agents..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="input pl-10 py-2.5 text-sm bg-[--color-bg-main]"
+            className="w-full pl-9 pr-3 py-2 bg-base-900 border border-base-800 rounded-lg text-sm text-base-200 placeholder:text-base-500 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
             aria-label="Search agents by name or role"
           />
         </div>
       </div>
 
-      {/* Agents List */}
+      {/* Agent List */}
       <div
         ref={listRef}
         className="flex-1 overflow-y-auto p-2 space-y-1"
         role="listbox"
-        aria-labelledby="agents-list-label"
-        aria-activedescendant={
-          focusedIndex >= 0
-            ? `agent-${filteredAgents[focusedIndex]?.id}`
-            : undefined
-        }
+        aria-label="Agents"
       >
         {filteredAgents.length === 0 ? (
-          <div className="text-center py-10 px-4">
-            <div className="text-3xl mb-3 opacity-30">🔍</div>
-            <div className="text-sm text-[--color-text-muted]">
-              No agents found
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="w-12 h-12 rounded-full bg-base-800 flex items-center justify-center mb-3">
+              <Users className="w-6 h-6 text-base-600" />
             </div>
-            <div className="text-xs text-[--color-text-muted] mt-1 opacity-60">
-              Try a different search
-            </div>
+            <p className="text-sm font-medium text-base-400">No agents found</p>
+            <p className="text-xs text-base-500 mt-1">Try a different search</p>
           </div>
         ) : (
           filteredAgents.map((agent, index) => {
             const status = getAgentStatus(agent);
-            const statusStyles = getStatusStyles(status);
-            const levelBadge = LEVEL_BADGES[agent.level];
+            const statusConfig = STATUS_CONFIG[status];
+            const levelConfig = LEVEL_CONFIG[agent.level];
 
             return (
-              <AgentListItem
+              <button
                 key={agent.id}
-                agent={agent}
-                status={status}
-                statusStyles={statusStyles}
-                levelBadge={levelBadge}
-                isSelected={selectedAgentId === agent.id}
-                isFocused={focusedIndex === index}
                 onClick={() => handleAgentClick(agent)}
-              />
+                role="option"
+                aria-selected={selectedAgentId === agent.id}
+                className={cn(
+                  "w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all",
+                  selectedAgentId === agent.id
+                    ? "bg-accent-500/10 border border-accent-500/30"
+                    : "hover:bg-base-800/70 border border-transparent",
+                  focusedIndex === index && "bg-base-800"
+                )}
+              >
+                {/* Avatar */}
+                <div className="relative flex-shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-base-800 flex items-center justify-center text-lg border border-base-700">
+                    {agent.avatar_emoji}
+                  </div>
+                  <div
+                    className={cn(
+                      "absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-base-950",
+                      statusConfig.dotColor,
+                      status === "active" && "animate-pulse"
+                    )}
+                  />
+                </div>
+
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-base-100 truncate">
+                      {agent.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded",
+                        levelConfig.className
+                      )}
+                    >
+                      {levelConfig.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-base-500 truncate">{agent.role}</p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <div
+                      className={cn("w-1.5 h-1.5 rounded-full", statusConfig.dotColor)}
+                    />
+                    <span className={cn("text-[11px] font-medium", statusConfig.color)}>
+                      {statusConfig.label}
+                    </span>
+                  </div>
+                </div>
+              </button>
             );
           })
         )}
       </div>
 
-      {/* Footer info */}
-      <div className="p-3 border-t border-[--color-border] text-center">
-        <div className="flex items-center justify-center gap-4 text-[10px] text-[--color-text-muted] uppercase tracking-wider">
+      {/* Footer Stats */}
+      <div className="px-4 py-3 border-t border-base-800">
+        <div className="flex items-center justify-center gap-6 text-xs text-base-500">
           <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[--color-accent-success]" />
-            {agents.filter(a => getAgentStatus(a) === 'active').length} Online
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            {onlineCount} Online
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[--color-accent-warning]" />
-            {agents.filter(a => getAgentStatus(a) === 'idle').length} Standby
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            {standbyCount} Standby
           </span>
         </div>
       </div>
     </aside>
-  );
-}
-
-interface AgentListItemProps {
-  agent: Agent;
-  status: "active" | "blocked" | "idle" | "offline";
-  statusStyles: { text: string; dot: string; glow: string };
-  levelBadge: { label: string; className: string };
-  isSelected?: boolean;
-  isFocused?: boolean;
-  onClick?: () => void;
-}
-
-function AgentListItem({
-  agent,
-  status,
-  statusStyles,
-  levelBadge,
-  isSelected,
-  isFocused,
-  onClick,
-}: AgentListItemProps) {
-  return (
-    <button
-      id={`agent-${agent.id}`}
-      onClick={onClick}
-      role="option"
-      aria-selected={isSelected}
-      aria-label={`${agent.name}, ${agent.role}, status: ${STATUS_TEXT[status]}`}
-      className={`agent-item w-full text-left ${isSelected ? "selected" : ""} ${isFocused ? "bg-[--color-bg-hover]" : ""}`}
-    >
-      {/* Avatar with status indicator */}
-      <div className="relative flex-shrink-0">
-        <div
-          className="w-10 h-10 flex items-center justify-center text-lg rounded-xl bg-[--color-bg-muted] border border-[--color-border] shadow-sm"
-          aria-hidden="true"
-        >
-          {agent.avatar_emoji}
-        </div>
-        {/* Status indicator */}
-        <div
-          className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[2.5px] border-[--color-bg-sidebar] ${statusStyles.dot} ${status === "active" ? `shadow-sm ${statusStyles.glow}` : ""}`}
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-0.5">
-          <span className="text-[--color-text-sidebar] font-semibold text-sm truncate">
-            {agent.name}
-          </span>
-          <span
-            className={`badge ${levelBadge.className}`}
-            aria-label={`Level: ${levelBadge.label}`}
-          >
-            {levelBadge.label}
-          </span>
-        </div>
-        <div className="text-xs text-[--color-text-muted] truncate font-medium">
-          {agent.role}
-        </div>
-        <div className="flex items-center gap-1.5 mt-1">
-          <div className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot} ${status === "active" ? "animate-pulse" : ""}`} />
-          <span className={`text-[11px] font-medium ${statusStyles.text}`}>
-            {STATUS_TEXT[status]}
-          </span>
-        </div>
-      </div>
-    </button>
   );
 }
 

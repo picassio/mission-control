@@ -1,261 +1,335 @@
 /**
- * Admin system configuration page.
+ * Admin Config Page - TimeFlow-inspired settings page
+ * 
+ * Features:
+ * - Grouped settings sections
+ * - Toggle switches
+ * - Input fields with descriptions
+ * - Save button with loading state
  */
 
 import { useState, useEffect } from "react";
-import { supabase } from "../../lib/supabase";
+import { Settings, Save, RefreshCw, Clock, Shield, Bell, Archive, Check } from "lucide-react";
+import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
-import { Skeleton } from "../../components/LoadingStates";
-import type { Config } from "../../lib/database.types";
+import { supabase } from "../../lib/supabase";
+import { useToast } from "../../components/Toast";
+
+interface ConfigItem {
+  key: string;
+  value: string;
+  description: string | null;
+}
 
 export function AdminConfig() {
-  const [configs, setConfigs] = useState<Config[]>([]);
+  const [configs, setConfigs] = useState<ConfigItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const toast = useToast();
 
-  const fetchConfigs = async () => {
+  // Form state
+  const [taskArchiveDays, setTaskArchiveDays] = useState("3");
+  const [enableNotifications, setEnableNotifications] = useState(true);
+  const [heartbeatTimeout, setHeartbeatTimeout] = useState("20");
+
+  // Load configs
+  useEffect(() => {
+    loadConfigs();
+  }, []);
+
+  // Clear save success after 3 seconds
+  useEffect(() => {
+    if (saveSuccess) {
+      const timer = setTimeout(() => setSaveSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [saveSuccess]);
+
+  const loadConfigs = async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
-        .from('config')
-        .select('*')
-        .order('key');
-      
+        .from("config")
+        .select("*")
+        .order("key");
+
       if (error) throw error;
-      setConfigs(data || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch config');
+
+      const configData = (data || []) as ConfigItem[];
+      setConfigs(configData);
+
+      // Initialize form state from loaded configs
+      const archiveDays = configData.find((c) => c.key === "task_archive_days");
+      if (archiveDays) setTaskArchiveDays(archiveDays.value);
+
+      const notifications = configData.find((c) => c.key === "enable_notifications");
+      if (notifications) setEnableNotifications(notifications.value === "true");
+
+      const timeout = configData.find((c) => c.key === "heartbeat_timeout_minutes");
+      if (timeout) setHeartbeatTimeout(timeout.value);
+    } catch (error) {
+      console.error("Failed to load configs:", error);
+      toast.error("Failed to load settings");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchConfigs();
-  }, []);
-
-  const handleEdit = (config: Config) => {
-    setEditingKey(config.key);
-    setEditValue(JSON.stringify(config.value, null, 2));
-  };
-
-  const handleSave = async (key: string) => {
-    setSaving(key);
+  const handleSave = async () => {
+    setSaving(true);
     try {
-      let parsedValue;
-      try {
-        parsedValue = JSON.parse(editValue);
-      } catch {
-        parsedValue = editValue;
+      // Upsert configs
+      const updates = [
+        { key: "task_archive_days", value: taskArchiveDays, description: "Days until completed tasks are auto-archived" },
+        { key: "enable_notifications", value: String(enableNotifications), description: "Enable system notifications" },
+        { key: "heartbeat_timeout_minutes", value: heartbeatTimeout, description: "Minutes until agent is marked offline" },
+      ];
+
+      for (const config of updates) {
+        const { error } = await (supabase
+          .from("config") as any)
+          .upsert(config, { onConflict: "key" });
+
+        if (error) throw error;
       }
 
-      const { error } = await supabase
-        .from('config')
-        .update({ value: parsedValue } as never)
-        .eq('key', key);
-      
-      if (error) throw error;
-      
-      setConfigs(configs.map(c => 
-        c.key === key ? { ...c, value: parsedValue } : c
-      ));
-      setEditingKey(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save');
+      setHasChanges(false);
+      setSaveSuccess(true);
+      toast.success("Settings saved");
+    } catch (error) {
+      console.error("Failed to save configs:", error);
+      toast.error("Failed to save settings");
     } finally {
-      setSaving(null);
+      setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    setEditingKey(null);
-    setEditValue("");
+  const handleChange = () => {
+    setHasChanges(true);
+    setSaveSuccess(false);
   };
 
-  // Group configs by category
-  const groupedConfigs = configs.reduce((acc, config) => {
-    const category = config.key.split('.')[0] || 'general';
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(config);
-    return acc;
-  }, {} as Record<string, Config[]>);
-
   return (
-    <AdminLayout title="System Configuration">
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <p className="text-[--color-text-secondary]">
-            Manage system settings and configuration values
-          </p>
+    <AdminLayout
+      title="Configuration"
+      description="Manage system settings and preferences"
+      icon={<Settings className="w-6 h-6 text-accent-500" />}
+      actions={
+        <div className="flex items-center gap-3">
           <button
-            onClick={fetchConfigs}
-            className="px-3 py-1.5 text-sm bg-[--color-bg-main] rounded-md hover:bg-[--color-border]"
+            onClick={loadConfigs}
+            disabled={loading || saving}
+            className="flex items-center gap-2 px-3 py-2 bg-base-800 hover:bg-base-700 border border-base-700 rounded-lg text-sm text-base-300 transition-colors disabled:opacity-50"
           >
-            Refresh
+            <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={loading || saving || !hasChanges}
+            className="flex items-center gap-2 px-4 py-2 bg-accent-500 hover:bg-accent-600 text-base-950 font-medium rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Save className={cn("w-4 h-4", saving && "animate-pulse")} />
+            <span>{saving ? "Saving..." : "Save Changes"}</span>
           </button>
         </div>
-
-        {/* Error */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md flex justify-between">
-            <span>{error}</span>
-            <button onClick={() => setError(null)}>✕</button>
+      }
+    >
+      <div className="space-y-6">
+        {/* Save Success Banner */}
+        {saveSuccess && (
+          <div className="flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+            <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0">
+              <Check className="w-3 h-3 text-white" />
+            </div>
+            <p className="text-sm font-medium text-emerald-400">Settings saved successfully</p>
           </div>
         )}
 
-        {/* Config Groups */}
         {loading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-          </div>
+          <ConfigSkeleton />
         ) : (
-          Object.entries(groupedConfigs).map(([category, items]) => (
-            <ConfigGroup
-              key={category}
-              category={category}
-              configs={items}
-              editingKey={editingKey}
-              editValue={editValue}
-              saving={saving}
-              onEdit={handleEdit}
-              onSave={handleSave}
-              onCancel={handleCancel}
-              onEditValueChange={setEditValue}
-            />
-          ))
+          <>
+            {/* Task Settings */}
+            <div className="bg-base-900 rounded-xl border border-base-800 p-6">
+              <div className="flex items-center gap-2 mb-6">
+                <Archive className="w-5 h-5 text-accent-500" />
+                <h2 className="text-lg font-semibold text-base-100">Task Settings</h2>
+              </div>
+
+              <div className="space-y-6">
+                <FormField
+                  label="Auto-Archive After (days)"
+                  description="Number of days after completion before tasks are automatically archived"
+                >
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={taskArchiveDays}
+                    onChange={(e) => {
+                      setTaskArchiveDays(e.target.value);
+                      handleChange();
+                    }}
+                    className="w-full max-w-xs px-3 py-2 bg-base-800 border border-base-700 rounded-lg text-base-100 placeholder-base-500 focus:outline-none focus:ring-2 focus:ring-accent-500/50 focus:border-accent-500"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            {/* Agent Settings */}
+            <div className="bg-base-900 rounded-xl border border-base-800 p-6">
+              <div className="flex items-center gap-2 mb-6">
+                <Clock className="w-5 h-5 text-accent-500" />
+                <h2 className="text-lg font-semibold text-base-100">Agent Settings</h2>
+              </div>
+
+              <div className="space-y-6">
+                <FormField
+                  label="Heartbeat Timeout (minutes)"
+                  description="Minutes of inactivity before an agent is marked as offline"
+                >
+                  <input
+                    type="number"
+                    min="1"
+                    max="60"
+                    value={heartbeatTimeout}
+                    onChange={(e) => {
+                      setHeartbeatTimeout(e.target.value);
+                      handleChange();
+                    }}
+                    className="w-full max-w-xs px-3 py-2 bg-base-800 border border-base-700 rounded-lg text-base-100 placeholder-base-500 focus:outline-none focus:ring-2 focus:ring-accent-500/50 focus:border-accent-500"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            {/* Notification Settings */}
+            <div className="bg-base-900 rounded-xl border border-base-800 p-6">
+              <div className="flex items-center gap-2 mb-6">
+                <Bell className="w-5 h-5 text-accent-500" />
+                <h2 className="text-lg font-semibold text-base-100">Notifications</h2>
+              </div>
+
+              <div className="space-y-4">
+                <ToggleField
+                  label="Enable System Notifications"
+                  description="Send notifications for task updates and agent activity"
+                  checked={enableNotifications}
+                  onChange={(checked) => {
+                    setEnableNotifications(checked);
+                    handleChange();
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Raw Config Values (for debugging) */}
+            {configs.length > 0 && (
+              <div className="bg-base-900 rounded-xl border border-base-800 p-6">
+                <div className="flex items-center gap-2 mb-6">
+                  <Shield className="w-5 h-5 text-accent-500" />
+                  <h2 className="text-lg font-semibold text-base-100">All Configuration Values</h2>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-base-800">
+                        <th className="text-left py-3 px-4 font-medium text-base-400">Key</th>
+                        <th className="text-left py-3 px-4 font-medium text-base-400">Value</th>
+                        <th className="text-left py-3 px-4 font-medium text-base-400">Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {configs.map((config) => (
+                        <tr key={config.key} className="border-b border-base-800/50">
+                          <td className="py-3 px-4 font-mono text-base-200">{config.key}</td>
+                          <td className="py-3 px-4 text-base-300">{config.value}</td>
+                          <td className="py-3 px-4 text-base-500">{config.description || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </AdminLayout>
   );
 }
 
-interface ConfigGroupProps {
-  category: string;
-  configs: Config[];
-  editingKey: string | null;
-  editValue: string;
-  saving: string | null;
-  onEdit: (config: Config) => void;
-  onSave: (key: string) => void;
-  onCancel: () => void;
-  onEditValueChange: (value: string) => void;
+// ============================================================================
+// Sub-components
+// ============================================================================
+
+interface FormFieldProps {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
 }
 
-function ConfigGroup({
-  category,
-  configs,
-  editingKey,
-  editValue,
-  saving,
-  onEdit,
-  onSave,
-  onCancel,
-  onEditValueChange,
-}: ConfigGroupProps) {
+function FormField({ label, description, children }: FormFieldProps) {
   return (
-    <div className="bg-[--color-bg-card] rounded-lg border border-[--color-border] overflow-hidden">
-      <div className="px-4 py-3 bg-[--color-bg-main] border-b border-[--color-border]">
-        <h3 className="font-semibold capitalize">{category}</h3>
-      </div>
-      <div className="divide-y divide-[--color-border]">
-        {configs.map((config) => (
-          <ConfigRow
-            key={config.key}
-            config={config}
-            isEditing={editingKey === config.key}
-            editValue={editValue}
-            saving={saving === config.key}
-            onEdit={() => onEdit(config)}
-            onSave={() => onSave(config.key)}
-            onCancel={onCancel}
-            onEditValueChange={onEditValueChange}
-          />
-        ))}
-      </div>
+    <div>
+      <label className="block text-sm font-medium text-base-200 mb-1.5">{label}</label>
+      {description && <p className="text-xs text-base-500 mb-2">{description}</p>}
+      {children}
     </div>
   );
 }
 
-interface ConfigRowProps {
-  config: Config;
-  isEditing: boolean;
-  editValue: string;
-  saving: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-  onCancel: () => void;
-  onEditValueChange: (value: string) => void;
+interface ToggleFieldProps {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
 }
 
-function ConfigRow({
-  config,
-  isEditing,
-  editValue,
-  saving,
-  onEdit,
-  onSave,
-  onCancel,
-  onEditValueChange,
-}: ConfigRowProps) {
-  const displayValue = typeof config.value === 'object'
-    ? JSON.stringify(config.value)
-    : String(config.value);
-
+function ToggleField({ label, description, checked, onChange }: ToggleFieldProps) {
   return (
-    <div className="px-4 py-3">
-      <div className="flex justify-between items-start gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="font-medium text-sm">{config.key}</div>
-          {config.description && (
-            <div className="text-xs text-[--color-text-muted] mt-0.5">
-              {config.description}
-            </div>
-          )}
-        </div>
-        
-        {isEditing ? (
-          <div className="flex-1 flex flex-col gap-2">
-            <textarea
-              value={editValue}
-              onChange={(e) => onEditValueChange(e.target.value)}
-              className="w-full px-3 py-2 bg-[--color-bg-main] border border-[--color-border] rounded-md text-sm font-mono"
-              rows={3}
-            />
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={onCancel}
-                className="px-3 py-1 text-sm text-[--color-text-muted] hover:text-[--color-text-primary]"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={onSave}
-                disabled={saving}
-                className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-              >
-                {saving ? '...' : 'Save'}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3">
-            <code className="px-2 py-1 bg-[--color-bg-main] rounded text-sm max-w-xs truncate">
-              {displayValue}
-            </code>
-            <button
-              onClick={onEdit}
-              className="text-sm text-blue-600 hover:text-blue-800"
-            >
-              Edit
-            </button>
-          </div>
-        )}
+    <div className="flex items-center justify-between p-4 bg-base-800/50 rounded-lg border border-base-700">
+      <div>
+        <p className="text-sm font-medium text-base-200">{label}</p>
+        {description && <p className="text-xs text-base-500 mt-0.5">{description}</p>}
       </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/50",
+          checked ? "bg-accent-500" : "bg-base-600"
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
+            checked ? "translate-x-6" : "translate-x-1"
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
+function ConfigSkeleton() {
+  return (
+    <div className="space-y-6">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="bg-base-900 rounded-xl border border-base-800 p-6">
+          <div className="h-6 w-48 bg-base-800 rounded animate-pulse mb-6" />
+          <div className="space-y-4">
+            <div className="h-4 w-32 bg-base-800 rounded animate-pulse" />
+            <div className="h-10 w-64 bg-base-800 rounded animate-pulse" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

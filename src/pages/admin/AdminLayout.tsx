@@ -1,81 +1,122 @@
 /**
- * Admin layout with sidebar navigation.
+ * Admin Layout - TimeFlow-inspired clean design
+ * 
+ * Features:
+ * - Clean sidebar navigation
+ * - Accent colored icons
+ * - Active state highlighting
+ * - User info in footer
  */
 
 import { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { 
+  ArrowLeft, 
+  LayoutDashboard, 
+  Users, 
+  Bot, 
+  Wrench, 
+  Settings, 
+  FileText,
+  ChevronRight
+} from "lucide-react";
+import { cn } from "../../lib/utils";
 import { useAuthStore } from "../../stores/authStore";
-import { UserMenu } from "../../components/UserMenu";
-import { Breadcrumbs } from "../../components/Breadcrumbs";
 
 interface AdminLayoutProps {
   children: ReactNode;
   title: string;
+  description?: string;
+  icon?: ReactNode;
+  actions?: ReactNode;
 }
 
-export function AdminLayout({ children, title }: AdminLayoutProps) {
+const NAV_ITEMS = [
+  { path: "/admin", label: "Overview", icon: LayoutDashboard },
+  { path: "/admin/users", label: "Users", icon: Users },
+  { path: "/admin/agents", label: "Agents", icon: Bot },
+  { path: "/admin/skills", label: "Skills", icon: Wrench },
+  { path: "/admin/config", label: "Config", icon: Settings },
+  { path: "/admin/audit", label: "Audit Log", icon: FileText },
+];
+
+export function AdminLayout({ children, title, description, icon, actions }: AdminLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
-
-  const navItems = [
-    { path: "/admin", label: "Overview", icon: "📊" },
-    { path: "/admin/users", label: "Users", icon: "👥" },
-    { path: "/admin/agents", label: "Agents", icon: "🤖" },
-    { path: "/admin/skills", label: "Skills", icon: "🔧" },
-    { path: "/admin/config", label: "Config", icon: "⚙️" },
-    { path: "/admin/audit", label: "Audit Log", icon: "📋" },
-  ];
 
   const isActive = (path: string) => {
     if (path === "/admin") return location.pathname === "/admin";
     return location.pathname.startsWith(path);
   };
 
+  // Get breadcrumb path
+  const getBreadcrumb = () => {
+    const current = NAV_ITEMS.find((item) => isActive(item.path) && item.path !== "/admin");
+    if (current) return current.label;
+    return null;
+  };
+
+  const breadcrumb = getBreadcrumb();
+
   return (
-    <div className="min-h-screen bg-[--color-bg-main] flex">
+    <div className="min-h-screen bg-base-950 flex">
       {/* Sidebar */}
-      <aside className="w-64 bg-[--color-sidebar-bg] border-r border-[--color-border] flex flex-col">
+      <aside className="w-64 bg-base-900 border-r border-base-800 flex flex-col">
         {/* Header */}
-        <div className="h-16 flex items-center px-4 border-b border-[--color-border]">
+        <div className="h-16 flex items-center px-4 border-b border-base-800">
           <button
             onClick={() => navigate("/")}
-            className="flex items-center gap-2 text-[--color-text-primary] hover:text-blue-600 transition-colors"
+            className="flex items-center gap-2 text-base-400 hover:text-base-100 transition-colors"
           >
-            <span className="text-xl">←</span>
-            <span className="font-semibold">Back to Dashboard</span>
+            <ArrowLeft className="w-5 h-5" />
+            <span className="font-medium">Back to Dashboard</span>
           </button>
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-[--color-text-muted] mb-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-base-500 mb-3 px-3">
             Administration
           </div>
           <ul className="space-y-1">
-            {navItems.map((item) => (
-              <li key={item.path}>
-                <Link
-                  to={item.path}
-                  className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-                    isActive(item.path)
-                      ? "bg-blue-600 text-white"
-                      : "text-[--color-text-secondary] hover:bg-[--color-bg-main] hover:text-[--color-text-primary]"
-                  }`}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </Link>
-              </li>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.path);
+              return (
+                <li key={item.path}>
+                  <Link
+                    to={item.path}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+                      active
+                        ? "bg-accent-500 text-white"
+                        : "text-base-400 hover:bg-base-800 hover:text-base-100"
+                    )}
+                  >
+                    <Icon className={cn("w-4 h-4", active && "text-white")} />
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[--color-border]">
-          <div className="text-xs text-[--color-text-muted]">Logged in as</div>
-          <div className="text-sm font-medium truncate">
-            {user?.name || user?.email}
+        <div className="p-4 border-t border-base-800">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-accent-500/20 flex items-center justify-center">
+              <span className="text-sm font-medium text-accent-400">
+                {user?.name?.charAt(0) || user?.email?.charAt(0) || "A"}
+              </span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-base-200 truncate">
+                {user?.name || "Admin"}
+              </div>
+              <div className="text-xs text-base-500 truncate">{user?.email}</div>
+            </div>
           </div>
         </div>
       </aside>
@@ -83,14 +124,41 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="h-16 bg-[--color-bg-card] border-b border-[--color-border] flex items-center justify-between px-6">
-          <h1 className="text-xl font-semibold">{title}</h1>
-          <UserMenu />
+        <header className="h-16 bg-base-900 border-b border-base-800 flex items-center justify-between px-6">
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-sm">
+            <Link to="/admin" className="text-base-400 hover:text-base-200 transition-colors">
+              Admin
+            </Link>
+            {breadcrumb && (
+              <>
+                <ChevronRight className="w-4 h-4 text-base-600" />
+                <span className="text-base-200 font-medium">{breadcrumb}</span>
+              </>
+            )}
+          </div>
         </header>
 
         {/* Content */}
         <main className="flex-1 overflow-auto p-6">
-          <Breadcrumbs />
+          {/* Page Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+              <div className="flex items-center gap-3 mb-1">
+                {icon && (
+                  <div className="p-2 rounded-lg bg-accent-500/10">
+                    {icon}
+                  </div>
+                )}
+                <h1 className="text-2xl sm:text-3xl font-bold text-base-100">{title}</h1>
+              </div>
+              {description && (
+                <p className="text-base-400">{description}</p>
+              )}
+            </div>
+            {actions && <div className="flex items-center gap-3">{actions}</div>}
+          </div>
+
           {children}
         </main>
       </div>
