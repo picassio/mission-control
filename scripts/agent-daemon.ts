@@ -87,7 +87,7 @@ function markTriggered(taskId: string, agentId: string) {
 }
 
 // Trigger specific agent with a direct message
-async function triggerAgent(agentName: string, taskId: string, taskTitle: string, taskDescription?: string): Promise<void> {
+async function triggerAgent(agentName: string, taskId: string, taskTitle: string, taskDescription?: string, creatorName?: string): Promise<void> {
   const agentId = agentName.toLowerCase();
   
   // Mark as running
@@ -98,6 +98,8 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   try {
     // More explicit, action-oriented message
     const desc = taskDescription ? taskDescription.substring(0, 500) : taskTitle;
+    const creatorMention = creatorName ? `@${creatorName}` : "the task creator";
+    
     const message = `URGENT: You have been assigned task "${taskTitle}". 
 
 EXECUTE THESE COMMANDS NOW:
@@ -114,9 +116,9 @@ mc task ${taskId}
 
 Step 3: Do the work. Task description: ${desc}
 
-Step 4: Post your FULL results to the task (not "available on request" - put ALL details here!)
+Step 4: Post your FULL results AND notify ${creatorMention} that you're done:
 \`\`\`
-mc message --task ${taskId} --content "## Results\\n\\n[PUT YOUR COMPLETE FINDINGS HERE - code examples, recommendations, everything]" --agent ${agentId}
+mc message --task ${taskId} --content "## Results\\n\\n[YOUR COMPLETE FINDINGS HERE]\\n\\n${creatorMention} - Task complete! See results above." --agent ${agentId}
 \`\`\`
 
 Step 5: Mark as done
@@ -124,7 +126,9 @@ Step 5: Mark as done
 mc task ${taskId} --status done --agent ${agentId}
 \`\`\`
 
-IMPORTANT: In Step 4, post your COMPLETE results. Do NOT say "details available on request" - put everything in the message!
+IMPORTANT: 
+- In Step 4, post your COMPLETE results (not "available on request")
+- ALWAYS @mention ${creatorMention} so they know the task is done!
 
 START NOW by running the mc commands above.`;
 
@@ -152,11 +156,20 @@ START NOW by running the mc commands above.`;
   }
 }
 
-async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTitle: string, taskStatus: string, taskDescription?: string) {
+async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTitle: string, taskStatus: string, taskDescription?: string, agentCreatorId?: string) {
   // Only trigger for 'assigned' status, not 'done' or 'in_progress'
   if (taskStatus !== 'assigned' && taskStatus !== 'inbox') {
     console.log(`   ⏭️ Task status is '${taskStatus}', skipping trigger`);
     return;
+  }
+  
+  // Get creator name if we have the ID
+  let creatorName: string | undefined;
+  if (agentCreatorId) {
+    const creator = agents.get(agentCreatorId);
+    if (creator) {
+      creatorName = creator.name;
+    }
   }
   
   for (const agentId of assigneeIds) {
@@ -172,7 +185,7 @@ async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTit
     }
     
     markTriggered(taskId, agentId);
-    await triggerAgent(agent.name, taskId, taskTitle, taskDescription);
+    await triggerAgent(agent.name, taskId, taskTitle, taskDescription, creatorName);
   }
 }
 
@@ -211,10 +224,10 @@ async function setupRealtimeListeners() {
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'tasks' },
       async (payload) => {
-        const task = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string };
+        const task = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         if (task.assignee_ids?.length > 0) {
           console.log(`\n📋 New task: ${task.title} (status: ${task.status})`);
-          await handleTaskAssigned(task.id, task.assignee_ids, task.title, task.status, task.description);
+          await handleTaskAssigned(task.id, task.assignee_ids, task.title, task.status, task.description, task.agent_creator_id);
         }
       }
     )
@@ -223,7 +236,7 @@ async function setupRealtimeListeners() {
       { event: 'UPDATE', schema: 'public', table: 'tasks' },
       async (payload) => {
         const oldTask = payload.old as { assignee_ids?: string[]; status?: string };
-        const newTask = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string };
+        const newTask = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         
         // Only trigger if status changed TO 'assigned' (not from assigned to something else)
         if (oldTask.status !== 'assigned' && newTask.status === 'assigned') {
@@ -234,7 +247,7 @@ async function setupRealtimeListeners() {
           
           if (addedAssignees.length > 0) {
             console.log(`\n📋 Task assigned: ${newTask.title}`);
-            await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description);
+            await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
           }
         }
       }
