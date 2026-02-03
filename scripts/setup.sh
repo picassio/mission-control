@@ -65,14 +65,39 @@ echo -e "${YELLOW}[3/5] Setting up OpenClaw...${NC}"
 echo -e "${GREEN}✓ OpenClaw ready${NC}"
 echo ""
 
+# Sync skills from OpenClaw
+echo -e "${YELLOW}[4/8] Syncing skills from OpenClaw...${NC}"
+cd "$PROJECT_DIR"
+source .env.local 2>/dev/null || true
+export SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
+bun run scripts/sync-openclaw-skills.ts 2>/dev/null || echo -e "${YELLOW}⚠ Skills sync may need manual run${NC}"
+echo -e "${GREEN}✓ Skills synced${NC}"
+echo ""
+
 # Setup crons
-echo -e "${YELLOW}[4/6] Setting up agent heartbeat crons...${NC}"
+echo -e "${YELLOW}[5/8] Setting up agent heartbeat crons...${NC}"
 "$SCRIPT_DIR/setup-crons.sh" 2>/dev/null || echo -e "${YELLOW}⚠ Crons may need manual setup${NC}"
 echo -e "${GREEN}✓ Crons configured${NC}"
 echo ""
 
+# Start agent API server
+echo -e "${YELLOW}[6/8] Starting agent API server...${NC}"
+tmux kill-session -t agent-api 2>/dev/null || true
+sleep 1
+
+tmux new-session -d -s agent-api \
+  "cd $PROJECT_DIR && source .env.local && export SUPABASE_URL=\$VITE_SUPABASE_URL && bun run scripts/agent-api-server.ts 2>&1 | tee /tmp/agent-api.log"
+
+sleep 2
+if tmux has-session -t agent-api 2>/dev/null; then
+  echo -e "${GREEN}✓ Agent API server started (port 3002)${NC}"
+else
+  echo -e "${YELLOW}⚠ Agent API server may need manual start${NC}"
+fi
+echo ""
+
 # Start agent daemon
-echo -e "${YELLOW}[5/6] Starting agent daemon (instant triggers)...${NC}"
+echo -e "${YELLOW}[7/8] Starting agent daemon (instant triggers)...${NC}"
 tmux kill-session -t agent-daemon 2>/dev/null || true
 sleep 1
 
@@ -94,7 +119,7 @@ fi
 echo ""
 
 # Start UI
-echo -e "${YELLOW}[6/6] Starting UI...${NC}"
+echo -e "${YELLOW}[8/8] Starting UI...${NC}"
 tmux kill-session -t mc-ui 2>/dev/null || true
 sleep 1
 
@@ -117,9 +142,10 @@ echo "  • Mission Control:  http://localhost:3002"
 echo "  • OpenClaw Gateway: ws://localhost:18789"
 echo ""
 echo -e "${BLUE}tmux Sessions:${NC}"
-echo "  • mc-ui           - UI dev server"
+echo "  • mc-ui            - UI dev server"
 echo "  • openclaw-gateway - OpenClaw gateway"
-echo "  • agent-daemon    - Task trigger daemon"
+echo "  • agent-api        - Agent management API (port 3002)"
+echo "  • agent-daemon     - Task trigger daemon"
 echo ""
 echo -e "${BLUE}Default Login:${NC}"
 echo "  Email:    admin@mission-control.local"
@@ -127,6 +153,8 @@ echo "  Password: MissionControl2026!"
 echo ""
 echo -e "${BLUE}Commands:${NC}"
 echo "  mc tasks              # List tasks"
+echo "  mc agents             # List agents with skills"
+echo "  mc skills             # List available skills"
 echo "  mc status             # Agent status"
 echo "  tmux attach -t mc-ui  # View UI logs"
 echo ""

@@ -110,6 +110,10 @@ mission-control/
 | `bun run supabase:setup` | Setup Supabase (first time) |
 | `bun run supabase:start` | Start Supabase services |
 | `bun run supabase:stop` | Stop Supabase services |
+| `bun run skills:sync` | Sync skills from OpenClaw |
+| `bun run skills:assign` | Push skill assignments to OpenClaw |
+| `bun run agent:api` | Start agent management API |
+| `bun run agent:daemon` | Start agent trigger daemon |
 
 ## Environment Variables
 
@@ -124,18 +128,29 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-key
 
 ## Agents
 
-| Agent | Role | Specialties |
-|-------|------|-------------|
-| 🎯 Jarvis | Squad Lead | Coordination, Planning |
-| ⚡ Shuri | Tech Innovator | Architecture, Performance |
-| 🔐 Fury | Security Chief | Security, Compliance |
-| 🔮 Vision | Data Analyst | Analytics, ML |
-| 🎭 Loki | Creative Dir | Design, UX |
-| 🚀 Quill | Growth Hacker | Marketing, Growth |
-| ✨ Wanda | Quality Lead | Testing, QA |
-| 📊 Pepper | Ops Manager | DevOps, Infrastructure |
-| 🤖 Friday | Assistant AI | Documentation, Support |
-| 📚 Wong | Knowledge Keeper | Research, Knowledge Base |
+| Agent | Role | Skills |
+|-------|------|--------|
+| 🎯 Jarvis | Squad Lead | github, tmux, coding-agent |
+| ⚡ Shuri | Tech Innovator | github, coding-agent, docker, database |
+| 🔐 Fury | Security Chief | github, session-logs |
+| 🔮 Vision | Data Analyst | database, web-search, session-logs |
+| 🎭 Loki | Creative Agent | web-search, gemini |
+| 🚀 Quill | Communications | github, web-search, gemini |
+| ✨ Wanda | Reality Shaper | coding-agent, tmux, docker |
+| 📊 Pepper | Ops Manager | github, session-logs |
+| 🤖 Friday | Assistant AI | web-search, weather, session-logs |
+| 📚 Wong | Knowledge Keeper | web-search, session-logs, github |
+
+All agents have the `mission-control` skill for collaboration.
+
+### Agent CLI Commands
+
+```bash
+mc agents              # List all agents with skills
+mc agents --verbose    # Detailed view
+mc skills              # List available skills
+mc status              # Show agent heartbeat status
+```
 
 ## Development
 

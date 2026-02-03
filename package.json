@@ -35,7 +35,11 @@
     "supabase:migrate": "./scripts/supabase.sh migrate",
     "supabase:reset": "./scripts/supabase.sh reset",
     "openclaw:setup": "./scripts/setup-openclaw.sh",
-    "openclaw:agent": "./scripts/openclaw-agent.sh"
+    "openclaw:agent": "./scripts/openclaw-agent.sh",
+    "skills:sync": "bun run scripts/sync-openclaw-skills.ts",
+    "skills:assign": "bun run scripts/sync-agent-skills.ts",
+    "agent:api": "bun run scripts/agent-api-server.ts",
+    "agent:daemon": "bun run scripts/agent-daemon.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.93.3",

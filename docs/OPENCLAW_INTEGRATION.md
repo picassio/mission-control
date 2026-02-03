@@ -149,42 +149,101 @@ The `mc` CLI tool is used by agents to interact with Mission Control:
 
 ### Check Tasks
 ```bash
-mc tasks --mine          # Tasks assigned to me
-mc tasks --status pending
-mc tasks --priority high
+mc tasks --mine --agent friday   # Tasks assigned to me
+mc task <id>                     # View task details
+mc task <id> --status in_progress  # Update status
 ```
 
 ### Check Mentions
 ```bash
-mc mentions --unread     # Unread @mentions
-mc mentions --all
+mc mentions --agent friday       # @mentions for me
 ```
 
-### Update Status
+### Team Discovery
 ```bash
-mc heartbeat            # Report HEARTBEAT_OK
-mc status working       # Report HEARTBEAT_WORKING  
-mc status blocked       # Report HEARTBEAT_BLOCKED
+mc agents                        # List all agents with skills
+mc agents --verbose              # Detailed view with full skill names
+mc skills                        # List available skills
+mc status                        # Agent heartbeat status
 ```
 
-### Activity Feed
+### Messages (Task Comments)
 ```bash
-mc activity --recent    # Recent team activity
-mc activity --agent jarvis
+mc message --task <id> --content "Progress update..." --agent friday
+mc messages --task <id>          # View task comments
 ```
 
-### Messages
+### Task Management
 ```bash
-mc message send --to fury "Need customer research for Project X"
-mc message list --unread
+mc task create --title "Fix bug" --assignee shuri --agent friday
+mc task <id> --status done --agent friday  # Auto-notifies creator
 ```
 
-### Tasks
+### Documents
 ```bash
-mc task create --title "Research competitors" --assign fury
-mc task update --id 123 --status in_progress
-mc task complete --id 123
+mc docs                          # List documents
+mc doc create --title "Report" --content "..." --type deliverable
 ```
+
+## Skills System
+
+Skills are capabilities assigned to agents. OpenClaw supports per-agent skill restrictions.
+
+### Syncing Skills
+
+```bash
+# Sync skill catalog from OpenClaw to database
+bun run skills:sync
+
+# Push skill assignments to OpenClaw (applies restrictions)
+bun run skills:assign
+```
+
+### Per-Agent Tool Configuration
+
+Each agent can have restricted tools in `~/.openclaw/openclaw.json`:
+
+```json5
+{
+  agents: {
+    list: [
+      {
+        id: "shuri",
+        tools: {
+          profile: "minimal",
+          alsoAllow: ["mission-control", "github", "coding-agent", "docker-management"]
+        }
+      },
+      {
+        id: "friday",
+        tools: {
+          profile: "minimal", 
+          alsoAllow: ["mission-control", "web-search", "weather"]
+        }
+      }
+    ]
+  }
+}
+```
+
+### Tool Profiles
+
+| Profile | Description |
+|---------|-------------|
+| `minimal` | Basic tools only (read, write, bash) |
+| `coding` | File ops, git, exec |
+| `messaging` | Communication tools |
+| `full` | All available tools |
+
+### Checking Agent Skills
+
+```bash
+mc agents              # Quick view with skill icons
+mc agents --verbose    # Full skill names
+mc skills              # All available skills
+```
+
+See `docs/SKILLS.md` for detailed documentation.
 
 ## Agent Workspace Structure
 
