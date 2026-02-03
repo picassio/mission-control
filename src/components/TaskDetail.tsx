@@ -1,191 +1,131 @@
-import { useState, useEffect } from "react";
+/**
+ * Task Detail Component - TimeFlow-inspired design
+ * 
+ * Features:
+ * - Large editable title
+ * - Dropdown selectors for status, priority, assignees
+ * - Rich text description
+ * - Comments section
+ * - Save/Cancel footer
+ */
+
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useTaskWithDetails, useTaskMutations, useAgents } from "../hooks";
 import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
-import { formatDateTime } from "../lib/utils";
 import { formatRelativeTime } from "../lib/formatters";
 import { MentionInput } from "./MentionInput";
 import { LazyRichTextEditor, LazyRichTextViewer } from "./LazyRichTextEditor";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
+import { cn } from "../lib/utils";
 import {
+  ArrowLeft,
+  Trash2,
+  X,
+  ChevronDown,
+  Check,
+  MessageSquare,
+  Calendar,
+  Clock,
+  Send,
+  Loader2,
+  Users,
+  Zap,
   Inbox,
   UserCheck,
-  Zap,
   Eye,
   CheckCircle2,
   AlertCircle,
-  AlertTriangle,
-  SignalHigh,
-  SignalMedium,
-  SignalLow,
-  X,
-  Send,
-  Loader2,
-  FileText,
-  Tag,
-  Users,
-  MessageSquare,
-  Clock,
-  Calendar,
-  GitBranch,
   Archive,
-  Pencil,
-  Trash2,
-  Check,
+  Flame,
+  Minus,
 } from "lucide-react";
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface TaskDetailProps {
   taskId: string;
   onClose: () => void;
 }
 
-// Enhanced status configuration with Lucide icons
-const STATUS_CONFIG: Record<
-  TaskStatus,
-  {
-    label: string;
-    color: string;
-    bgColor: string;
-    borderColor: string;
-    icon: React.ReactNode;
-  }
-> = {
-  inbox: {
-    label: "Inbox",
-    color: "#6b7280",
-    bgColor: "rgba(107, 114, 128, 0.15)",
-    borderColor: "rgba(107, 114, 128, 0.3)",
-    icon: <Inbox className="w-4 h-4" />,
-  },
-  assigned: {
-    label: "Assigned",
-    color: "#f59e0b",
-    bgColor: "rgba(245, 158, 11, 0.15)",
-    borderColor: "rgba(245, 158, 11, 0.3)",
-    icon: <UserCheck className="w-4 h-4" />,
-  },
-  in_progress: {
-    label: "In Progress",
-    color: "#3b82f6",
-    bgColor: "rgba(59, 130, 246, 0.15)",
-    borderColor: "rgba(59, 130, 246, 0.3)",
-    icon: <Zap className="w-4 h-4" />,
-  },
-  review: {
-    label: "Review",
-    color: "#a855f7",
-    bgColor: "rgba(168, 85, 247, 0.15)",
-    borderColor: "rgba(168, 85, 247, 0.3)",
-    icon: <Eye className="w-4 h-4" />,
-  },
-  done: {
-    label: "Done",
-    color: "#10b981",
-    bgColor: "rgba(16, 185, 129, 0.15)",
-    borderColor: "rgba(16, 185, 129, 0.3)",
-    icon: <CheckCircle2 className="w-4 h-4" />,
-  },
-  blocked: {
-    label: "Blocked",
-    color: "#ef4444",
-    bgColor: "rgba(239, 68, 68, 0.15)",
-    borderColor: "rgba(239, 68, 68, 0.3)",
-    icon: <AlertCircle className="w-4 h-4" />,
-  },
-  archived: {
-    label: "Archived",
-    color: "#64748b",
-    bgColor: "rgba(100, 116, 139, 0.15)",
-    borderColor: "rgba(100, 116, 139, 0.3)",
-    icon: <Archive className="w-4 h-4" />,
-  },
+// ============================================================================
+// Status Configuration
+// ============================================================================
+
+const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; icon: typeof Inbox }> = {
+  inbox: { label: "Inbox", color: "#6b7280", icon: Inbox },
+  assigned: { label: "Assigned", color: "#f59e0b", icon: UserCheck },
+  in_progress: { label: "In Progress", color: "#3b82f6", icon: Zap },
+  review: { label: "Review", color: "#a855f7", icon: Eye },
+  done: { label: "Done", color: "#10b981", icon: CheckCircle2 },
+  blocked: { label: "Blocked", color: "#ef4444", icon: AlertCircle },
+  archived: { label: "Archived", color: "#64748b", icon: Archive },
 };
 
-// Enhanced priority configuration with Lucide icons
-const PRIORITY_CONFIG: Record<
-  TaskPriority,
-  {
-    label: string;
-    color: string;
-    bgColor: string;
-    borderColor: string;
-    icon: React.ReactNode;
-  }
-> = {
-  urgent: {
-    label: "Urgent",
-    color: "#ef4444",
-    bgColor: "rgba(239, 68, 68, 0.15)",
-    borderColor: "rgba(239, 68, 68, 0.3)",
-    icon: <AlertTriangle className="w-4 h-4" />,
-  },
-  high: {
-    label: "High",
-    color: "#f59e0b",
-    bgColor: "rgba(245, 158, 11, 0.15)",
-    borderColor: "rgba(245, 158, 11, 0.3)",
-    icon: <SignalHigh className="w-4 h-4" />,
-  },
-  medium: {
-    label: "Medium",
-    color: "#6366f1",
-    bgColor: "rgba(99, 102, 241, 0.15)",
-    borderColor: "rgba(99, 102, 241, 0.3)",
-    icon: <SignalMedium className="w-4 h-4" />,
-  },
-  low: {
-    label: "Low",
-    color: "#6b7280",
-    bgColor: "rgba(107, 114, 128, 0.15)",
-    borderColor: "rgba(107, 114, 128, 0.3)",
-    icon: <SignalLow className="w-4 h-4" />,
-  },
+// ============================================================================
+// Priority Configuration
+// ============================================================================
+
+const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; icon: typeof Flame | typeof Minus | null }> = {
+  urgent: { label: "Urgent", color: "text-rose-500", icon: Flame },
+  high: { label: "High", color: "text-orange-500", icon: Flame },
+  medium: { label: "Medium", color: "text-amber-500", icon: Minus },
+  low: { label: "Low", color: "text-base-500", icon: null },
 };
+
+// ============================================================================
+// Main Component
+// ============================================================================
 
 export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
-  const [newComment, setNewComment] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [messages, setMessages] = useState<MessageWithAgent[]>([]);
-  const [loadingMessages, setLoadingMessages] = useState(true);
-  
-  // Edit mode state
-  const [isEditing, setIsEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editPriority, setEditPriority] = useState<TaskPriority>("medium");
-  const [editAssignees, setEditAssignees] = useState<string[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const { data: taskDetails, loading: taskLoading, refetch } =
-    useTaskWithDetails(taskId);
+  // Data fetching
+  const { data: taskDetails, loading: taskLoading, refetch } = useTaskWithDetails(taskId);
   const { data: agents } = useAgents();
   const { updateAsync, deleteAsync } = useTaskMutations();
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const { user } = useAuth();
   const toast = useToast();
-  
-  // Initialize edit state when task loads
+
+  // Form state
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [status, setStatus] = useState<TaskStatus>("inbox");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Dropdown states
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const [priorityDropdownOpen, setPriorityDropdownOpen] = useState(false);
+  const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const priorityRef = useRef<HTMLDivElement>(null);
+  const assigneeRef = useRef<HTMLDivElement>(null);
+
+  // Delete confirmation
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Comments
+  const [messages, setMessages] = useState<MessageWithAgent[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(true);
+  const [newComment, setNewComment] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Sync state when task changes
   useEffect(() => {
     if (taskDetails) {
-      setEditTitle(taskDetails.title);
-      setEditDescription(taskDetails.description || "");
-      setEditPriority(taskDetails.priority);
-      setEditAssignees(taskDetails.assignee_ids || []);
+      setTitle(taskDetails.title || "");
+      setDescription(taskDetails.description || "");
+      setStatus(taskDetails.status);
+      setPriority(taskDetails.priority);
+      setAssigneeIds(taskDetails.assignee_ids || []);
+      setHasUnsavedChanges(false);
     }
   }, [taskDetails]);
-
-  // Handle Escape key to close modal
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   // Load messages
   useEffect(() => {
@@ -206,58 +146,75 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     }
   }, [taskId]);
 
-  const handleStatusChange = async (status: TaskStatus) => {
-    try {
-      await updateAsync({ id: taskId, updates: { status } });
-      toast.success(
-        "Status Updated",
-        `Task moved to ${STATUS_CONFIG[status].label}`,
-      );
-    } catch (error) {
-      console.error("Failed to update status:", error);
-      toast.error("Failed to update status", "Please try again");
+  // Handle Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    const anyOpen = statusDropdownOpen || priorityDropdownOpen || assigneeDropdownOpen;
+    if (!anyOpen) return;
+
+    function handleClickOutside(event: MouseEvent) {
+      if (statusDropdownOpen && statusRef.current && !statusRef.current.contains(event.target as Node)) {
+        setStatusDropdownOpen(false);
+      }
+      if (priorityDropdownOpen && priorityRef.current && !priorityRef.current.contains(event.target as Node)) {
+        setPriorityDropdownOpen(false);
+      }
+      if (assigneeDropdownOpen && assigneeRef.current && !assigneeRef.current.contains(event.target as Node)) {
+        setAssigneeDropdownOpen(false);
+      }
     }
-  };
-  
-  const handleStartEdit = () => {
-    if (taskDetails) {
-      setEditTitle(taskDetails.title);
-      setEditDescription(taskDetails.description || "");
-      setEditPriority(taskDetails.priority);
-      setEditAssignees(taskDetails.assignee_ids || []);
-      setIsEditing(true);
-    }
-  };
-  
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    if (taskDetails) {
-      setEditTitle(taskDetails.title);
-      setEditDescription(taskDetails.description || "");
-      setEditPriority(taskDetails.priority);
-      setEditAssignees(taskDetails.assignee_ids || []);
-    }
-  };
-  
-  const handleSaveEdit = async () => {
-    if (!editTitle.trim()) {
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [statusDropdownOpen, priorityDropdownOpen, assigneeDropdownOpen]);
+
+  // Handle field change
+  const handleFieldChange = useCallback(<T,>(setter: (v: T) => void, value: T) => {
+    setter(value);
+    setHasUnsavedChanges(true);
+  }, []);
+
+  // Toggle assignee
+  const toggleAssignee = useCallback((agentId: string) => {
+    setAssigneeIds((prev) => {
+      const next = prev.includes(agentId)
+        ? prev.filter((id) => id !== agentId)
+        : [...prev, agentId];
+      setHasUnsavedChanges(true);
+      return next;
+    });
+  }, []);
+
+  // Handle save
+  const handleSave = useCallback(async () => {
+    if (!title.trim()) {
       toast.error("Title required", "Please enter a task title");
       return;
     }
-    
+
     setIsSaving(true);
     try {
       await updateAsync({
         id: taskId,
         updates: {
-          title: editTitle.trim(),
-          description: editDescription.trim() || null,
-          priority: editPriority,
-          assignee_ids: editAssignees,
+          title: title.trim(),
+          description: description.trim() || null,
+          status,
+          priority,
+          assignee_ids: assigneeIds,
         },
       });
+      setHasUnsavedChanges(false);
       toast.success("Task Updated", "Changes saved successfully");
-      setIsEditing(false);
       refetch();
     } catch (error) {
       console.error("Failed to update task:", error);
@@ -265,17 +222,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     } finally {
       setIsSaving(false);
     }
-  };
-  
-  const toggleAssignee = (agentId: string) => {
-    setEditAssignees((prev) =>
-      prev.includes(agentId)
-        ? prev.filter((id) => id !== agentId)
-        : [...prev, agentId]
-    );
-  };
-  
-  const handleDelete = async () => {
+  }, [title, description, status, priority, assigneeIds, taskId, updateAsync, refetch, toast]);
+
+  // Handle delete
+  const handleDelete = useCallback(async () => {
     setIsDeleting(true);
     try {
       await deleteAsync(taskId);
@@ -288,8 +238,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
       setIsDeleting(false);
       setShowDeleteConfirm(false);
     }
-  };
+  }, [taskId, deleteAsync, onClose, toast]);
 
+  // Handle comment submit
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim() || !user) return;
@@ -326,383 +277,315 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     }
   };
 
+  // Loading state
   if (taskLoading || !taskDetails) {
     return <TaskDetailSkeleton onClose={onClose} />;
   }
 
-  const assignees =
-    agents?.filter((a) => (taskDetails.assignee_ids || []).includes(a.id)) || [];
-  const statusConfig = STATUS_CONFIG[taskDetails.status] || STATUS_CONFIG.inbox;
-  const priorityConfig =
-    PRIORITY_CONFIG[taskDetails.priority] || PRIORITY_CONFIG.medium;
+  const selectedAssignees = agents?.filter((a) => assigneeIds.includes(a.id)) || [];
+  const statusConfig = STATUS_CONFIG[status];
+  const priorityConfig = PRIORITY_CONFIG[priority];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="task-detail-title"
+      className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        className="modal-content w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
-        style={{
-          borderLeftWidth: "4px",
-          borderLeftColor: priorityConfig.color,
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-base-900 rounded-t-2xl sm:rounded-2xl border border-base-700 shadow-2xl w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div
-          className="px-6 py-5 border-b border-[--color-border]"
-          style={{
-            background: `linear-gradient(135deg, ${priorityConfig.bgColor} 0%, var(--color-bg-card) 50%)`,
-          }}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 mb-3">
-                {/* Status Badge */}
-                <span
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-lg"
-                  style={{
-                    backgroundColor: statusConfig.bgColor,
-                    color: statusConfig.color,
-                    border: `1px solid ${statusConfig.borderColor}`,
-                  }}
-                >
-                  {statusConfig.icon}
-                  {statusConfig.label}
-                </span>
-
-                {/* Priority Badge */}
-                <span
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-lg"
-                  style={{
-                    backgroundColor: priorityConfig.bgColor,
-                    color: priorityConfig.color,
-                    border: `1px solid ${priorityConfig.borderColor}`,
-                  }}
-                >
-                  {priorityConfig.icon}
-                  {priorityConfig.label}
-                </span>
-              </div>
-
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="text-2xl font-bold text-[--color-text-primary] leading-tight bg-[--color-bg-card] border border-[--color-border] rounded-lg px-3 py-1 w-full focus:outline-none focus:border-[--color-accent-primary]"
-                  placeholder="Task title"
-                  autoFocus
-                />
-              ) : (
-                <h2
-                  id="task-detail-title"
-                  className="text-2xl font-bold text-[--color-text-primary] leading-tight"
-                >
-                  {taskDetails.title}
-                </h2>
-              )}
-
-              <div className="flex items-center gap-4 mt-3 text-xs text-text-muted flex-wrap">
-                <span className="flex items-center gap-1.5" title={formatDateTime(new Date(taskDetails.created_at).getTime())}>
-                  <Calendar className="w-3.5 h-3.5" />
-                  Created {formatRelativeTime(taskDetails.created_at)}
-                </span>
-                {taskDetails.updated_at !== taskDetails.created_at && (
-                  <>
-                    <span className="w-1 h-1 rounded-full bg-text-muted" />
-                    <span className="flex items-center gap-1.5" title={formatDateTime(new Date(taskDetails.updated_at).getTime())}>
-                      <Clock className="w-3.5 h-3.5" />
-                      Updated {formatRelativeTime(taskDetails.updated_at)}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isEditing ? (
-                <>
-                  <button
-                    onClick={handleCancelEdit}
-                    disabled={isSaving}
-                    className="btn btn-ghost text-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleSaveEdit}
-                    disabled={isSaving}
-                    className="btn btn-primary text-sm"
-                  >
-                    {isSaving ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4" />
-                        Save
-                      </>
-                    )}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={handleStartEdit}
-                    className="btn btn-secondary text-sm"
-                  >
-                    <Pencil className="w-4 h-4" />
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className="btn btn-danger text-sm"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Delete
-                  </button>
-                </>
-              )}
-              <button
-                onClick={onClose}
-                className="p-2.5 hover:bg-[--color-bg-hover] rounded-xl transition-all hover:scale-105 text-[--color-text-muted] hover:text-[--color-text-primary]"
-                aria-label="Close task details"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-base-700 bg-base-800">
+          <button
+            onClick={onClose}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-base-400 hover:text-base-200 hover:bg-base-700 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            <span className="hidden sm:inline">Back</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-base-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Delete</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-lg text-base-400 hover:text-base-200 hover:bg-base-700 transition-colors sm:hidden"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
-          <div className="p-6 space-y-6">
-            {/* Description */}
-            <section className="bg-[--color-bg-hover]/50 rounded-xl p-4 border border-[--color-border-subtle]">
-              <SectionHeader
-                icon={<FileText className="w-4 h-4" />}
-                title="Description"
-              />
-              <div className="mt-3">
-                {isEditing ? (
-                  <LazyRichTextEditor
-                    value={editDescription}
-                    onChange={setEditDescription}
-                    placeholder="Add task details, checklists, links..."
-                    minHeight="150px"
-                    maxHeight="300px"
-                    ariaLabel="Task description editor"
+          <div className="p-4 sm:p-6 space-y-5">
+            {/* Title - Large editable */}
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => handleFieldChange(setTitle, e.target.value)}
+              placeholder="Task title..."
+              className="w-full text-xl sm:text-2xl font-bold bg-transparent text-base-100 placeholder:text-base-600 outline-none border-none"
+            />
+
+            {/* Meta row: Status + Priority + Assignees */}
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Status dropdown */}
+              <div className="relative" ref={statusRef}>
+                <button
+                  type="button"
+                  onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
+                    statusDropdownOpen
+                      ? "ring-2 ring-accent-500/20 border-accent-500"
+                      : "border-base-700 hover:border-base-600"
+                  )}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: statusConfig.color }}
                   />
-                ) : (
-                  <div>
-                    {taskDetails.description ? (
-                      <LazyRichTextViewer content={taskDetails.description} />
-                    ) : (
-                      <p className="text-sm text-[--color-text-muted] italic flex items-center gap-2">
-                        <FileText className="w-4 h-4" />
-                        No description provided.
-                      </p>
+                  <span className="text-base-200">{statusConfig.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
+                      statusDropdownOpen && "rotate-180"
                     )}
-                  </div>
-                )}
-              </div>
-            </section>
-            
-            {/* Priority (Edit Mode) */}
-            {isEditing && (
-              <section>
-                <SectionHeader
-                  icon={<AlertTriangle className="w-4 h-4" />}
-                  title="Priority"
-                />
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map((priority) => {
-                    const config = PRIORITY_CONFIG[priority];
-                    const isActive = editPriority === priority;
-                    return (
-                      <button
-                        key={priority}
-                        type="button"
-                        onClick={() => setEditPriority(priority)}
-                        className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
-                          isActive ? "ring-2 ring-offset-1" : ""
-                        }`}
-                        style={{
-                          backgroundColor: isActive ? config.bgColor : "var(--color-bg-muted)",
-                          color: isActive ? config.color : "var(--color-text-muted)",
-                          border: `1px solid ${isActive ? config.borderColor : "var(--color-border)"}`,
-                        }}
-                      >
-                        {config.icon}
-                        {config.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-            
-            {/* Assignees (Edit Mode) */}
-            {isEditing && (
-              <section>
-                <SectionHeader
-                  icon={<Users className="w-4 h-4" />}
-                  title="Assignees"
-                />
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {agents?.map((agent) => {
-                    const isSelected = editAssignees.includes(agent.id);
-                    return (
-                      <button
-                        key={agent.id}
-                        type="button"
-                        onClick={() => toggleAssignee(agent.id)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all ${
-                          isSelected
-                            ? "bg-[--color-accent-primary] text-white"
-                            : "bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-bg-hover]"
-                        }`}
-                      >
-                        <span>{agent.avatar_emoji}</span>
-                        <span>{agent.name}</span>
-                        {isSelected && <span>✓</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* Status Selector */}
-            <section>
-              <SectionHeader
-                icon={<GitBranch className="w-4 h-4" />}
-                title="Update Status"
-              />
-              <div className="flex flex-wrap gap-2 mt-3">
-                {(Object.keys(STATUS_CONFIG) as TaskStatus[]).map((status) => {
-                  const config = STATUS_CONFIG[status];
-                  const isActive = taskDetails.status === status;
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => handleStatusChange(status)}
-                      className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all hover:scale-105 ${
-                        isActive
-                          ? "ring-2 ring-offset-1 ring-offset-[--color-bg-card]"
-                          : "hover:opacity-80"
-                      }`}
-                      style={{
-                        backgroundColor: isActive
-                          ? config.bgColor
-                          : "var(--color-bg-muted)",
-                        color: isActive
-                          ? config.color
-                          : "var(--color-text-muted)",
-                        border: `1px solid ${isActive ? config.borderColor : "var(--color-border)"}`,
-                        boxShadow: isActive
-                          ? `0 4px 12px ${config.bgColor}`
-                          : "none",
-                        ["--tw-ring-color" as string]: isActive
-                          ? config.color
-                          : "transparent",
-                      }}
-                    >
-                      {config.icon}
-                      {config.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Assignees */}
-            <section>
-              <SectionHeader
-                icon={<Users className="w-4 h-4" />}
-                title="Assignees"
-              />
-              <div className="flex flex-wrap gap-3 mt-3">
-                {assignees.length > 0 ? (
-                  assignees.map((agent) => (
-                    <div
-                      key={agent.id}
-                      className="flex items-center gap-3 px-4 py-3 bg-[--color-bg-hover] rounded-xl border border-[--color-border] hover:border-[--color-accent-primary]/30 transition-colors"
-                    >
-                      <span className="text-2xl">{agent.avatar_emoji}</span>
-                      <div>
-                        <div className="text-sm font-bold text-[--color-text-primary]">
-                          {agent.name}
-                        </div>
-                        <div className="text-[11px] text-[--color-text-muted] uppercase tracking-wider">
-                          {agent.role}
-                        </div>
-                      </div>
+                  />
+                </button>
+                {statusDropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1.5 min-w-[160px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                    <div className="p-1.5 max-h-64 overflow-y-auto">
+                      {(Object.keys(STATUS_CONFIG) as TaskStatus[]).map((s) => {
+                        const config = STATUS_CONFIG[s];
+                        return (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => {
+                              handleFieldChange(setStatus, s);
+                              setStatusDropdownOpen(false);
+                            }}
+                            className={cn(
+                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
+                              status === s
+                                ? "bg-accent-500/10 text-base-100"
+                                : "text-base-300 hover:bg-base-700/50"
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: config.color }}
+                              />
+                              {config.label}
+                            </span>
+                            {status === s && <Check className="w-4 h-4 text-accent-500" />}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))
-                ) : (
-                  <div className="flex items-center gap-2 px-4 py-3 bg-[--color-bg-muted]/50 rounded-xl border border-dashed border-[--color-border]">
-                    <Users className="w-5 h-5 text-[--color-text-muted]" />
-                    <span className="text-sm text-[--color-text-muted]">
-                      No agents assigned
-                    </span>
                   </div>
                 )}
               </div>
-            </section>
+
+              {/* Priority dropdown */}
+              <div className="relative" ref={priorityRef}>
+                <button
+                  type="button"
+                  onClick={() => setPriorityDropdownOpen(!priorityDropdownOpen)}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
+                    priorityDropdownOpen
+                      ? "ring-2 ring-accent-500/20 border-accent-500"
+                      : "border-base-700 hover:border-base-600",
+                    priorityConfig.color
+                  )}
+                >
+                  {priorityConfig.icon && <priorityConfig.icon className="w-4 h-4" />}
+                  <span>{priorityConfig.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
+                      priorityDropdownOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+                {priorityDropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1.5 min-w-[150px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                    <div className="p-1.5">
+                      {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map((p) => {
+                        const config = PRIORITY_CONFIG[p];
+                        return (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => {
+                              handleFieldChange(setPriority, p);
+                              setPriorityDropdownOpen(false);
+                            }}
+                            className={cn(
+                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
+                              priority === p ? "bg-accent-500/10" : "hover:bg-base-700/50",
+                              config.color
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              {config.icon && <config.icon className="w-4 h-4" />}
+                              {config.label}
+                            </span>
+                            {priority === p && <Check className="w-4 h-4 text-accent-500" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Assignee dropdown */}
+              <div className="relative" ref={assigneeRef}>
+                <button
+                  type="button"
+                  onClick={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
+                    assigneeDropdownOpen
+                      ? "ring-2 ring-accent-500/20 border-accent-500"
+                      : "border-base-700 hover:border-base-600"
+                  )}
+                >
+                  <Users className="w-4 h-4 text-base-400" />
+                  {selectedAssignees.length > 0 ? (
+                    <div className="flex items-center -space-x-1">
+                      {selectedAssignees.slice(0, 3).map((agent) => (
+                        <span
+                          key={agent.id}
+                          className="w-5 h-5 rounded-full bg-base-700 border border-base-800 flex items-center justify-center text-xs"
+                          title={agent.name}
+                        >
+                          {agent.avatar_emoji}
+                        </span>
+                      ))}
+                      {selectedAssignees.length > 3 && (
+                        <span className="text-xs text-base-400 ml-1">
+                          +{selectedAssignees.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-base-400">Unassigned</span>
+                  )}
+                  <ChevronDown
+                    className={cn(
+                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
+                      assigneeDropdownOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+                {assigneeDropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1.5 min-w-[200px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                    <div className="p-1.5 max-h-64 overflow-y-auto">
+                      {agents?.map((agent) => {
+                        const isSelected = assigneeIds.includes(agent.id);
+                        return (
+                          <button
+                            key={agent.id}
+                            type="button"
+                            onClick={() => toggleAssignee(agent.id)}
+                            className={cn(
+                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
+                              isSelected
+                                ? "bg-accent-500/10 text-base-100"
+                                : "text-base-300 hover:bg-base-700/50"
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="text-lg">{agent.avatar_emoji}</span>
+                              <span>{agent.name}</span>
+                            </span>
+                            {isSelected && <Check className="w-4 h-4 text-accent-500" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Timestamps */}
+            <div className="flex items-center gap-4 text-xs text-base-500">
+              <span className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                Created {formatRelativeTime(taskDetails.created_at)}
+              </span>
+              {taskDetails.updated_at !== taskDetails.created_at && (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-base-600" />
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    Updated {formatRelativeTime(taskDetails.updated_at)}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Description */}
+            <div>
+              <label className="block text-sm text-base-500 mb-2">Description</label>
+              <div className="bg-base-950 border border-base-800 rounded-lg overflow-hidden">
+                <LazyRichTextEditor
+                  value={description}
+                  onChange={(val) => handleFieldChange(setDescription, val)}
+                  placeholder="Add a description..."
+                  minHeight="120px"
+                  maxHeight="300px"
+                  ariaLabel="Task description editor"
+                />
+              </div>
+            </div>
 
             {/* Tags */}
             {taskDetails.tags && taskDetails.tags.length > 0 && (
-              <section>
-                <SectionHeader
-                  icon={<Tag className="w-4 h-4" />}
-                  title="Tags"
-                />
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {taskDetails.tags.map((tag, index) => (
+              <div>
+                <label className="block text-sm text-base-500 mb-2">Tags</label>
+                <div className="flex flex-wrap gap-2">
+                  {taskDetails.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg flex items-center gap-1"
-                      style={{
-                        backgroundColor: `var(--color-tag-${["blue", "purple", "green", "orange"][index % 4]}-bg)`,
-                        color: `var(--color-tag-${["blue", "purple", "green", "orange"][index % 4]}-text)`,
-                      }}
+                      className="px-2.5 py-1 text-xs font-medium rounded-md bg-base-800 text-base-300"
                     >
-                      <Tag className="w-3 h-3" />
                       {tag}
                     </span>
                   ))}
                 </div>
-              </section>
+              </div>
             )}
 
-            {/* Comments */}
-            <section>
-              <SectionHeader
-                icon={<MessageSquare className="w-4 h-4" />}
-                title={`Comments (${messages.length})`}
-              />
-              <div className="mt-3 space-y-3">
+            {/* Comments Section */}
+            <div className="border-t border-base-800 pt-6">
+              <div className="flex items-center gap-3 mb-4">
+                <MessageSquare className="w-5 h-5 text-accent-500" />
+                <h3 className="text-lg font-semibold text-base-100">
+                  Comments ({messages.length})
+                </h3>
+              </div>
+
+              {/* Comments list */}
+              <div className="space-y-3 mb-4">
                 {loadingMessages ? (
                   <CommentsSkeleton />
                 ) : messages.length === 0 ? (
-                  <div className="text-center py-10 px-4 bg-[--color-bg-hover]/50 rounded-xl border border-dashed border-[--color-border]">
-                    <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[--color-bg-muted] flex items-center justify-center">
-                      <MessageSquare className="w-6 h-6 text-[--color-text-muted]" />
-                    </div>
-                    <p className="text-sm font-medium text-[--color-text-secondary]">
-                      No comments yet
-                    </p>
-                    <p className="text-xs text-[--color-text-muted] mt-1">
-                      Start the conversation!
-                    </p>
+                  <div className="text-center py-8 text-base-500">
+                    <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p>No comments yet</p>
+                    <p className="text-sm">Start the conversation!</p>
                   </div>
                 ) : (
                   messages.map((message) => (
@@ -710,90 +593,93 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   ))
                 )}
               </div>
-            </section>
+
+              {/* Comment input */}
+              <form onSubmit={handleSubmitComment} className="flex gap-3">
+                <div className="flex-1 relative">
+                  <MentionInput
+                    value={newComment}
+                    onChange={setNewComment}
+                    placeholder={
+                      user
+                        ? "Add a comment... (type @ to mention)"
+                        : "Sign in to comment"
+                    }
+                    disabled={!user}
+                    rows={2}
+                    className="w-full px-4 py-3 bg-base-950 border border-base-800 rounded-lg text-sm resize-none focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 disabled:opacity-50 placeholder:text-base-600"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        handleSubmitComment(e);
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!newComment.trim() || isSubmitting || !user}
+                  className="px-4 py-2.5 bg-accent-500 text-base-950 rounded-lg font-medium hover:bg-accent-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors self-end min-h-[44px] flex items-center gap-2"
+                >
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
 
-        {/* Comment Input */}
-        <div className="px-6 py-4 border-t border-[--color-border] bg-[--color-bg-hover]/50">
-          <form onSubmit={handleSubmitComment} className="flex gap-3">
-            <div className="flex-1 relative">
-              <MentionInput
-                value={newComment}
-                onChange={setNewComment}
-                placeholder={
-                  user
-                    ? "Add a comment... (Markdown supported, type @ to mention)"
-                    : "Sign in to comment"
-                }
-                disabled={!user}
-                rows={2}
-                className="w-full px-4 py-3 bg-[--color-bg-card] border border-[--color-border] rounded-xl text-sm resize-none focus:outline-none focus:border-[--color-accent-primary] focus:ring-1 focus:ring-[--color-accent-primary] disabled:opacity-50 placeholder:text-[--color-text-muted]"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                    handleSubmitComment(e);
-                  }
-                }}
-              />
-              <p className="absolute bottom-2 right-3 text-[10px] text-[--color-text-muted]">
-                Ctrl+Enter to send • Type @ to mention
-              </p>
-            </div>
-            <button
-              type="submit"
-              disabled={!newComment.trim() || isSubmitting || !user}
-              className="px-5 py-2 bg-[--color-accent-primary] text-white rounded-xl text-sm font-bold hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all self-start hover:scale-105 active:scale-95 flex items-center gap-2"
-              style={{ boxShadow: "0 4px 14px rgba(99, 102, 241, 0.4)" }}
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="animate-spin h-4 w-4" />
-                  Sending...
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  Send
-                </>
-              )}
-            </button>
-          </form>
+        {/* Footer - Save button */}
+        <div className="px-4 sm:px-6 py-4 border-t border-base-700 bg-base-800 flex justify-end gap-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2.5 text-base-400 hover:text-base-200 transition-colors min-h-[44px]"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!title.trim() || !hasUnsavedChanges || isSaving}
+            className="px-6 py-2.5 bg-accent-500 text-base-950 font-medium rounded-lg hover:bg-accent-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] flex items-center gap-2"
+          >
+            {isSaving && (
+              <span className="w-4 h-4 border-2 border-base-950 border-t-transparent rounded-full animate-spin" />
+            )}
+            {hasUnsavedChanges ? "Save Changes" : "Saved"}
+          </button>
         </div>
       </div>
-      
-      {/* Delete Confirmation Dialog */}
+
+      {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div 
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
           onClick={() => setShowDeleteConfirm(false)}
         >
-          <div 
-            className="bg-[--color-bg-card] rounded-xl w-full max-w-md overflow-hidden border border-[--color-border] shadow-2xl"
+          <div
+            className="bg-base-900 border border-base-700 rounded-xl w-full max-w-md overflow-hidden shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 text-center">
-              <div className="w-14 h-14 mx-auto rounded-full bg-red-500/20 flex items-center justify-center text-2xl mb-4">
-                🗑️
-              </div>
-              <h3 className="text-lg font-semibold text-[--color-text-primary] mb-2">
-                Delete Task?
-              </h3>
-              <p className="text-sm text-[--color-text-secondary]">
-                Are you sure you want to delete &quot;{taskDetails.title}&quot;? This action cannot be undone.
+            <div className="p-6">
+              <h3 className="text-lg font-semibold text-base-100 mb-2">Delete Task</h3>
+              <p className="text-sm text-base-400">
+                Are you sure you want to delete "{taskDetails.title}"? This action cannot be undone.
               </p>
             </div>
             <div className="px-6 pb-6 flex gap-3">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
                 disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-[--color-bg-muted] text-[--color-text-secondary] hover:bg-[--color-border] transition-colors disabled:opacity-50"
+                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-base-800 text-base-300 hover:bg-base-700 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isDeleting ? (
                   <>
@@ -812,20 +698,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   );
 }
 
-function SectionHeader({
-  icon,
-  title,
-}: {
-  icon: React.ReactNode;
-  title: string;
-}) {
-  return (
-    <h3 className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-[--color-text-muted] uppercase">
-      <span className="text-[--color-text-secondary]">{icon}</span>
-      {title}
-    </h3>
-  );
-}
+// ============================================================================
+// Sub-components
+// ============================================================================
 
 function CommentItem({ message }: { message: MessageWithAgent }) {
   const authorName = message.agent?.name || "User";
@@ -833,43 +708,29 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
   const isAgent = !!message.agent;
 
   return (
-    <div className="flex gap-3 p-4 bg-[--color-bg-hover]/50 rounded-xl border border-[--color-border] hover:border-[--color-accent-primary]/20 transition-colors">
+    <div className="flex gap-3 p-3 bg-base-950 border border-base-800 rounded-lg">
       <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0 border-2 ${
-          isAgent
-            ? "bg-[--color-accent-primary]/10 border-[--color-accent-primary]/30"
-            : "bg-[--color-bg-muted] border-[--color-border]"
-        }`}
-      >
-        {authorEmoji || (
-          <span className="text-lg font-bold text-[--color-text-secondary]">
-            {authorName.charAt(0).toUpperCase()}
-          </span>
+        className={cn(
+          "w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0",
+          isAgent ? "bg-accent-500/20" : "bg-base-800"
         )}
+      >
+        {authorEmoji || authorName.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-sm text-[--color-text-primary]">
-            {authorName}
-          </span>
+        <div className="flex items-center gap-2 mb-1">
+          <span className="font-medium text-sm text-base-200">{authorName}</span>
           {isAgent && (
-            <span
-              className="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider flex items-center gap-1"
-              style={{
-                backgroundColor: "var(--color-tag-purple-bg)",
-                color: "var(--color-tag-purple-text)",
-              }}
-            >
-              <Zap className="w-3 h-3" />
+            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-accent-500/20 text-accent-400">
               Agent
             </span>
           )}
-          <span className="text-[11px] text-[--color-text-muted]">
-            {formatDateTime(new Date(message.created_at).getTime())}
+          <span className="text-xs text-base-500">
+            {formatRelativeTime(message.created_at)}
           </span>
         </div>
-        <div className="mt-2">
-          <LazyRichTextViewer content={message.content} className="text-sm" />
+        <div className="text-sm text-base-300">
+          <LazyRichTextViewer content={message.content} />
         </div>
       </div>
     </div>
@@ -880,14 +741,11 @@ function CommentsSkeleton() {
   return (
     <div className="space-y-3">
       {[1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex gap-3 p-4 bg-[--color-bg-hover]/50 rounded-xl animate-pulse"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[--color-bg-muted]" />
+        <div key={i} className="flex gap-3 p-3 bg-base-950 rounded-lg animate-pulse">
+          <div className="w-8 h-8 rounded-full bg-base-800" />
           <div className="flex-1">
-            <div className="h-4 bg-[--color-bg-muted] rounded w-1/4 mb-2" />
-            <div className="h-4 bg-[--color-bg-muted] rounded w-3/4" />
+            <div className="h-4 bg-base-800 rounded w-1/4 mb-2" />
+            <div className="h-4 bg-base-800 rounded w-3/4" />
           </div>
         </div>
       ))}
@@ -898,19 +756,19 @@ function CommentsSkeleton() {
 function TaskDetailSkeleton({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center modal-overlay p-4"
+      className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
-      <div className="modal-content w-full max-w-3xl p-6">
+      <div className="bg-base-900 rounded-2xl border border-base-700 w-full max-w-2xl p-6">
         <div className="animate-pulse space-y-4">
-          <div className="flex gap-2">
-            <div className="h-6 bg-[--color-bg-muted] rounded-lg w-20" />
-            <div className="h-6 bg-[--color-bg-muted] rounded-lg w-24" />
+          <div className="h-8 bg-base-800 rounded-lg w-3/4" />
+          <div className="flex gap-3">
+            <div className="h-9 bg-base-800 rounded-lg w-28" />
+            <div className="h-9 bg-base-800 rounded-lg w-24" />
+            <div className="h-9 bg-base-800 rounded-lg w-32" />
           </div>
-          <div className="h-8 bg-[--color-bg-muted] rounded-lg w-3/4" />
-          <div className="h-4 bg-[--color-bg-muted] rounded-lg w-1/3" />
-          <div className="h-px bg-[--color-border] my-4" />
-          <div className="h-32 bg-[--color-bg-muted] rounded-xl" />
+          <div className="h-4 bg-base-800 rounded w-1/3" />
+          <div className="h-32 bg-base-800 rounded-lg" />
         </div>
       </div>
     </div>
