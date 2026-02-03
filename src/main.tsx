@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
 import { ToastProvider } from "./components/Toast";
+import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
 import "./index.css";
 
 // Supabase is initialized in src/lib/supabase.ts and used via hooks
@@ -37,8 +38,10 @@ if (import.meta.hot) {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <ToastProvider>
-      <RouterProvider router={router} />
-    </ToastProvider>
+    <ScreenReaderAnnouncer>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </ScreenReaderAnnouncer>
   </React.StrictMode>,
 );

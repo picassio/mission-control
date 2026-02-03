@@ -27,4 +27,25 @@ export default defineConfig({
     // Pre-bundle these for faster cold start
     include: ["react", "react-dom", "react-router-dom", "zustand"],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Split TipTap into its own chunk (loaded on demand)
+          tiptap: [
+            "@tiptap/react",
+            "@tiptap/starter-kit",
+            "@tiptap/extension-placeholder",
+            "@tiptap/extension-link",
+            "@tiptap/extension-task-list",
+            "@tiptap/extension-task-item",
+          ],
+          // Split Supabase into its own chunk
+          supabase: ["@supabase/supabase-js"],
+          // Split react-markdown
+          markdown: ["react-markdown"],
+        },
+      },
+    },
+  },
 });

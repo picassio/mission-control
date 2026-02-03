@@ -2,6 +2,7 @@
  * Modal for creating new tasks — Premium design
  * 
  * Uses the base Modal component with mobile slide-up behavior.
+ * Description field uses RichTextEditor for formatting.
  */
 
 import { useState, useEffect, FormEvent } from "react";
@@ -10,6 +11,7 @@ import { useAgents, useTaskMutations, useAuth } from "../hooks";
 import { useToast } from "./Toast";
 import { TaskTemplates } from "./TaskTemplates";
 import { Modal } from "./Modal";
+import { LazyRichTextEditor } from "./LazyRichTextEditor";
 import { cn } from "../lib/utils";
 import type { TaskPriority } from "../lib/database.types";
 import { Spinner } from "./LoadingStates";
@@ -193,15 +195,20 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label 
+              id="description-label"
+              className="block text-sm font-medium text-text-secondary mb-1.5"
+            >
               Description
             </label>
-            <textarea
+            <LazyRichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
               placeholder="Add details about this task..."
-              rows={3}
-              className="input w-full resize-none"
+              minHeight="100px"
+              maxHeight="200px"
+              ariaLabel="Task description"
+              ariaDescribedBy="description-label"
             />
           </div>
 

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
 import { useTaskWithDetails, useTaskMutations, useAgents } from "../hooks";
 import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
@@ -7,6 +6,7 @@ import { useToast } from "./Toast";
 import { formatDateTime } from "../lib/utils";
 import { formatRelativeTime } from "../lib/formatters";
 import { MentionInput } from "./MentionInput";
+import { LazyRichTextEditor, LazyRichTextViewer } from "./LazyRichTextEditor";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
 import {
   Inbox,
@@ -492,88 +492,18 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
               />
               <div className="mt-3">
                 {isEditing ? (
-                  <textarea
+                  <LazyRichTextEditor
                     value={editDescription}
-                    onChange={(e) => setEditDescription(e.target.value)}
-                    rows={6}
-                    className="w-full px-3 py-2 bg-[--color-bg-card] border border-[--color-border] rounded-lg text-sm resize-none focus:outline-none focus:border-[--color-accent-primary]"
-                    placeholder="Task description (Markdown supported)"
+                    onChange={setEditDescription}
+                    placeholder="Add task details, checklists, links..."
+                    minHeight="150px"
+                    maxHeight="300px"
+                    ariaLabel="Task description editor"
                   />
                 ) : (
-                  <div className="prose prose-sm prose-invert max-w-none">
+                  <div>
                     {taskDetails.description ? (
-                      <ReactMarkdown
-                        components={{
-                          p: ({ children }) => (
-                            <p className="text-sm text-[--color-text-primary] leading-relaxed mb-3">
-                              {children}
-                            </p>
-                          ),
-                          code: ({ children }) => (
-                            <code className="px-1.5 py-0.5 bg-[--color-bg-muted] rounded-md text-xs font-mono text-[--color-accent-primary]">
-                              {children}
-                            </code>
-                          ),
-                          pre: ({ children }) => (
-                            <pre className="p-3 bg-[--color-bg-muted] rounded-lg overflow-x-auto text-xs mb-3 border border-[--color-border]">
-                              {children}
-                            </pre>
-                          ),
-                          ul: ({ children }) => (
-                            <ul className="list-disc list-inside space-y-1 mb-3 text-sm">
-                              {children}
-                            </ul>
-                          ),
-                          ol: ({ children }) => (
-                            <ol className="list-decimal list-inside space-y-1 mb-3 text-sm">
-                              {children}
-                            </ol>
-                          ),
-                          li: ({ children }) => (
-                            <li className="text-[--color-text-primary]">
-                              {children}
-                            </li>
-                          ),
-                          h1: ({ children }) => (
-                            <h1 className="text-lg font-bold mb-2 text-[--color-text-primary]">
-                              {children}
-                            </h1>
-                          ),
-                          h2: ({ children }) => (
-                            <h2 className="text-base font-bold mb-2 text-[--color-text-primary]">
-                              {children}
-                            </h2>
-                          ),
-                          h3: ({ children }) => (
-                            <h3 className="text-sm font-bold mb-2 text-[--color-text-primary]">
-                              {children}
-                            </h3>
-                          ),
-                          a: ({ href, children }) => (
-                            <a
-                              href={href}
-                              className="text-[--color-accent-primary] hover:underline"
-                            >
-                              {children}
-                            </a>
-                          ),
-                          blockquote: ({ children }) => (
-                            <blockquote
-                              className="border-l-2 pl-3 italic text-[--color-text-secondary] my-3"
-                              style={{ borderLeftColor: priorityConfig.color }}
-                            >
-                              {children}
-                            </blockquote>
-                          ),
-                          strong: ({ children }) => (
-                            <strong className="font-semibold text-[--color-text-primary]">
-                              {children}
-                            </strong>
-                          ),
-                        }}
-                      >
-                        {taskDetails.description}
-                      </ReactMarkdown>
+                      <LazyRichTextViewer content={taskDetails.description} />
                     ) : (
                       <p className="text-sm text-[--color-text-muted] italic flex items-center gap-2">
                         <FileText className="w-4 h-4" />
@@ -938,57 +868,8 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
             {formatDateTime(new Date(message.created_at).getTime())}
           </span>
         </div>
-        <div className="mt-2 prose prose-sm prose-invert max-w-none">
-          <ReactMarkdown
-            components={{
-              p: ({ children }) => (
-                <p className="text-sm text-[--color-text-primary] leading-relaxed mb-2 last:mb-0">
-                  {children}
-                </p>
-              ),
-              code: ({ children }) => (
-                <code className="px-1.5 py-0.5 bg-[--color-bg-muted] rounded-md text-xs font-mono text-[--color-accent-primary]">
-                  {children}
-                </code>
-              ),
-              pre: ({ children }) => (
-                <pre className="p-3 bg-[--color-bg-muted] rounded-lg text-xs overflow-x-auto my-2 border border-[--color-border]">
-                  {children}
-                </pre>
-              ),
-              ul: ({ children }) => (
-                <ul className="list-disc list-inside space-y-0.5 text-sm">
-                  {children}
-                </ul>
-              ),
-              ol: ({ children }) => (
-                <ol className="list-decimal list-inside space-y-0.5 text-sm">
-                  {children}
-                </ol>
-              ),
-              li: ({ children }) => (
-                <li className="text-[--color-text-primary]">{children}</li>
-              ),
-              a: ({ href, children }) => (
-                <a
-                  href={href}
-                  className="text-[--color-accent-primary] hover:underline"
-                >
-                  {children}
-                </a>
-              ),
-              strong: ({ children }) => (
-                <strong className="font-bold">{children}</strong>
-              ),
-              em: ({ children }) => (
-                <em className="italic text-[--color-text-secondary]">
-                  {children}
-                </em>
-              ),
-            }}
-          >
-            {message.content}
-          </ReactMarkdown>
+        <div className="mt-2">
+          <LazyRichTextViewer content={message.content} className="text-sm" />
         </div>
       </div>
     </div>

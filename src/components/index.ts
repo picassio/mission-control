@@ -18,6 +18,20 @@ export type {
 export { LiveIndicator } from "./LiveIndicator";
 export type { LiveIndicatorProps, ConnectionStatus } from "./LiveIndicator";
 
+export { RichTextEditor, RichTextViewer } from "./RichTextEditor";
+export { LazyRichTextEditor, LazyRichTextViewer } from "./LazyRichTextEditor";
+
+export { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
+
+// Screen Reader & Accessibility
+export {
+  ScreenReaderAnnouncer,
+  SkipLink,
+  useAnnouncer,
+  useLoadingAnnouncer,
+  useFocusTrap,
+} from "./ScreenReaderAnnouncer";
+
 // Existing components
 export { default as ConfirmDialog } from "./ConfirmDialog";
 export { default as MentionInput } from "./MentionInput";

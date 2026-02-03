@@ -16,6 +16,7 @@ import { CreateTaskModal } from "../components/CreateTaskModal";
 import { MobileNav, FloatingActionButton } from "../components/MobileNav";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { KeyboardShortcutsModal } from "../components/KeyboardShortcutsModal";
+import { SkipLink } from "../components/ScreenReaderAnnouncer";
 import type { Agent } from "../lib/database.types";
 import { formatClockTime, formatClockDate } from "../lib/utils";
 import { useIsAdmin } from "../stores/authStore";
@@ -125,9 +126,7 @@ export function DashboardPage() {
   return (
     <div className="min-h-screen bg-[--color-bg-main] flex">
       {/* Skip to main content link for accessibility */}
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <SkipLink targetId="main-content" />
 
       {/* Left Sidebar - Agents (collapsible on mobile) */}
       <aside
