@@ -787,6 +787,81 @@ async function showActivity() {
   }
 }
 
+async function showUpdates() {
+  const agentName = getArg('agent');
+  const since = getArg('since') || '1h'; // Default: last 1 hour
+  
+  if (!agentName) {
+    console.error('Usage: mc updates --agent <name> [--since <duration>]');
+    console.error('  --since: 15m, 1h, 4h, 1d (default: 1h)');
+    process.exit(1);
+  }
+  
+  const agent = await getAgentByName(agentName);
+  
+  // Parse duration
+  const durations: Record<string, number> = {
+    '15m': 15 * 60 * 1000,
+    '30m': 30 * 60 * 1000,
+    '1h': 60 * 60 * 1000,
+    '2h': 2 * 60 * 60 * 1000,
+    '4h': 4 * 60 * 60 * 1000,
+    '1d': 24 * 60 * 60 * 1000,
+  };
+  const sinceMs = durations[since] || durations['1h'];
+  const sinceDate = new Date(Date.now() - sinceMs).toISOString();
+  
+  // Get tasks assigned to this agent
+  const { data: tasks, error: tasksError } = await supabase
+    .from('tasks')
+    .select('id, title, status')
+    .contains('assignee_ids', [agent.id])
+    .not('status', 'in', '("done","archived")');
+  
+  if (tasksError) throw tasksError;
+  
+  if (!tasks || tasks.length === 0) {
+    console.log(`\n📭 No active tasks assigned to @${agentName}\n`);
+    return;
+  }
+  
+  console.log(`\n🔔 UPDATES for @${agentName} (since ${since})\n`);
+  
+  let totalUpdates = 0;
+  
+  for (const task of tasks) {
+    // Get recent messages on this task (not from this agent)
+    const { data: messages } = await supabase
+      .from('messages')
+      .select('*, agents:from_agent_id(name)')
+      .eq('task_id', task.id)
+      .neq('from_agent_id', agent.id)
+      .gte('created_at', sinceDate)
+      .order('created_at', { ascending: true });
+    
+    if (messages && messages.length > 0) {
+      console.log(`📋 ${task.title} [${task.status}]`);
+      console.log(`   ID: ${task.id}`);
+      
+      for (const msg of messages) {
+        const time = new Date(msg.created_at).toLocaleTimeString();
+        const from = msg.agents?.name || 'Unknown';
+        const preview = msg.content.substring(0, 100).replace(/\n/g, ' ');
+        console.log(`   [${time}] @${from}: ${preview}${msg.content.length > 100 ? '...' : ''}`);
+        totalUpdates++;
+      }
+      console.log('');
+    }
+  }
+  
+  if (totalUpdates === 0) {
+    console.log(`✓ No new comments on your ${tasks.length} active task(s)\n`);
+  } else {
+    console.log(`📬 ${totalUpdates} new comment(s) on your tasks\n`);
+    console.log('Tip: Use "mc messages --task <id>" to see full conversation');
+  }
+}
+
 function showHelp() {
   console.log(`
 Mission Control CLI (mc)
@@ -819,6 +894,7 @@ OTHER COMMANDS:
   mc skills                               List all available skills
   mc status                               Show all agent status with heartbeats
   mc activity [--limit <n>]               Show recent activity
+  mc updates --agent <name> [--since <d>] Check new comments on your tasks
   mc help                                 Show this help
 
 TASK STATUSES:
@@ -899,6 +975,10 @@ async function main() {
         break;
       case 'activity':
         await showActivity();
+        break;
+      case 'updates':
+      case 'watch':
+        await showUpdates();
         break;
       case 'help':
       case '--help':

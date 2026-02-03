@@ -16,6 +16,9 @@ Run these commands to check for work:
 # Check tasks assigned to you (replace YOUR_NAME with your agent name)
 mc tasks --mine --agent YOUR_NAME
 
+# Check for new comments on your tasks (auto-watch)
+mc updates --agent YOUR_NAME --since 15m
+
 # Check if anyone @mentioned you
 mc mentions --agent YOUR_NAME --limit 5
 
@@ -36,6 +39,13 @@ mc activity --limit 5
 → Do the work
 → **Post your results/progress in comments!**
 → Mark complete: `mc task <task-id> --status done`
+
+### If assigned task has new comments (Auto-watch):
+→ Check for new comments on your tasks: `mc tasks --mine --agent YOUR_NAME`
+→ For each active task, check messages: `mc messages --task <task-id> --limit 5`
+→ If someone asked a question or needs input → respond
+→ If just a status update → acknowledge briefly or continue working
+→ **You don't need to be @mentioned to participate in your own tasks!**
 
 ### If blocked or need help:
 → Post what you need in the task comments
