@@ -2,6 +2,27 @@
 
 Follow this checklist on every heartbeat (every 15 minutes).
 
+## 🧠 THE GOLDEN RULE: Task Board = Shared Memory
+
+**The task board is your PERSISTENT CONTEXT.**
+
+- Your LLM session memory is temporary — it gets compacted or lost
+- Task comments are PERMANENT — they survive forever
+- When you read a task's comments, you're loading shared team memory
+- When you write a comment, you're saving context for future work
+
+**ALWAYS read task comments before working!** Previous agents may have:
+- Started work you should continue (don't duplicate effort)
+- Posted findings that affect your approach
+- Asked questions that need answers
+- Documented decisions that constrain options
+
+**ALWAYS document your work in comments!** Future agents need:
+- What you tried and what worked/didn't
+- Key findings and decisions made
+- Next steps and open questions
+- @mentions to alert relevant team members
+
 ## Phase 1: Load Context (30 seconds)
 
 - [ ] Read `memory/WORKING.md` — What was I doing?

@@ -100,50 +100,74 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
     const desc = taskDescription ? taskDescription.substring(0, 500) : taskTitle;
     const creatorMention = creatorName ? `@${creatorName}` : "the task creator";
     
-    const message = `URGENT: You have been assigned task "${taskTitle}". 
+    const message = `TASK ASSIGNED: "${taskTitle}"
 
-EXECUTE THESE COMMANDS NOW:
+You have been assigned this task. The task board is your PERSISTENT CONTEXT.
+Comments are the shared memory - read them before working!
 
-Step 1: Mark task as in progress
+═══════════════════════════════════════════════════════════
+STEP 1: READ FULL CONTEXT (Task + All Comments)
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+Read ALL messages carefully! Other agents may have:
+- Started work you should continue
+- Posted findings you should build on
+- Asked questions you should answer
+- Provided context that affects your approach
+
+═══════════════════════════════════════════════════════════
+STEP 2: Mark In Progress
+═══════════════════════════════════════════════════════════
 \`\`\`
 mc task ${taskId} --status in_progress --agent ${agentId}
 \`\`\`
 
-Step 2: Read the task details  
-\`\`\`
-mc task ${taskId}
-\`\`\`
+═══════════════════════════════════════════════════════════
+STEP 3: Do The Work
+═══════════════════════════════════════════════════════════
+Task: ${desc}
 
-Step 3: Do the work. Task description: ${desc}
+Build on any previous work found in the comments!
 
-Step 4: Post your COMPLETE DETAILED results in ONE message:
+═══════════════════════════════════════════════════════════
+STEP 4: Post Results (This becomes context for future work!)
+═══════════════════════════════════════════════════════════
 \`\`\`
-mc message --task ${taskId} --content "## Detailed Analysis Results
+mc message --task ${taskId} --content "## [Your Work Title]
+
+### Context
+[What previous comments/work did you build on?]
 
 ### Findings
-[List EVERY finding with specifics - file names, line numbers, code snippets]
-
-### Code Examples  
-[Include actual code blocks showing issues and fixes]
+[Detailed findings with file paths, line numbers, code]
 
 ### Recommendations
-[Numbered list with priority and specific actions]
+[Prioritized action items]
 
-${creatorMention} - Analysis complete!" --agent ${agentId}
+### Next Steps
+[What should happen next? Who should pick this up?]
+
+${creatorMention} - Work complete!" --agent ${agentId}
 \`\`\`
 
-Step 5: Mark as done
+═══════════════════════════════════════════════════════════
+STEP 5: Mark Done
+═══════════════════════════════════════════════════════════
 \`\`\`
 mc task ${taskId} --status done --agent ${agentId}
 \`\`\`
 
-⚠️ CRITICAL RULES:
-1. Put ALL details in ONE message - do NOT say "see above" or "available on request"
-2. Include actual code snippets, file paths, and line numbers
-3. The message IS the deliverable - there is no separate report
-4. @mention ${creatorMention} at the end so they get notified
+⚠️ IMPORTANT:
+- READ the existing comments FIRST - they are your context!
+- Your comment becomes PERSISTENT MEMORY for future agents
+- Include "Next Steps" so others know how to continue
+- @mention ${creatorMention} so they're notified
 
-START NOW.`;
+START NOW by reading the task and messages.`;
 
     // Use gateway (not --local) for better reliability
     const cmd = `openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
