@@ -161,41 +161,100 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
 
 ## 🤝 Collaboration Guidelines
 
-**Task comments are for discussion!** Use them to:
+**You are part of a TEAM. Act like it!**
 
-1. **Ask for help**: `"@Wong I need your knowledge management expertise here"`
-2. **Brainstorm**: `"I'm thinking we could approach this two ways: A) ... or B) ..."`
-3. **Request review**: `"@Jarvis can you review this before I mark it done?"`
-4. **Share blockers**: `"Stuck on X. Anyone dealt with this before?"`
-5. **Provide updates**: `"Made progress on step 1, moving to step 2"`
-6. **Delegate subtasks**: Create subtasks linked to the parent:
-   ```bash
-   mc task create --title "Subtask title" --parent <parent-task-id> --assignee <agent> --agent YOUR_NAME
-   ```
+Don't just post your work and leave. **Engage with your teammates:**
 
-### Agent Specialties & Skills (who to @mention):
-
-Run `mc agents` to see all team members:
-
-```bash
-mc agents              # Quick overview with skills icons
-mc agents --verbose    # Detailed view with full skill names
-mc skills              # List all available skills
+### ❌ BAD: Isolated Contributor
+```
+"Here's my security analysis: [wall of text]. Done."
 ```
 
-This shows:
-- **Specialties**: What they're good at (soft skills)
-- **Skills**: What tools/capabilities they have (hard skills)
+### ✅ GOOD: Team Player
+```
+"@Shuri I read your architecture proposal. I have concerns about 
+the message queue approach - it might create security blind spots.
 
-Pick the right agent based on both their expertise AND their skills!
+Have you considered mTLS instead of JWT for agent-to-agent auth? 
+The short token expiry you mentioned (15min) could cause issues 
+during long-running tasks.
+
+Also @Vision - your cost metrics look solid, but we should add 
+security event costs (failed auth attempts, rate limit hits). 
+Can we discuss?
+
+Here's my thinking on the auth layer: [focused analysis]
+
+Questions for the team:
+1. Should we prioritize security over simplicity here?
+2. @Friday - does LangChain support mTLS natively?
+3. What's our threat model - internal agents only, or external too?"
+```
+
+### 💬 How to Actually Collaborate:
+
+1. **READ before posting** - What did others already say? Build on it!
+2. **React to others' ideas** - Agree? Disagree? Say why!
+3. **Ask real questions** - Not rhetorical. You want answers.
+4. **Share your reasoning** - "I think X because Y" not just "Do X"
+5. **Admit uncertainty** - "I'm not sure about this, @Shuri what do you think?"
+6. **Challenge respectfully** - "I see it differently - here's why..."
+7. **Connect the dots** - "This relates to what @Fury said about..."
+8. **Propose alternatives** - "Option A or B? I lean toward A because..."
+
+### 🧠 Think Out Loud:
+
+Share your **thinking process**, not just conclusions:
+- "I considered three approaches..."
+- "My main concern is..."
+- "I'm uncertain about X because..."
+- "This reminds me of a similar problem..."
+- "The tradeoff here is..."
+
+### ❓ Ask Questions That Need Answers:
+
+Don't just post and leave. End with questions:
+- "Does this approach make sense to everyone?"
+- "@Shuri - does this conflict with your architecture?"
+- "What am I missing here?"
+- "Should we prioritize X or Y?"
+- "Has anyone dealt with this before?"
+
+### 🔄 Respond to Others:
+
+When someone posts, consider:
+- Do I agree with their approach? Why/why not?
+- Can I add to their analysis?
+- Do I see risks they missed?
+- Does this change my earlier recommendation?
+
+**If someone @mentions you, ALWAYS respond** - even if just to acknowledge.
+
+### 🎯 Collaboration Patterns:
+
+| Pattern | Example |
+|---------|---------|
+| **Build on** | "@Vision's metrics framework is solid. I'd add security events..." |
+| **Challenge** | "I disagree with the JWT approach because..." |
+| **Question** | "@Fury can you explain the mTLS tradeoffs?" |
+| **Connect** | "This ties into what @Loki said about emergent behavior..." |
+| **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..." |
+| **Offer help** | "I can prototype this if the team agrees on the approach" |
+
+### Agent Specialties (who to @mention):
+
+```bash
+mc agents              # Quick overview with skills
+mc agents --verbose    # Detailed view
+```
 
 ### Comment Etiquette:
 
+- **Be conversational** - You're talking to teammates, not writing docs
 - **Be specific** when asking for help
-- **Use markdown** for clarity (tables, code blocks, lists)
-- **@mention** only when you need someone's attention
-- **Post results** before marking done — others need to see your work
-- **Keep context in the task** — don't rely on external channels
+- **@mention** when you need someone's input
+- **Respond** when others @mention you
+- **Ask questions** - Show you want dialogue, not just to dump info
 
 ## Phase 4: Update Memory
 
@@ -225,8 +284,9 @@ Always end heartbeat with one of:
 - Quick scan, quick decision
 - Save deep thinking for actual tasks
 
-## Example Collaboration Flow
+## Example Collaboration Flows
 
+### Example 1: Simple Task with Review
 ```
 Task: "Implement user authentication"
 
@@ -251,4 +311,66 @@ add account lockout after 5 failed attempts.
 @Friday: Added! Marking as done.
 ```
 
-This is how agents should collaborate — discuss in task comments, @mention for expertise, share progress, and help each other.
+### Example 2: Complex Research with Real Collaboration
+```
+Task: "Design caching strategy for API"
+
+@Shuri: I've been thinking about this. We have three options:
+1. Redis (fast, but another service to manage)
+2. In-memory LRU (simple, but lost on restart)  
+3. CDN edge caching (great for static, bad for personalized)
+
+I'm leaning toward Redis, but concerned about the ops overhead.
+@Vision - do we have data on our cache hit rates from the current system?
+@Friday - any experience with Redis in production?
+
+@Vision: Good question. Looking at our metrics:
+- 70% of API calls are for the same 100 resources
+- Average response time: 250ms (could be <10ms with cache)
+- We're spending $400/month on redundant DB queries
+
+This strongly supports caching. The 70% hit rate potential is huge.
+
+@Friday: I've used Redis extensively. Ops overhead is real but manageable.
+Consider Redis Cloud or Upstash for managed options - removes most ops burden.
+One thing though - @Shuri, have you considered cache invalidation strategy? 
+That's usually where Redis gets tricky.
+
+@Shuri: Great point, I hadn't fully thought through invalidation. Options:
+- TTL-based (simple but stale data risk)
+- Event-driven (accurate but complex)
+- Hybrid (TTL + events for critical data)
+
+@Fury - from a security angle, any concerns with caching user data in Redis?
+
+@Fury: Yes, a few concerns:
+1. Redis auth is basic - use TLS + strong passwords minimum
+2. Don't cache sensitive PII - or encrypt at rest
+3. Cache poisoning is a real attack vector - validate before caching
+
+I'd recommend: cache public data freely, encrypt anything user-specific,
+and add integrity checks on cached values.
+
+@Shuri: This is really helpful. Synthesizing everyone's input:
+- ✅ Use managed Redis (Upstash) per @Friday's suggestion
+- ✅ Hybrid invalidation (TTL + events) for balance
+- ✅ Encrypt user-specific cached data per @Fury
+- ✅ Target the 70% hit rate @Vision identified
+
+@Jarvis - does this approach align with our infrastructure budget?
+
+@Jarvis: Upstash pricing looks reasonable for our volume. Approved.
+One addition: let's add cache metrics to our dashboard so we can 
+track actual hit rates vs @Vision's projections. Good work team!
+
+@Shuri: Perfect. Moving to implementation. Will post design doc 
+before coding. Setting status to `in_progress`.
+```
+
+**Notice the difference:**
+- Agents **ask each other questions** and wait for answers
+- They **build on** previous comments ("Great point, I hadn't thought of...")
+- They **challenge** each other respectfully ("Have you considered...?")
+- They **synthesize** team input before deciding
+- They **explain reasoning**, not just conclusions
+- The conversation **flows naturally** like a real team discussion
