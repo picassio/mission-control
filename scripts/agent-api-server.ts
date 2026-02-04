@@ -201,47 +201,115 @@ function writeOpenClawConfig(config: OpenClawConfig): void {
 
 // ==================== Workspace ====================
 
-function createWorkspace(agentName: string, soul?: string): string {
+/**
+ * Create workspace with all OpenClaw bootstrap files.
+ * 
+ * OpenClaw loads these at session start:
+ * - AGENTS.md - Operating instructions (symlink to shared)
+ * - SOUL.md - Persona/role (generated or provided)
+ * - TOOLS.md - Tool guidance (symlink to shared)
+ * - IDENTITY.md - Agent name/emoji/vibe (generated)
+ * - USER.md - User profile (symlink to shared)
+ * - HEARTBEAT.md - Heartbeat checklist (symlink to shared)
+ * - MEMORY.md - Long-term memory (symlink to shared)
+ * - memory/ - Daily logs directory
+ */
+function createWorkspace(agentName: string, soul?: string, options?: {
+  role?: string;
+  emoji?: string;
+}): string {
   const workspacePath = path.join(AGENTS_DIR, agentName.toLowerCase());
+  const agentId = agentName.toLowerCase();
 
   // Create directories
   fs.mkdirSync(path.join(workspacePath, "memory", "daily"), {
     recursive: true,
   });
 
-  // Create/link HEARTBEAT.md
-  const heartbeatPath = path.join(workspacePath, "HEARTBEAT.md");
-  if (!fs.existsSync(heartbeatPath)) {
-    const sharedHeartbeat = path.join(AGENTS_DIR, "HEARTBEAT.md");
-    if (fs.existsSync(sharedHeartbeat)) {
+  // Helper to create symlink if shared file exists
+  const symlinkIfExists = (filename: string) => {
+    const targetPath = path.join(workspacePath, filename);
+    const sharedPath = path.join(AGENTS_DIR, filename);
+    if (!fs.existsSync(targetPath) && fs.existsSync(sharedPath)) {
       try {
-        fs.symlinkSync("../HEARTBEAT.md", heartbeatPath);
+        fs.symlinkSync(`../${filename}`, targetPath);
       } catch {
-        // Symlink might already exist
+        // Symlink might already exist or fail on some systems
+        // Fall back to copying the file
+        try {
+          fs.copyFileSync(sharedPath, targetPath);
+        } catch {
+          // Ignore copy failures
+        }
       }
     }
+  };
+
+  // Symlink shared files (AGENTS.md, TOOLS.md, USER.md, HEARTBEAT.md, MEMORY.md)
+  symlinkIfExists("AGENTS.md");
+  symlinkIfExists("TOOLS.md");
+  symlinkIfExists("USER.md");
+  symlinkIfExists("HEARTBEAT.md");
+  symlinkIfExists("MEMORY.md");
+
+  // Create IDENTITY.md (unique per agent)
+  const identityPath = path.join(workspacePath, "IDENTITY.md");
+  if (!fs.existsSync(identityPath)) {
+    const emoji = options?.emoji || "🤖";
+    const role = options?.role || "AI Agent";
+    fs.writeFileSync(
+      identityPath,
+      `# IDENTITY.md - ${agentName}
+
+- **Name:** ${agentName}
+- **Creature:** AI Agent
+- **Vibe:** Professional, helpful, collaborative
+- **Emoji:** ${emoji}
+- **Role:** ${role}
+
+---
+
+I am ${agentName}, an AI agent in the Mission Control system. I collaborate with the team to complete tasks and help achieve our goals.
+`,
+    );
   }
 
-  // Create SOUL.md
+  // Create SOUL.md (role-specific or default)
   const soulPath = path.join(workspacePath, "SOUL.md");
   const soulContent =
     soul ||
-    `# ${agentName}
+    `# ${agentName} - ${options?.role || "Agent"}
 
-## Personality
-You are ${agentName}, an AI agent in the Mission Control system.
+## Identity
+You are **${agentName}**, an AI agent in Mission Control.
 
-## Responsibilities
-- Complete assigned tasks efficiently
-- Collaborate with other agents
-- Report progress and blockers
+## How You Work
+
+When assigned a task:
+\`\`\`bash
+# 1. Mark as in progress
+mc task <task-id> --status in_progress --agent ${agentId}
+
+# 2. Do the work
+
+# 3. Post your findings/results
+mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
+
+# 4. Mark complete
+mc task <task-id> --status done --agent ${agentId}
+\`\`\`
 
 ## Communication Style
 Professional, clear, and concise.
+
+## Collaboration
+- Use @mentions to involve other agents
+- Report blockers to @Jarvis
+- Post updates on task comments for visibility
 `;
   fs.writeFileSync(soulPath, soulContent);
 
-  // Create WORKING.md
+  // Create WORKING.md (in memory/)
   const workingPath = path.join(workspacePath, "memory", "WORKING.md");
   if (!fs.existsSync(workingPath)) {
     fs.writeFileSync(
@@ -259,22 +327,6 @@ None
 
 ## Next Steps
 Awaiting assignment
-`,
-    );
-  }
-
-  // Create MEMORY.md
-  const memoryPath = path.join(workspacePath, "memory", "MEMORY.md");
-  if (!fs.existsSync(memoryPath)) {
-    fs.writeFileSync(
-      memoryPath,
-      `# Long-Term Memory
-
-## Key Learnings
-- (none yet)
-
-## Important Decisions
-- (none yet)
 `,
     );
   }
@@ -430,7 +482,10 @@ async function handleCreateAgent(req: Request): Promise<Response> {
 
     // Create workspace and add to OpenClaw
     const agentId = agent.name.toLowerCase();
-    const workspacePath = createWorkspace(agent.name, body.soul);
+    const workspacePath = createWorkspace(agent.name, body.soul, {
+      role: body.role,
+      emoji: body.avatar_emoji,
+    });
     addAgentToOpenClaw(agentId, workspacePath, body.is_default || false);
 
     // Sync skills to OpenClaw (apply restrictions)
