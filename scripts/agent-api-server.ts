@@ -171,6 +171,7 @@ interface UpdateAgentRequest {
   heartbeat_interval?: number;
   avatar_emoji?: string;
   color?: string;
+  metadata?: Record<string, unknown>;
 }
 
 interface DeleteAgentRequest {
@@ -339,6 +340,37 @@ function updateSoulFile(agentName: string, soul: string): void {
   if (fs.existsSync(path.dirname(soulPath))) {
     fs.writeFileSync(soulPath, soul);
   }
+}
+
+function updateIdentityFile(agentName: string, options: {
+  name: string;
+  role: string;
+  emoji: string;
+  creature?: string;
+  vibe?: string;
+}): void {
+  const identityPath = path.join(AGENTS_DIR, agentName.toLowerCase(), "IDENTITY.md");
+  if (!fs.existsSync(path.dirname(identityPath))) {
+    return;
+  }
+  
+  const creature = options.creature || "AI Agent";
+  const vibe = options.vibe || "Professional and efficient";
+  
+  const content = `# IDENTITY.md - ${options.name}
+
+- **Name:** ${options.name}
+- **Creature:** ${creature}
+- **Vibe:** ${vibe}
+- **Emoji:** ${options.emoji}
+- **Role:** ${options.role}
+
+---
+
+I am ${options.name}, ${creature.toLowerCase().startsWith("a") ? "an" : "a"} ${creature.toLowerCase()} in the Mission Control system. ${vibe}.
+`;
+  
+  fs.writeFileSync(identityPath, content);
 }
 
 function archiveWorkspace(agentName: string): string | null {
@@ -541,6 +573,7 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
     if (body.avatar_emoji !== undefined)
       updates.avatar_emoji = body.avatar_emoji;
     if (body.color !== undefined) updates.color = body.color;
+    if (body.metadata !== undefined) updates.metadata = body.metadata;
     updates.updated_at = new Date().toISOString();
 
     const { data: agent, error } = await supabase
@@ -557,6 +590,18 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
     // Update SOUL.md if soul changed
     if (body.soul !== undefined) {
       updateSoulFile(current.name, body.soul);
+    }
+
+    // Update IDENTITY.md if identity-related fields changed
+    if (body.metadata !== undefined || body.name !== undefined || body.role !== undefined || body.avatar_emoji !== undefined) {
+      const metadata = (body.metadata || agent.metadata) as { creature?: string; vibe?: string } | null;
+      updateIdentityFile(current.name, {
+        name: body.name || agent.name,
+        role: body.role || agent.role,
+        emoji: body.avatar_emoji || agent.avatar_emoji,
+        creature: metadata?.creature,
+        vibe: metadata?.vibe,
+      });
     }
 
     // Handle name change (need to rename workspace and update OpenClaw)

@@ -18,6 +18,7 @@ import {
   Trash2, 
   FileText, 
   Wrench,
+  Sparkles,
   AlertTriangle,
   Wifi,
   WifiOff,
@@ -30,6 +31,7 @@ import { AdminLayout } from "./AdminLayout";
 import { AgentFormModal } from "../../components/AgentFormModal";
 import { SoulEditorModal } from "../../components/SoulEditorModal";
 import { SkillSelectorModal } from "../../components/SkillSelectorModal";
+import { IdentityEditorModal, type IdentityData } from "../../components/IdentityEditorModal";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
 import type { Agent, CreateAgentInput, UpdateAgentInput } from "../../lib/database.types";
@@ -38,6 +40,7 @@ type ModalState =
   | { type: "none" }
   | { type: "create" }
   | { type: "edit"; agent: Agent }
+  | { type: "identity"; agent: Agent }
   | { type: "soul"; agent: Agent }
   | { type: "skills"; agent: Agent }
   | { type: "delete"; agent: Agent };
@@ -162,6 +165,36 @@ export function AdminAgents() {
     [modal, refetch, toast]
   );
 
+  // Save Identity
+  const handleSaveIdentity = useCallback(
+    async (identity: IdentityData) => {
+      if (modal.type !== "identity") return;
+      setActionLoading(true);
+      try {
+        await agentSyncApi.updateAgent({
+          id: modal.agent.id,
+          name: identity.name,
+          role: identity.role,
+          avatar_emoji: identity.emoji,
+          // Store creature/vibe in metadata for IDENTITY.md generation
+          metadata: {
+            ...(modal.agent.metadata as Record<string, unknown> || {}),
+            creature: identity.creature,
+            vibe: identity.vibe,
+          },
+        } as UpdateAgentInput);
+        toast.success("Identity Saved", "Agent identity updated");
+        closeModal();
+        refetch();
+      } catch (error) {
+        toast.error("Failed to save identity", String(error));
+      } finally {
+        setActionLoading(false);
+      }
+    },
+    [modal, refetch, toast]
+  );
+
   return (
     <AdminLayout
       title="Agents"
@@ -228,6 +261,7 @@ export function AdminAgents() {
                 key={agent.id}
                 agent={agent}
                 onEdit={() => setModal({ type: "edit", agent })}
+                onIdentity={() => setModal({ type: "identity", agent })}
                 onSoul={() => setModal({ type: "soul", agent })}
                 onSkills={() => setModal({ type: "skills", agent })}
                 onDelete={() => setModal({ type: "delete", agent })}
@@ -301,6 +335,16 @@ export function AdminAgents() {
         />
       )}
 
+      {modal.type === "identity" && (
+        <IdentityEditorModal
+          isOpen={true}
+          agent={modal.agent}
+          onClose={closeModal}
+          onSave={handleSaveIdentity}
+          loading={actionLoading}
+        />
+      )}
+
       {modal.type === "delete" && (
         <ConfirmDialog
           isOpen={true}
@@ -324,12 +368,13 @@ export function AdminAgents() {
 interface AgentCardProps {
   agent: Agent;
   onEdit: () => void;
+  onIdentity: () => void;
   onSoul: () => void;
   onSkills: () => void;
   onDelete: () => void;
 }
 
-function AgentCard({ agent, onEdit, onSoul, onSkills, onDelete }: AgentCardProps) {
+function AgentCard({ agent, onEdit, onIdentity, onSoul, onSkills, onDelete }: AgentCardProps) {
   const statusConfig = STATUS_CONFIG[agent.status] || STATUS_CONFIG.offline;
   const levelConfig = LEVEL_CONFIG[agent.level] || LEVEL_CONFIG.specialist;
 
@@ -389,13 +434,23 @@ function AgentCard({ agent, onEdit, onSoul, onSkills, onDelete }: AgentCardProps
         <button
           onClick={onEdit}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs text-base-400 hover:text-base-200 hover:bg-base-800/50 transition-colors"
+          title="Edit basic info"
         >
           <Pencil className="w-3.5 h-3.5" />
           Edit
         </button>
         <button
+          onClick={onIdentity}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs text-base-400 hover:text-base-200 hover:bg-base-800/50 transition-colors"
+          title="Edit identity (name, creature, vibe)"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          ID
+        </button>
+        <button
           onClick={onSoul}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs text-base-400 hover:text-base-200 hover:bg-base-800/50 transition-colors"
+          title="Edit SOUL (personality & guidelines)"
         >
           <FileText className="w-3.5 h-3.5" />
           SOUL
@@ -403,6 +458,7 @@ function AgentCard({ agent, onEdit, onSoul, onSkills, onDelete }: AgentCardProps
         <button
           onClick={onSkills}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs text-base-400 hover:text-base-200 hover:bg-base-800/50 transition-colors"
+          title="Manage skills"
         >
           <Wrench className="w-3.5 h-3.5" />
           Skills
@@ -410,9 +466,10 @@ function AgentCard({ agent, onEdit, onSoul, onSkills, onDelete }: AgentCardProps
         <button
           onClick={onDelete}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+          title="Delete agent"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          Delete
+          Del
         </button>
       </div>
     </div>

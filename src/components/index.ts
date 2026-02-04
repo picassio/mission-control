@@ -39,3 +39,7 @@ export { default as MissionQueue } from "./MissionQueue";
 export { default as TaskCard } from "./TaskCard";
 export { default as TaskDetail } from "./TaskDetail";
 export { TopBar } from "./TopBar";
+
+// Agent Management
+export { IdentityEditorModal } from "./IdentityEditorModal";
+export type { IdentityData } from "./IdentityEditorModal";
