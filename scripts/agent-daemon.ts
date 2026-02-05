@@ -254,30 +254,33 @@ ${creatorMention} - Ready for review!' --agent ${agentId}
 **Remember: Great teamwork = React to others + Ask questions + Share reasoning**
 
 ═══════════════════════════════════════════════════════════
-STEP 6: Wait for Responses OR Submit for Review/Testing
+STEP 6: Submit for Review (MUST @mention creator!)
 ═══════════════════════════════════════════════════════════
 
-⚠️ **IF YOU ASKED QUESTIONS** with @mentions:
-   → **DO NOT mark complete yet!**
-   → Wait for teammates to respond
-   → The task stays in_progress until discussion completes
-   → You can say "Waiting for input from @Agent before proceeding"
+When work is complete, you MUST:
+1. Post a summary message that @mentions ${creatorMention}
+2. THEN set the status to review
 
-✅ **IF work is complete AND no pending questions**, decide the appropriate status:
+\`\`\`bash
+# REQUIRED: Mention the creator so they get notified!
+mc message --task ${taskId} --content '✅ Work complete! [Brief summary of what you did]
 
-- **\`review\`** — For research, analysis, reports, plans, recommendations
-- **\`testing\`** — For code, configs, scripts, technical implementations
+${creatorMention} - Ready for your review!' --agent ${agentId}
 
-Use your judgment based on the task nature. When unsure, ask @Jarvis.
+# Then set status
+mc task ${taskId} --status review --agent ${agentId}
+\`\`\`
 
-⚠️ CRITICAL REMINDERS:
-- READ existing comments FIRST - they are your context!
-- If you create files, run \`mc doc register --task ${taskId}\`!
-- **Don't submit with unanswered @mentions!**
-- @mention ${creatorMention} so they're notified
-- **SHELL QUOTING**: Use single quotes for text with $ signs:
-  \`mc message --content 'Price is $100'\` ✅
-  \`mc message --content "Price is $100"\` ❌ ($ gets stripped!)
+⚠️ **If you set status to review WITHOUT @mentioning ${creatorMention}, they won't know!**
+
+Use \`review\` for research/analysis/reports. Use \`testing\` for code/configs.
+
+═══════════════════════════════════════════════════════════
+CRITICAL REMINDERS
+═══════════════════════════════════════════════════════════
+- **ALWAYS @mention ${creatorMention}** when submitting for review!
+- Use single quotes for text with $ signs: \`'Price is $100'\`
+- Register documents: \`mc doc register --task ${taskId}\`
 
 START NOW by reading the task and messages.`;
 

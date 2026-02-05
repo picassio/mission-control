@@ -60,6 +60,20 @@ mc task <task-id> --status testing --agent YOUR_NAME
 - **Only the task creator** (or reviewer) should mark tasks `done`
 - **Post a comment** explaining WHY when changing status
 
+### ⚠️ CRITICAL: Always @mention the task creator when submitting for review!
+
+```bash
+# REQUIRED: First post a message mentioning the creator
+mc message --task <task-id> --content '✅ Work complete! [Summary]
+
+@CreatorName - Ready for your review!' --agent YOUR_NAME
+
+# THEN set the status
+mc task <task-id> --status review --agent YOUR_NAME
+```
+
+**If you don't @mention the creator, they won't be notified!**
+
 ### Commands:
 
 ```bash
