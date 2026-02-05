@@ -57,6 +57,10 @@ const MAX_PROCESSED_IDS = 1000; // Limit memory usage
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
 let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
+let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
+
+// Jarvis heartbeat interval - check tasks every 15 minutes
+const JARVIS_HEARTBEAT_INTERVAL = 15 * 60 * 1000;
 
 async function loadAgents() {
   const { data, error } = await supabase
@@ -1129,6 +1133,183 @@ function startDocumentScanner() {
   }, 5000);
 }
 
+// Jarvis heartbeat - periodically check on active tasks
+async function jarvisHeartbeat() {
+  console.log(`\n💓 Jarvis heartbeat - checking active tasks...`);
+
+  try {
+    // Get all tasks that are not done/archived
+    const { data: activeTasks, error } = await supabase
+      .from("tasks")
+      .select("id, title, status, assignee_ids, updated_at, created_at")
+      .not("status", "in", '("done","archived")')
+      .order("updated_at", { ascending: true });
+
+    if (error) {
+      console.error("   ❌ Failed to fetch tasks:", error.message);
+      return;
+    }
+
+    if (!activeTasks || activeTasks.length === 0) {
+      console.log("   ✅ No active tasks to check");
+      return;
+    }
+
+    // Categorize tasks that need attention
+    const now = Date.now();
+    const stuckTasks: typeof activeTasks = [];
+    const blockedTasks: typeof activeTasks = [];
+    const unassignedTasks: typeof activeTasks = [];
+    const oldInboxTasks: typeof activeTasks = [];
+
+    for (const task of activeTasks) {
+      const updatedAt = new Date(task.updated_at).getTime();
+      const createdAt = new Date(task.created_at).getTime();
+      const hoursSinceUpdate = (now - updatedAt) / (1000 * 60 * 60);
+      const hoursSinceCreated = (now - createdAt) / (1000 * 60 * 60);
+
+      // Blocked tasks
+      if (task.status === "blocked") {
+        blockedTasks.push(task);
+      }
+      // Inbox tasks older than 1 hour
+      else if (task.status === "inbox" && hoursSinceCreated > 1) {
+        oldInboxTasks.push(task);
+      }
+      // Assigned but no assignees
+      else if (
+        task.status === "assigned" &&
+        (!task.assignee_ids || task.assignee_ids.length === 0)
+      ) {
+        unassignedTasks.push(task);
+      }
+      // Tasks stuck in progress for more than 2 hours
+      else if (task.status === "in_progress" && hoursSinceUpdate > 2) {
+        stuckTasks.push(task);
+      }
+    }
+
+    const needsAttention =
+      stuckTasks.length > 0 ||
+      blockedTasks.length > 0 ||
+      unassignedTasks.length > 0 ||
+      oldInboxTasks.length > 0;
+
+    if (!needsAttention) {
+      console.log(`   ✅ All ${activeTasks.length} active tasks look healthy`);
+      return;
+    }
+
+    // Build summary for Jarvis
+    let summary = `HEARTBEAT CHECK - Tasks needing attention:\n\n`;
+
+    if (blockedTasks.length > 0) {
+      summary += `🚫 BLOCKED TASKS (${blockedTasks.length}):\n`;
+      for (const t of blockedTasks.slice(0, 3)) {
+        summary += `- "${t.title}" (${t.id})\n`;
+      }
+      summary += `\n`;
+    }
+
+    if (stuckTasks.length > 0) {
+      summary += `⏰ STUCK IN PROGRESS (no updates >2h) (${stuckTasks.length}):\n`;
+      for (const t of stuckTasks.slice(0, 3)) {
+        const assignees = t.assignee_ids
+          ?.map((id: string) => agents.get(id)?.name || "Unknown")
+          .join(", ");
+        summary += `- "${t.title}" assigned to: ${assignees || "none"} (${t.id})\n`;
+      }
+      summary += `\n`;
+    }
+
+    if (oldInboxTasks.length > 0) {
+      summary += `📥 OLD INBOX TASKS (>1h) (${oldInboxTasks.length}):\n`;
+      for (const t of oldInboxTasks.slice(0, 3)) {
+        summary += `- "${t.title}" (${t.id})\n`;
+      }
+      summary += `\n`;
+    }
+
+    if (unassignedTasks.length > 0) {
+      summary += `👤 UNASSIGNED TASKS (${unassignedTasks.length}):\n`;
+      for (const t of unassignedTasks.slice(0, 3)) {
+        summary += `- "${t.title}" (${t.id})\n`;
+      }
+      summary += `\n`;
+    }
+
+    summary += `Actions you can take:
+- Check on blocked tasks: \`mc messages --task <id>\`
+- Ping stuck agents: \`mc ping <agent> --message 'Need update on task X'\`
+- Assign inbox tasks: \`mc task <id> --assignee <agent>\`
+- Offer help: \`mc message --task <id> --content '@Agent need help?' --agent jarvis\`
+
+Review and take action as needed.`;
+
+    console.log(`   ⚠️ Found issues - triggering Jarvis to review`);
+    console.log(`      - ${blockedTasks.length} blocked`);
+    console.log(`      - ${stuckTasks.length} stuck`);
+    console.log(`      - ${oldInboxTasks.length} old inbox`);
+    console.log(`      - ${unassignedTasks.length} unassigned`);
+
+    // Check cooldown - don't spam Jarvis
+    const jarvisId = agentsByName.get("jarvis");
+    if (!jarvisId) {
+      console.log("   ⚠️ Jarvis not found in agents");
+      return;
+    }
+
+    // Use a special heartbeat task ID for cooldown tracking
+    const heartbeatKey = "heartbeat-check";
+    if (!shouldTrigger(heartbeatKey, jarvisId)) {
+      console.log("   ⏭️ Jarvis heartbeat on cooldown, skipping");
+      return;
+    }
+    markTriggered(heartbeatKey, jarvisId);
+
+    // Trigger Jarvis
+    const jarvisProcess = spawn(
+      "openclaw",
+      [
+        "agent",
+        "--agent",
+        "jarvis",
+        "--session-id",
+        `heartbeat-${Date.now()}`,
+        "--message",
+        summary,
+      ],
+      { timeout: 180000 },
+    );
+
+    jarvisProcess.on("error", (err: Error) => {
+      console.error(`   ❌ Jarvis heartbeat error:`, err.message);
+    });
+
+    jarvisProcess.on("close", (code: number) => {
+      if (code !== 0) {
+        console.error(`   ❌ Jarvis heartbeat failed (code ${code})`);
+      } else {
+        console.log(`   ✅ Jarvis notified about task issues`);
+      }
+    });
+  } catch (error) {
+    console.error("   ❌ Jarvis heartbeat failed:", error);
+  }
+}
+
+function startJarvisHeartbeat() {
+  // Run after initial delay
+  setTimeout(() => {
+    jarvisHeartbeat();
+    // Then run periodically
+    jarvisHeartbeatInterval = setInterval(
+      jarvisHeartbeat,
+      JARVIS_HEARTBEAT_INTERVAL,
+    );
+  }, 60000); // Wait 1 minute before first check
+}
+
 // Clean up stale OpenClaw session locks on startup only
 // We only clean locks at startup because during runtime, locks may be held
 // by legitimately running agents (tasks can take 2-3+ minutes)
@@ -1178,6 +1359,7 @@ async function main() {
   startCleanup();
   startStatusMonitor();
   startDocumentScanner();
+  startJarvisHeartbeat();
 
   console.log("\n✅ Watching for task assignments...\n");
 }
@@ -1189,6 +1371,7 @@ process.on("SIGINT", () => {
   if (cleanupInterval) clearInterval(cleanupInterval);
   if (statusInterval) clearInterval(statusInterval);
   if (documentInterval) clearInterval(documentInterval);
+  if (jarvisHeartbeatInterval) clearInterval(jarvisHeartbeatInterval);
 
   process.exit(0);
 });
