@@ -671,11 +671,37 @@ function startDocumentScanner() {
   }, 5000);
 }
 
+// Clean up stale OpenClaw session locks that can prevent agents from running
+function cleanupStaleLocks() {
+  const openclawDir = path.join(process.env.HOME || '/home/ubuntu', '.openclaw', 'agents');
+  if (!fs.existsSync(openclawDir)) return;
+  
+  let cleaned = 0;
+  const agentDirs = fs.readdirSync(openclawDir);
+  for (const agentDir of agentDirs) {
+    const sessionsDir = path.join(openclawDir, agentDir, 'sessions');
+    if (!fs.existsSync(sessionsDir)) continue;
+    
+    const lockFiles = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.lock'));
+    for (const lockFile of lockFiles) {
+      fs.unlinkSync(path.join(sessionsDir, lockFile));
+      cleaned++;
+    }
+  }
+  
+  if (cleaned > 0) {
+    console.log(`🧹 Cleaned ${cleaned} stale session lock(s)`);
+  }
+}
+
 async function main() {
   console.log('🚀 Agent Daemon starting...');
   console.log(`   Supabase: ${SUPABASE_URL}`);
   console.log(`   Mode: Direct agent trigger (with loop prevention)`);
   console.log(`   Cooldown: ${TRIGGER_COOLDOWN / 1000}s per task/agent`);
+  
+  // Clean up any stale locks from previous runs
+  cleanupStaleLocks();
   
   await loadAgents();
   await setupRealtimeListeners();
