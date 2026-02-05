@@ -152,7 +152,20 @@ Task: ${desc}
 Build on any previous work found in the comments!
 
 ═══════════════════════════════════════════════════════════
-STEP 4: Post Results (This becomes context for future work!)
+STEP 4: Save Deliverables & Register Documents
+═══════════════════════════════════════════════════════════
+If you create any reports/deliverables, ALWAYS register them:
+\`\`\`
+# Save your work to a file
+write deliverables/my-report.md
+
+# IMPORTANT: Register it with the task ID!
+mc doc register --file deliverables/my-report.md --agent ${agentId} --task ${taskId}
+\`\`\`
+Documents without --task won't appear in the task's Documents tab!
+
+═══════════════════════════════════════════════════════════
+STEP 5: Post Results Summary in Comments
 ═══════════════════════════════════════════════════════════
 \`\`\`
 mc message --task ${taskId} --content '## [Your Work Title]
@@ -161,29 +174,29 @@ mc message --task ${taskId} --content '## [Your Work Title]
 [What previous comments/work did you build on?]
 
 ### Findings
-[Detailed findings with file paths, line numbers, code]
+[Key findings - reference your deliverable file if created]
 
-### Recommendations
-[Prioritized action items]
+### Deliverables
+[List files created: deliverables/my-report.md]
 
 ### Next Steps
-[What should happen next? Who should pick this up?]
+[What should happen next?]
 
 ${creatorMention} - Work complete!' --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 5: Mark for REVIEW (not done!)
+STEP 6: Mark for REVIEW (not done!)
 ═══════════════════════════════════════════════════════════
 \`\`\`
 mc task ${taskId} --status review --agent ${agentId}
 \`\`\`
 The task creator will review your work and mark it done.
 
-⚠️ IMPORTANT:
-- READ the existing comments FIRST - they are your context!
+⚠️ CRITICAL REMINDERS:
+- READ existing comments FIRST - they are your context!
+- If you create files, run \`mc doc register --task ${taskId}\`!
 - Your comment becomes PERSISTENT MEMORY for future agents
-- Include "Next Steps" so others know how to continue
 - @mention ${creatorMention} so they're notified
 
 START NOW by reading the task and messages.`;
