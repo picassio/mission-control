@@ -120,8 +120,13 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
     
     const message = `TASK ASSIGNED: "${taskTitle}"
 
-You have been assigned this task. The task board is your PERSISTENT CONTEXT.
-Comments are the shared memory - read them before working!
+⚡ **FIRST: Run these commands IMMEDIATELY before doing anything else:**
+\`\`\`
+mc message --task ${taskId} --content '👋 On it! Reading context now...' --agent ${agentId}
+mc task ${taskId} --status in_progress --agent ${agentId}
+\`\`\`
+
+Now proceed with the task:
 
 ═══════════════════════════════════════════════════════════
 STEP 1: READ FULL CONTEXT (Task + All Comments)
@@ -136,15 +141,6 @@ Read ALL messages carefully! Other agents may have:
 - Posted findings you should build on
 - Asked questions you should answer
 - Provided context that affects your approach
-
-═══════════════════════════════════════════════════════════
-STEP 2: Announce & Mark In Progress
-═══════════════════════════════════════════════════════════
-First, let the team know you're starting:
-\`\`\`
-mc message --task ${taskId} --content '👋 On it! Reading context now...' --agent ${agentId}
-mc task ${taskId} --status in_progress --agent ${agentId}
-\`\`\`
 
 ═══════════════════════════════════════════════════════════
 STEP 3: Do The Work (COLLABORATE!)
@@ -344,17 +340,19 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
       // First: Trigger Jarvis to participate in task discussion
       const taskMessage = `You were @mentioned in task "${taskTitle}".
 
+⚡ **FIRST: Run this command IMMEDIATELY:**
+\`\`\`
+mc message --task ${taskId} --content '👋 Looking at this now...' --agent jarvis
+\`\`\`
+
+Now proceed:
+
 STEP 1: Read the full task context
 \`\`\`
 mc messages --task ${taskId}
 \`\`\`
 
-STEP 2: Acknowledge immediately (let them know you're looking)
-\`\`\`
-mc message --task ${taskId} --content '👋 Looking at this now...' --agent jarvis
-\`\`\`
-
-STEP 3: Respond thoughtfully to collaborate with the team
+STEP 2: Respond thoughtfully to collaborate with the team
 \`\`\`
 mc message --task ${taskId} --content '[Your response - answer questions, give direction, share your perspective]' --agent jarvis
 \`\`\`
@@ -414,19 +412,19 @@ The task comments are the shared workspace. Participate in the discussion!`;
     // For other agents, give detailed instructions
     const message = `You were @mentioned in task "${taskTitle}".
 
-Someone is asking for your input! Here's what to do:
+⚡ **FIRST: Run this command IMMEDIATELY:**
+\`\`\`
+mc message --task ${taskId} --content '👋 Looking at this now...' --agent ${agentNameLower}
+\`\`\`
+
+Now proceed:
 
 STEP 1: Read the task context
 \`\`\`
 mc messages --task ${taskId}
 \`\`\`
 
-STEP 2: Acknowledge immediately (let them know you saw it)
-\`\`\`
-mc message --task ${taskId} --content '👋 Looking at this now...' --agent ${agentNameLower}
-\`\`\`
-
-STEP 3: Respond with your perspective
+STEP 2: Respond with your perspective
 \`\`\`
 mc message --task ${taskId} --content '[Answer their question, share your expertise, give your opinion]' --agent ${agentNameLower}
 \`\`\`
