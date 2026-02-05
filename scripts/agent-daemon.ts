@@ -676,7 +676,9 @@ function startDocumentScanner() {
 }
 
 // Clean up stale OpenClaw session locks that can prevent agents from running
-function cleanupStaleLocks() {
+const LOCK_CLEANUP_INTERVAL = 30 * 1000; // Every 30 seconds
+
+function cleanupStaleLocks(silent = false) {
   const openclawDir = path.join(process.env.HOME || '/home/ubuntu', '.openclaw', 'agents');
   if (!fs.existsSync(openclawDir)) return;
   
@@ -688,14 +690,28 @@ function cleanupStaleLocks() {
     
     const lockFiles = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.lock'));
     for (const lockFile of lockFiles) {
-      fs.unlinkSync(path.join(sessionsDir, lockFile));
-      cleaned++;
+      const lockPath = path.join(sessionsDir, lockFile);
+      // Only remove locks older than 60 seconds (stale)
+      try {
+        const stats = fs.statSync(lockPath);
+        const ageMs = Date.now() - stats.mtimeMs;
+        if (ageMs > 60000) { // Older than 60 seconds = stale
+          fs.unlinkSync(lockPath);
+          cleaned++;
+        }
+      } catch {
+        // File might have been deleted already
+      }
     }
   }
   
-  if (cleaned > 0) {
+  if (cleaned > 0 && !silent) {
     console.log(`🧹 Cleaned ${cleaned} stale session lock(s)`);
   }
+}
+
+function startLockCleanup() {
+  setInterval(() => cleanupStaleLocks(true), LOCK_CLEANUP_INTERVAL);
 }
 
 async function main() {
@@ -712,6 +728,7 @@ async function main() {
   startCleanup();
   startStatusMonitor();
   startDocumentScanner();
+  startLockCleanup(); // Periodic cleanup of stale locks
   
   console.log('\n✅ Watching for task assignments...\n');
 }
