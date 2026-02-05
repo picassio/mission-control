@@ -6,9 +6,10 @@
  * - Accent colored icons
  * - Active state highlighting
  * - User info in footer
+ * - Mobile-responsive with collapsible sidebar
  */
 
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, 
@@ -18,7 +19,9 @@ import {
   Wrench, 
   Settings, 
   FileText,
-  ChevronRight
+  ChevronRight,
+  Menu,
+  X
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useAuthStore } from "../../stores/authStore";
@@ -44,6 +47,7 @@ export function AdminLayout({ children, title, description, icon, actions }: Adm
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isActive = (path: string) => {
     if (path === "/admin") return location.pathname === "/admin";
@@ -59,18 +63,41 @@ export function AdminLayout({ children, title, description, icon, actions }: Adm
 
   const breadcrumb = getBreadcrumb();
 
+  // Close sidebar when navigating on mobile
+  const handleNavClick = () => {
+    setSidebarOpen(false);
+  };
+
   return (
     <div className="min-h-screen bg-base-950 flex">
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* Sidebar */}
-      <aside className="w-64 bg-base-900 border-r border-base-800 flex flex-col">
+      <aside className={cn(
+        "fixed lg:static inset-y-0 left-0 z-50 w-64 bg-base-900 border-r border-base-800 flex flex-col transform transition-transform duration-200 ease-in-out lg:transform-none",
+        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      )}>
         {/* Header */}
-        <div className="h-16 flex items-center px-4 border-b border-base-800">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-base-800">
           <button
             onClick={() => navigate("/")}
             className="flex items-center gap-2 text-base-400 hover:text-base-100 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
             <span className="font-medium">Back to Dashboard</span>
+          </button>
+          {/* Close button on mobile */}
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden p-2 text-base-400 hover:text-base-100"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -87,6 +114,7 @@ export function AdminLayout({ children, title, description, icon, actions }: Adm
                 <li key={item.path}>
                   <Link
                     to={item.path}
+                    onClick={handleNavClick}
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
                       active
@@ -124,18 +152,29 @@ export function AdminLayout({ children, title, description, icon, actions }: Adm
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="h-16 bg-base-900 border-b border-base-800 flex items-center justify-between px-6">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm">
-            <Link to="/admin" className="text-base-400 hover:text-base-200 transition-colors">
-              Admin
-            </Link>
-            {breadcrumb && (
-              <>
-                <ChevronRight className="w-4 h-4 text-base-600" />
-                <span className="text-base-200 font-medium">{breadcrumb}</span>
-              </>
-            )}
+        <header className="h-16 bg-base-900 border-b border-base-800 flex items-center justify-between px-4 lg:px-6">
+          <div className="flex items-center gap-3">
+            {/* Mobile menu button */}
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 -ml-2 text-base-400 hover:text-base-100 transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-sm">
+              <Link to="/admin" className="text-base-400 hover:text-base-200 transition-colors">
+                Admin
+              </Link>
+              {breadcrumb && (
+                <>
+                  <ChevronRight className="w-4 h-4 text-base-600" />
+                  <span className="text-base-200 font-medium">{breadcrumb}</span>
+                </>
+              )}
+            </div>
           </div>
         </header>
 
