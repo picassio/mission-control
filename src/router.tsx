@@ -26,6 +26,7 @@ const AdminAgents = lazy(() => import("./pages/admin/AdminAgents"));
 const AdminConfig = lazy(() => import("./pages/admin/AdminConfig"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 const AdminSkills = lazy(() => import("./pages/admin/AdminSkills"));
+const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 
 // ============================================
 // Route Guards
@@ -180,6 +181,10 @@ export const router = createBrowserRouter([
       {
         path: "settings",
         element: <Settings />,
+      },
+      {
+        path: "documents",
+        element: <DocumentsPage />,
       },
     ],
   },

@@ -42,6 +42,16 @@ export {
   useSkillMutations,
 } from "./useSkills";
 
+export {
+  useDocuments,
+  useDocument,
+  useDocumentContent,
+  useTaskDocuments,
+  useAgentDocuments,
+  useScanDocuments,
+  useDeleteDocument,
+} from "./useDocuments";
+
 // Auth hooks
 export { useAuth, useRequireAuth, useRequireRole } from "./useAuth";
 

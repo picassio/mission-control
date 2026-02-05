@@ -1107,6 +1107,315 @@ async function handleStatus(): Promise<Response> {
   }
 }
 
+// ==================== Documents API ====================
+
+interface DocumentFilters {
+  agent_id?: string;
+  task_id?: string;
+  type?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+async function handleListDocuments(req: Request): Promise<Response> {
+  try {
+    const url = new URL(req.url);
+    const filters: DocumentFilters = {
+      agent_id: url.searchParams.get('agent_id') || undefined,
+      task_id: url.searchParams.get('task_id') || undefined,
+      type: url.searchParams.get('type') || undefined,
+      search: url.searchParams.get('search') || undefined,
+      limit: parseInt(url.searchParams.get('limit') || '50'),
+      offset: parseInt(url.searchParams.get('offset') || '0'),
+    };
+
+    let query = supabase
+      .from('documents')
+      .select('*, agents:agent_id(id, name, avatar_emoji)', { count: 'exact' })
+      .order('updated_at', { ascending: false })
+      .range(filters.offset || 0, (filters.offset || 0) + (filters.limit || 50) - 1);
+
+    if (filters.agent_id) query = query.eq('agent_id', filters.agent_id);
+    if (filters.task_id) query = query.eq('task_id', filters.task_id);
+    if (filters.type) query = query.eq('type', filters.type);
+    if (filters.search) query = query.ilike('title', `%${filters.search}%`);
+
+    const { data, count, error } = await query;
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+
+    return Response.json({
+      documents: data || [],
+      total: count || 0,
+      limit: filters.limit,
+      offset: filters.offset,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleGetDocument(id: string): Promise<Response> {
+  try {
+    const { data, error } = await supabase
+      .from('documents')
+      .select('*, agents:agent_id(id, name, avatar_emoji)')
+      .eq('id', id)
+      .single();
+
+    if (error || !data) {
+      return Response.json({ error: 'Document not found' }, { status: 404 });
+    }
+
+    return Response.json(data);
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleGetDocumentContent(id: string): Promise<Response> {
+  try {
+    const { data: doc, error } = await supabase
+      .from('documents')
+      .select('*, agents:agent_id(name)')
+      .eq('id', id)
+      .single();
+
+    if (error || !doc) {
+      return Response.json({ error: 'Document not found' }, { status: 404 });
+    }
+
+    // If file_path exists, read from workspace
+    if (doc.file_path && doc.agents?.name) {
+      const filePath = path.join(AGENTS_DIR, doc.agents.name.toLowerCase(), doc.file_path);
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath, 'utf-8');
+        return new Response(content, {
+          headers: { 'Content-Type': doc.mime_type || 'text/markdown' }
+        });
+      }
+    }
+
+    // Fallback to content column
+    return new Response(doc.content || '', {
+      headers: { 'Content-Type': 'text/markdown' }
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+interface RegisterDocumentRequest {
+  title: string;
+  file_path: string;
+  agent_name: string;
+  task_id?: string;
+  type?: string;
+  tags?: string[];
+}
+
+async function handleRegisterDocument(req: Request): Promise<Response> {
+  try {
+    const body: RegisterDocumentRequest = await req.json();
+
+    if (!body.title || !body.file_path || !body.agent_name) {
+      return Response.json({ error: 'title, file_path, and agent_name are required' }, { status: 400 });
+    }
+
+    // Get agent ID
+    const { data: agent } = await supabase
+      .from('agents')
+      .select('id')
+      .ilike('name', body.agent_name)
+      .single();
+
+    if (!agent) {
+      return Response.json({ error: 'Agent not found' }, { status: 404 });
+    }
+
+    // Check file exists
+    const fullPath = path.join(AGENTS_DIR, body.agent_name.toLowerCase(), body.file_path);
+    if (!fs.existsSync(fullPath)) {
+      return Response.json({ error: `File not found: ${body.file_path}` }, { status: 404 });
+    }
+
+    const stats = fs.statSync(fullPath);
+    const content = fs.readFileSync(fullPath, 'utf-8');
+    
+    // Extract summary (first 500 chars or until first heading after intro)
+    const summary = content.length > 500 ? content.substring(0, 500) + '...' : content;
+
+    // Check if already registered
+    const { data: existing } = await supabase
+      .from('documents')
+      .select('id')
+      .eq('agent_id', agent.id)
+      .eq('file_path', body.file_path)
+      .single();
+
+    if (existing) {
+      // Update existing document
+      const { data, error } = await supabase
+        .from('documents')
+        .update({
+          title: body.title,
+          file_size: stats.size,
+          content: summary,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id)
+        .select()
+        .single();
+
+      if (error) {
+        return Response.json({ error: error.message }, { status: 500 });
+      }
+
+      return Response.json({ success: true, document: data, updated: true });
+    }
+
+    // Create new document record
+    const { data, error } = await supabase
+      .from('documents')
+      .insert({
+        title: body.title,
+        file_path: body.file_path,
+        agent_id: agent.id,
+        author_id: agent.id,
+        task_id: body.task_id || null,
+        type: body.type || 'deliverable',
+        tags: body.tags || [],
+        file_size: stats.size,
+        mime_type: 'text/markdown',
+        content: summary,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+
+    return Response.json({ success: true, document: data, created: true });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleDeleteDocument(id: string): Promise<Response> {
+  try {
+    const { error } = await supabase
+      .from('documents')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+
+    return Response.json({ success: true });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+interface ScanResult {
+  agent: string;
+  file: string;
+  title: string;
+  status: 'new' | 'existing';
+}
+
+async function handleScanDocuments(req: Request): Promise<Response> {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const agentName = body.agent_name as string | undefined;
+    const autoRegister = body.auto_register as boolean || false;
+    
+    const scanDirs = ['deliverables', 'research', 'reports', 'workspace'];
+    const results: ScanResult[] = [];
+
+    // Get agents to scan
+    let agents: Array<{ id: string; name: string }> = [];
+    if (agentName) {
+      const { data } = await supabase.from('agents').select('id, name').ilike('name', agentName);
+      agents = data || [];
+    } else {
+      const { data } = await supabase.from('agents').select('id, name');
+      agents = data || [];
+    }
+
+    for (const agent of agents) {
+      for (const dir of scanDirs) {
+        const dirPath = path.join(AGENTS_DIR, agent.name.toLowerCase(), dir);
+        if (!fs.existsSync(dirPath)) continue;
+
+        const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.md'));
+        for (const file of files) {
+          const filePath = `${dir}/${file}`;
+          
+          // Check if already registered
+          const { data: existing } = await supabase
+            .from('documents')
+            .select('id')
+            .eq('agent_id', agent.id)
+            .eq('file_path', filePath)
+            .single();
+
+          // Generate title from filename
+          const title = file
+            .replace(/\.md$/, '')
+            .replace(/[-_]/g, ' ')
+            .replace(/\b\w/g, c => c.toUpperCase());
+
+          if (!existing) {
+            results.push({ agent: agent.name, file: filePath, title, status: 'new' });
+
+            // Auto-register if requested
+            if (autoRegister) {
+              const fullPath = path.join(AGENTS_DIR, agent.name.toLowerCase(), filePath);
+              const stats = fs.statSync(fullPath);
+              const content = fs.readFileSync(fullPath, 'utf-8');
+              const summary = content.length > 500 ? content.substring(0, 500) + '...' : content;
+
+              await supabase.from('documents').insert({
+                title,
+                file_path: filePath,
+                agent_id: agent.id,
+                author_id: agent.id,
+                type: dir === 'research' ? 'research' : 'deliverable',
+                tags: [],
+                file_size: stats.size,
+                mime_type: 'text/markdown',
+                content: summary,
+              });
+            }
+          } else {
+            results.push({ agent: agent.name, file: filePath, title, status: 'existing' });
+          }
+        }
+      }
+    }
+
+    const newCount = results.filter(r => r.status === 'new').length;
+    const existingCount = results.filter(r => r.status === 'existing').length;
+
+    return Response.json({
+      success: true,
+      scanned: results.length,
+      new: newCount,
+      existing: existingCount,
+      registered: autoRegister ? newCount : 0,
+      results,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
 // ==================== Server ====================
 
 const HOSTNAME = process.env.AGENT_API_HOST || "0.0.0.0"; // Bind to all interfaces for LAN access
@@ -1157,12 +1466,21 @@ const server = Bun.serve({
         "/api/agents/sync-one",
         "/api/skills/sync",
         "/api/skills/assign",
+        "/api/documents/register",
+        "/api/documents/scan",
       ];
 
       // Status endpoint requires auth but not admin
-      const authRequiredPaths = ["/api/agents/status", ...protectedPaths];
+      const authRequiredPaths = [
+        "/api/agents/status",
+        "/api/documents",
+        ...protectedPaths
+      ];
+      
+      // Document content endpoints (match pattern)
+      const isDocumentEndpoint = url.pathname.startsWith('/api/documents');
 
-      if (authRequiredPaths.some(p => url.pathname === p)) {
+      if (authRequiredPaths.some(p => url.pathname === p) || isDocumentEndpoint) {
         const auth = await verifyAuth(req);
         
         if (!auth.authenticated) {
@@ -1206,6 +1524,40 @@ const server = Bun.serve({
       // Sync agent skills to OpenClaw (apply restrictions)
       if (url.pathname === "/api/skills/assign" && method === "POST") {
         return respond(await handleSyncAgentSkills(req));
+      }
+
+      // ==================== Documents Routes ====================
+      
+      // List documents
+      if (url.pathname === "/api/documents" && method === "GET") {
+        return respond(await handleListDocuments(req));
+      }
+
+      // Register a document
+      if (url.pathname === "/api/documents/register" && method === "POST") {
+        return respond(await handleRegisterDocument(req));
+      }
+
+      // Scan workspaces for documents
+      if (url.pathname === "/api/documents/scan" && method === "POST") {
+        return respond(await handleScanDocuments(req));
+      }
+
+      // Get document by ID (pattern: /api/documents/:id)
+      const docMatch = url.pathname.match(/^\/api\/documents\/([^/]+)$/);
+      if (docMatch && method === "GET") {
+        return respond(await handleGetDocument(docMatch[1]));
+      }
+
+      // Get document content (pattern: /api/documents/:id/content)
+      const docContentMatch = url.pathname.match(/^\/api\/documents\/([^/]+)\/content$/);
+      if (docContentMatch && method === "GET") {
+        return respond(await handleGetDocumentContent(docContentMatch[1]));
+      }
+
+      // Delete document (pattern: /api/documents/:id)
+      if (docMatch && method === "DELETE") {
+        return respond(await handleDeleteDocument(docMatch[1]));
       }
 
       return respond(Response.json({ error: "Not found" }, { status: 404 }));
@@ -1288,6 +1640,14 @@ Endpoints:
   GET  /api/agents/status     Check sync status                 [auth]
   GET  /api/skills/sync       Sync skill catalog from OpenClaw  [admin]
   POST /api/skills/assign     Push skill assignments to OpenClaw[admin]
+  
+  GET  /api/documents         List documents                    [auth]
+  GET  /api/documents/:id     Get document metadata             [auth]
+  GET  /api/documents/:id/content  Get document content         [auth]
+  POST /api/documents/register  Register a document             [admin]
+  POST /api/documents/scan    Scan workspaces for documents     [admin]
+  DELETE /api/documents/:id   Delete document record            [admin]
+  
   GET  /health                Health check                      [public]
 
 Auto-sync: Agent skills → OpenClaw on create/update

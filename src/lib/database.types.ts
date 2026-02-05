@@ -350,6 +350,11 @@ export interface Database {
           version: number;
           created_at: string;
           updated_at: string;
+          // File support columns
+          file_path: string | null;
+          agent_id: string | null;
+          file_size: number | null;
+          mime_type: string | null;
         };
         Insert: {
           id?: string;
@@ -363,6 +368,10 @@ export interface Database {
           version?: number;
           created_at?: string;
           updated_at?: string;
+          file_path?: string | null;
+          agent_id?: string | null;
+          file_size?: number | null;
+          mime_type?: string | null;
         };
         Update: {
           id?: string;
@@ -376,6 +385,10 @@ export interface Database {
           version?: number;
           created_at?: string;
           updated_at?: string;
+          file_path?: string | null;
+          agent_id?: string | null;
+          file_size?: number | null;
+          mime_type?: string | null;
         };
       };
       activities: {
