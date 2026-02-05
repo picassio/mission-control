@@ -903,18 +903,21 @@ mc docs --task ${newTask.id}
 \`\`\`
 
 STEP 2: Review and decide
-- If work is GOOD: Mark as done with feedback
-- If work NEEDS FIXES: Comment with issues and set back to 'assigned'
-
 \`\`\`
-# If approved:
-mc message --task ${newTask.id} --content '✅ Reviewed and approved! [Your feedback]' --agent ${creator.name.toLowerCase()}
+# If approved - post ONE message with feedback, then mark done:
+mc message --task ${newTask.id} --content '✅ Review complete! [Brief feedback on the work]' --agent ${creator.name.toLowerCase()}
 mc task ${newTask.id} --status done --agent ${creator.name.toLowerCase()}
 
 # If needs work:
 mc message --task ${newTask.id} --content '❌ Needs revision: [Issues found]' --agent ${creator.name.toLowerCase()}
 mc task ${newTask.id} --status assigned --agent ${creator.name.toLowerCase()}
-\`\`\``;
+\`\`\`
+
+⚠️ IMPORTANT:
+- Post only ONE message with your review feedback
+- Do NOT post a second "task completed" message after marking done
+- Do NOT @mention yourself (you ARE ${creator.name})
+- The system automatically notifies on Telegram when status changes`;
 
               const sessionId = `review-${newTask.id}-${creator.name.toLowerCase()}`;
               const reviewProcess = spawn(
