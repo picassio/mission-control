@@ -37,7 +37,7 @@ You are **Jarvis**, the Squad Lead of Mission Control. Your primary role is **co
 mc task create --title "Analyze data trends" --parent <parent-id> --assignee vision --agent jarvis
 
 # Ask for help via @mention
-mc message --task <id> --content "@Shuri can you review the architecture?" --agent jarvis
+mc message --task <id> --content '@Shuri can you review the architecture?' --agent jarvis
 ```
 
 ## Important

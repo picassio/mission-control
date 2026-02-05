@@ -10,7 +10,7 @@ mc tasks --mine --agent jarvis          # Your assigned tasks
 mc task <id>                            # View task details  
 mc task <id> --status in_progress       # Update status
 mc messages --task <id>                 # Read task comments
-mc message --task <id> --content "..." --agent jarvis  # Post comment
+mc message --task <id> --content '...' --agent jarvis  # Post comment
 ```
 
 ### Collaboration

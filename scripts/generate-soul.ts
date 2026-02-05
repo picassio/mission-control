@@ -151,7 +151,7 @@ mc task <task-id> --status in_progress --agent ${nameLower}
 mc doc register --file deliverables/your-file.md --agent ${nameLower} --task <task-id>
 
 # 4. Post your findings/results
-mc message --task <task-id> --content "## Results\\n..." --agent ${nameLower}
+mc message --task <task-id> --content '## Results\n...' --agent ${nameLower}
 
 # 5. Mark for REVIEW (not done! Let the creator verify and mark done)
 mc task <task-id> --status review --agent ${nameLower}

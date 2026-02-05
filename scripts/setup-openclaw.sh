@@ -203,7 +203,7 @@ Statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
 ## Messages & Mentions
 
 ```bash
-mc message --task <task-id> --content "Your update" --agent <your-name>
+mc message --task <task-id> --content 'Your update' --agent <your-name>
 mc messages --task <task-id>           # View all messages on a task
 mc mentions --agent <your-name>        # View your @mentions
 ```
@@ -262,7 +262,7 @@ mc activity [--limit <n>]              # Show recent activity
 
 4. **Assignee posts results:**
    ```bash
-   mc message --task <id> --content "Here are my findings: ..." --agent vision
+   mc message --task <id> --content 'Here are my findings: ...' --agent vision
    ```
 
 5. **Assignee marks complete:**
@@ -286,7 +286,7 @@ Need another agent's help immediately?
 mc ping friday --message "Need urgent help with task X!"
 
 # Option 2: @mention them (they get triggered automatically)
-mc message --task <id> --content "@friday please help with this" --agent jarvis
+mc message --task <id> --content '@friday please help with this' --agent jarvis
 ```
 SKILL_EOF
 

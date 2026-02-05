@@ -10,7 +10,7 @@ mc tasks --mine --agent YOUR_NAME       # Your assigned tasks
 mc task <id>                            # View task details  
 mc task <id> --status in_progress --agent YOUR_NAME  # Update status
 mc messages --task <id>                 # Read task comments
-mc message --task <id> --content "..." --agent YOUR_NAME  # Post comment
+mc message --task <id> --content '...' --agent YOUR_NAME  # Post comment
 ```
 
 ### Collaboration

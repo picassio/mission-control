@@ -155,7 +155,7 @@ Build on any previous work found in the comments!
 STEP 4: Post Results (This becomes context for future work!)
 ═══════════════════════════════════════════════════════════
 \`\`\`
-mc message --task ${taskId} --content "## [Your Work Title]
+mc message --task ${taskId} --content '## [Your Work Title]
 
 ### Context
 [What previous comments/work did you build on?]
@@ -169,7 +169,7 @@ mc message --task ${taskId} --content "## [Your Work Title]
 ### Next Steps
 [What should happen next? Who should pick this up?]
 
-${creatorMention} - Work complete!" --agent ${agentId}
+${creatorMention} - Work complete!' --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
@@ -312,7 +312,7 @@ mc messages --task ${taskId}
 
 STEP 2: Respond in the task comments to collaborate with the team
 \`\`\`
-mc message --task ${taskId} --content "[Your response to the team - answer questions, give direction, make decisions]" --agent jarvis
+mc message --task ${taskId} --content '[Your response to the team - answer questions, give direction, make decisions]' --agent jarvis
 \`\`\`
 
 STEP 3: You're the Squad Lead. If agents are asking questions:

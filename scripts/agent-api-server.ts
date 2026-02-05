@@ -297,7 +297,7 @@ mc task <task-id> --status in_progress --agent ${agentId}
 mc doc register --file deliverables/your-file.md --agent ${agentId} --task <task-id>
 
 # 4. Post your findings/results
-mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
+mc message --task <task-id> --content '## Results\n...' --agent ${agentId}
 
 # 5. Mark for review (NOT done! Let the creator review and mark done)
 mc task <task-id> --status review --agent ${agentId}
@@ -1035,7 +1035,7 @@ mc task <task-id> --status in_progress --agent ${agentId}
 # 2. Do the work (within your skill set)
 
 # 3. Post your findings/results
-mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
+mc message --task <task-id> --content '## Results\n...' --agent ${agentId}
 
 # 4. Mark complete
 mc task <task-id> --status done --agent ${agentId}
