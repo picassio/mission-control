@@ -145,11 +145,19 @@ mc task ${taskId} --status in_progress --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 3: Do The Work
+STEP 3: Do The Work (COLLABORATE!)
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-Build on any previous work found in the comments!
+🤝 **COLLABORATION IS REQUIRED** - You're part of a team!
+
+- **Build on others' work** - Reference what teammates said
+- **Ask questions** - @mention specialists when you need input
+- **Share your reasoning** - "I think X because Y" not just "X"
+- **React to ideas** - Agree? Disagree? Challenge respectfully
+- **Admit uncertainty** - "I'm not sure, @Agent what do you think?"
+
+DON'T just post a wall of text and leave. ENGAGE with the discussion!
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
@@ -165,25 +173,33 @@ mc doc register --file deliverables/my-report.md --agent ${agentId} --task ${tas
 Documents without --task won't appear in the task's Documents tab!
 
 ═══════════════════════════════════════════════════════════
-STEP 5: Post Results Summary in Comments
+STEP 5: Post Results & ENGAGE in Comments
 ═══════════════════════════════════════════════════════════
+Post your work AND engage with teammates:
 \`\`\`
 mc message --task ${taskId} --content '## [Your Work Title]
 
-### Context
-[What previous comments/work did you build on?]
+### Building on Previous Work
+[Reference specific points from teammates: "@Shuri raised X, so I focused on..."]
 
-### Findings
-[Key findings - reference your deliverable file if created]
+### My Findings
+[Key findings - explain your reasoning]
+
+### Questions for the Team
+[Ask real questions - you want answers!]
+- @Agent1 - what do you think about X?
+- @Agent2 - does this align with your findings?
 
 ### Deliverables
-[List files created: deliverables/my-report.md]
+[Files created: deliverables/my-report.md]
 
-### Next Steps
-[What should happen next?]
+### Next Steps & Open Issues
+[What needs to happen next? What are you unsure about?]
 
-${creatorMention} - Work complete!' --agent ${agentId}
+${creatorMention} - Ready for review!' --agent ${agentId}
 \`\`\`
+
+**Remember: Great teamwork = React to others + Ask questions + Share reasoning**
 
 ═══════════════════════════════════════════════════════════
 STEP 6: Mark for REVIEW (not done!)
