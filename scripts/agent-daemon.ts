@@ -394,50 +394,8 @@ async function handleTaskAssigned(
   }
 }
 
-async function notifyTaskCompletion(
-  taskId: string,
-  taskTitle: string,
-  status: string,
-) {
-  // Send Telegram notification when a task is completed or ready for review
-  const statusEmoji = status === "done" ? "✅" : "👀";
-  const statusText = status === "done" ? "completed" : "ready for review";
-
-  const message = `${statusEmoji} Task ${statusText}: "${taskTitle}"\n\nView details: mc task ${taskId}\nRead comments: mc messages --task ${taskId}`;
-
-  console.log(`   📱 Sending Telegram notification...`);
-
-  const telegramProcess = spawn(
-    "openclaw",
-    [
-      "agent",
-      "--agent",
-      "jarvis",
-      "--channel",
-      "telegram",
-      "--reply-to",
-      "433638384",
-      "--deliver",
-      "--message",
-      message,
-    ],
-    { timeout: 60000 },
-  );
-
-  telegramProcess.on("error", (err: Error) => {
-    console.error(`   ❌ Telegram process error:`, err.message);
-  });
-
-  telegramProcess.on("close", (code: number) => {
-    if (code !== 0) {
-      console.error(
-        `   ❌ Failed to send Telegram notification (code ${code})`,
-      );
-    } else {
-      console.log(`   ✅ Telegram notification sent for task ${status}`);
-    }
-  });
-}
+// Removed notifyTaskCompletion - Jarvis handles this via heartbeat
+// Agents should @mention the creator when done, which triggers them directly
 
 // ============================================
 // PLANNING PHASE FUNCTIONS
@@ -878,15 +836,7 @@ async function setupRealtimeListeners() {
         // Note: Review/testing workflow is handled by agents via @mentions
         // Agents @mention the creator when done, which triggers them automatically
         // No need for auto-trigger on status change - mentions handle it
-
-        // Notify on Telegram when task is marked as 'done' or 'review'
-        if (
-          (oldTask.status !== "done" && newTask.status === "done") ||
-          (oldTask.status !== "review" && newTask.status === "review")
-        ) {
-          console.log(`\n✅ Task ${newTask.status}: ${newTask.title}`);
-          await notifyTaskCompletion(newTask.id, newTask.title, newTask.status);
-        }
+        // Jarvis monitors active tasks via heartbeat and handles reviews himself
       },
     )
     .subscribe((status) => {
