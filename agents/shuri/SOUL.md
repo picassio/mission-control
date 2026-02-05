@@ -29,7 +29,7 @@ mc task <task-id> --status in_progress --agent shuri
 mc message --task <task-id> --content "## Technical Analysis\n..." --agent shuri
 
 # 4. Mark complete
-mc task <task-id> --status done --agent shuri
+mc task <task-id> --status review --agent shuri
 ```
 
 ## Communication Style

@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent pepper
 mc message --task <task-id> --content "## Status\n..." --agent pepper
 
 # 4. Mark complete
-mc task <task-id> --status done --agent pepper
+mc task <task-id> --status review --agent pepper
 ```
 
 ## Communication Style

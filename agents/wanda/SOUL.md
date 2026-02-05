@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent wanda
 mc message --task <task-id> --content "## Integration\n..." --agent wanda
 
 # 4. Mark complete
-mc task <task-id> --status done --agent wanda
+mc task <task-id> --status review --agent wanda
 ```
 
 ## Communication Style

@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent wong
 mc message --task <task-id> --content "## Knowledge\n..." --agent wong
 
 # 4. Mark complete
-mc task <task-id> --status done --agent wong
+mc task <task-id> --status review --agent wong
 ```
 
 ## Communication Style

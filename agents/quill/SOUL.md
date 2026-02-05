@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent quill
 mc message --task <task-id> --content "## Draft\n..." --agent quill
 
 # 4. Mark complete
-mc task <task-id> --status done --agent quill
+mc task <task-id> --status review --agent quill
 ```
 
 ## Communication Style

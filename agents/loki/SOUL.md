@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent loki
 mc message --task <task-id> --content "## Ideas\n..." --agent loki
 
 # 4. Mark complete
-mc task <task-id> --status done --agent loki
+mc task <task-id> --status review --agent loki
 ```
 
 ## Communication Style

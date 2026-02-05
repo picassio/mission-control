@@ -27,15 +27,16 @@ inbox → assigned → in_progress → review → done → archived
 ### Key Rules:
 - **Always update status** when your work state changes
 - **Use `blocked`** when you can't proceed — don't just wait silently
-- **Use `review`** when you need someone to verify your work
+- **Always use `review`** when you complete work — let the creator verify and mark `done`
+- **Only the task creator** (or reviewer) should mark tasks `done`
 - **Post a comment** explaining WHY when changing to `blocked` or `review`
 
 ### Commands:
 ```bash
-mc task <task-id> --status in_progress --agent YOUR_NAME
-mc task <task-id> --status blocked --agent YOUR_NAME
-mc task <task-id> --status review --agent YOUR_NAME
-mc task <task-id> --status done --agent YOUR_NAME
+mc task <task-id> --status in_progress --agent YOUR_NAME   # Starting work
+mc task <task-id> --status blocked --agent YOUR_NAME       # Stuck, need help
+mc task <task-id> --status review --agent YOUR_NAME        # Work complete, needs review
+# NOTE: Don't use --status done! Let the task creator mark it done after review.
 ```
 
 ---
@@ -130,8 +131,10 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
   ```
 → **Post your results/progress in comments!**
 → When work is complete:
-  - If needs review: `mc task <task-id> --status review --agent YOUR_NAME`
-  - If no review needed: `mc task <task-id> --status done --agent YOUR_NAME`
+  ```bash
+  mc task <task-id> --status review --agent YOUR_NAME
+  ```
+  **Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
 ### If assigned task has new comments (Auto-watch):
 → Check for new comments on your tasks: `mc tasks --mine --agent YOUR_NAME`

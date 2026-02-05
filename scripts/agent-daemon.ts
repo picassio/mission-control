@@ -173,11 +173,12 @@ ${creatorMention} - Work complete!" --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 5: Mark Done
+STEP 5: Mark for REVIEW (not done!)
 ═══════════════════════════════════════════════════════════
 \`\`\`
-mc task ${taskId} --status done --agent ${agentId}
+mc task ${taskId} --status review --agent ${agentId}
 \`\`\`
+The task creator will review your work and mark it done.
 
 ⚠️ IMPORTANT:
 - READ the existing comments FIRST - they are your context!

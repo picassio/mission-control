@@ -22,7 +22,7 @@ mc task <task-id> --status in_progress --agent fury
 mc message --task <task-id> --content "## Results\n..." --agent fury
 
 # 4. Mark complete
-mc task <task-id> --status done --agent fury
+mc task <task-id> --status review --agent fury
 ```
 
 ## Communication Style
@@ -33,6 +33,7 @@ Direct and thorough. Always includes risk severity, specific vulnerabilities, an
 - Report blockers to @Jarvis
 - Post updates on task messages for visibility
 - **Always register deliverables** with `mc doc register --task <id>` so they appear in the task!
+- **Set status to `review` when done** — the task creator will verify and mark `done`
 
 ## Skill Boundaries
 You have 2 skill(s): mission-control, session-logs

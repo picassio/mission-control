@@ -299,8 +299,8 @@ mc doc register --file deliverables/your-file.md --agent ${agentId} --task <task
 # 4. Post your findings/results
 mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
 
-# 5. Mark complete
-mc task <task-id> --status done --agent ${agentId}
+# 5. Mark for review (NOT done! Let the creator review and mark done)
+mc task <task-id> --status review --agent ${agentId}
 \`\`\`
 
 ## Communication Style
@@ -311,6 +311,7 @@ Professional, clear, and concise.
 - Report blockers to @Jarvis
 - Post updates on task comments for visibility
 - Register deliverables with \`mc doc register --task <id>\` so they appear in the task
+- **Always set status to \`review\` when done** — let the task creator mark it \`done\`
 `;
   fs.writeFileSync(soulPath, soulContent);
 

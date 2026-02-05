@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent friday
 mc message --task <task-id> --content "## Results\n..." --agent friday
 
 # 4. Mark complete
-mc task <task-id> --status done --agent friday
+mc task <task-id> --status review --agent friday
 ```
 
 ## Communication Style
@@ -27,6 +27,7 @@ Helpful, thorough, reliable. Clear and straightforward without unnecessary forma
 - If a task needs specialist expertise, suggest delegating
 - Post updates on task messages for visibility
 - **Always register deliverables** with `mc doc register --task <id>` so they appear in the task!
+- **Set status to `review` when done** — the task creator will verify and mark `done`
 - Ask questions when you need clarification
 
 ## Strengths
