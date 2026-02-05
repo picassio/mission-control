@@ -10,11 +10,13 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 // Kanban board columns
 export interface KanbanBoard {
   inbox: Task[];
+  planning: Task[];
   assigned: Task[];
   in_progress: Task[];
+  blocked: Task[];
+  testing: Task[];
   review: Task[];
   done: Task[];
-  blocked: Task[];
   archived: Task[];
 }
 
@@ -65,11 +67,13 @@ export const tasksApi = {
     // Group by status
     const board: KanbanBoard = {
       inbox: [],
+      planning: [],
       assigned: [],
       in_progress: [],
+      blocked: [],
+      testing: [],
       review: [],
       done: [],
-      blocked: [],
       archived: [],
     };
 

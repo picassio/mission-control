@@ -639,6 +639,128 @@ mc task ${taskId} --status testing --agent ${workerName}
   console.log(`   → ${worker.name} triggered for rework`);
 }
 
+// ============================================
+// PLANNING PHASE FUNCTIONS
+// ============================================
+
+// Trigger Jarvis to ask planning questions
+async function triggerPlanning(taskId: string, taskTitle: string, taskDescription?: string) {
+  console.log(`   🎯 Triggering Jarvis for planning Q&A`);
+  
+  const desc = taskDescription ? taskDescription.substring(0, 500) : '';
+  
+  const planningMessage = `PLANNING MODE: "${taskTitle}"
+
+You need to ask clarifying questions to understand this task before it can be assigned.
+
+**Task Title:** ${taskTitle}
+**Initial Description:** ${desc || '(none provided)'}
+
+═══════════════════════════════════════════════════════════
+STEP 1: Acknowledge Planning Start
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc message --task ${taskId} --content '🎯 Starting planning phase. I\\'ll ask a few questions to clarify the scope...' --agent jarvis
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 2: Ask Clarifying Questions (3-5 questions)
+═══════════════════════════════════════════════════════════
+Post questions one at a time. Focus on:
+
+1. **Goal/Outcome**: What specifically should be delivered?
+2. **Audience**: Who is this for? What do they need?
+3. **Constraints**: Any technical, time, or scope limitations?
+4. **Success Criteria**: How will we know it's done well?
+5. **Dependencies**: Any blockers or prerequisites?
+
+Format each question with options when possible:
+\`\`\`
+mc message --task ${taskId} --content '**Question 1: What is the primary goal?**
+
+A) Research and summarize findings
+B) Build a working prototype
+C) Write documentation
+D) Analyze data and provide recommendations
+E) Other (please specify)
+
+Reply with your choice!' --agent jarvis
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: Wait for User Response
+═══════════════════════════════════════════════════════════
+After posting a question, STOP and wait for the user to reply.
+Do NOT answer your own questions or proceed without input.
+
+═══════════════════════════════════════════════════════════
+STEP 4: After All Questions Answered
+═══════════════════════════════════════════════════════════
+When you have enough information (3-5 questions answered):
+
+\`\`\`
+mc message --task ${taskId} --content '## 📋 Planning Complete!
+
+### Summary
+[Brief summary of what the task is about]
+
+### Scope
+- [Key deliverable 1]
+- [Key deliverable 2]
+
+### Success Criteria
+- [ ] Criterion 1
+- [ ] Criterion 2
+
+### Recommended Assignee
+@[AgentName] - [why they\\'re suited for this]
+
+Ready to assign! Moving to assigned status.' --agent jarvis
+
+mc task ${taskId} --status assigned --agent jarvis
+\`\`\`
+
+⚠️ IMPORTANT:
+- Ask ONE question at a time, wait for response
+- Don't make assumptions - ASK
+- Keep questions concise with multiple choice when possible
+- After planning, move task to 'assigned' status`;
+
+  runningAgents.add('jarvis');
+  
+  // Find Jarvis agent ID for status update
+  let jarvisId: string | null = null;
+  for (const [id, agent] of agents) {
+    if (agent.name.toLowerCase() === 'jarvis') {
+      jarvisId = id;
+      break;
+    }
+  }
+  
+  if (jarvisId) {
+    await supabase
+      .from('agents')
+      .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
+      .eq('id', jarvisId);
+  }
+  
+  const sessionId = `planning-${taskId}-jarvis`;
+  const planningProcess = spawn('openclaw', ['agent', '--agent', 'jarvis', '--session-id', sessionId, '--message', planningMessage], {
+    timeout: 180000,
+  });
+  
+  planningProcess.on('close', (code: number) => {
+    runningAgents.delete('jarvis');
+    if (code !== 0) {
+      console.error(`   ❌ Planning error (code ${code})`);
+    } else {
+      console.log(`   ✅ Jarvis started planning`);
+    }
+  });
+  
+  console.log(`   → Jarvis triggered for planning`);
+}
+
 async function handleMention(mentionedAgentIds: string[], taskId: string, taskTitle: string, content: string) {
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
@@ -794,7 +916,14 @@ async function setupRealtimeListeners() {
       { event: 'INSERT', schema: 'public', table: 'tasks' },
       async (payload) => {
         const task = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
-        if (task.assignee_ids?.length > 0) {
+        
+        // Trigger planning if task created in 'planning' status
+        if (task.status === 'planning') {
+          console.log(`\n🎯 New task in planning: ${task.title}`);
+          await triggerPlanning(task.id, task.title, task.description);
+        }
+        // Otherwise handle normal assignment
+        else if (task.assignee_ids?.length > 0) {
           console.log(`\n📋 New task: ${task.title} (status: ${task.status})`);
           await handleTaskAssigned(task.id, task.assignee_ids, task.title, task.status, task.description, task.agent_creator_id);
         }
@@ -824,6 +953,12 @@ async function setupRealtimeListeners() {
               await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
             }
           }
+        }
+        
+        // Trigger planning when status changes TO 'planning'
+        if (oldTask.status !== 'planning' && newTask.status === 'planning') {
+          console.log(`\n🎯 Task moved to planning: ${newTask.title}`);
+          await triggerPlanning(newTask.id, newTask.title, newTask.description);
         }
         
         // Trigger testing when status changes TO 'testing'

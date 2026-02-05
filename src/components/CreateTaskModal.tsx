@@ -41,6 +41,8 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
   const [tags, setTags] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [startPlanning, setStartPlanning] = useState(false);
+  const [skipTesting, setSkipTesting] = useState(false);
 
   const handleApplyTemplate = (template: {
     title: string;
@@ -63,6 +65,8 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
       setAssigneeIds([]);
       setTags("");
       setError(null);
+      setStartPlanning(false);
+      setSkipTesting(false);
     }
   }, [isOpen]);
 
@@ -76,6 +80,14 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
     }
 
     try {
+      // Determine initial status
+      let status: "inbox" | "planning" | "assigned" = "inbox";
+      if (startPlanning) {
+        status = "planning";
+      } else if (assigneeIds.length > 0) {
+        status = "assigned";
+      }
+
       await createAsync({
         title: title.trim(),
         description: description.trim() || null,
@@ -86,7 +98,8 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
           .map((t) => t.trim())
           .filter(Boolean),
         creator_id: user?.id || null,
-        status: assigneeIds.length > 0 ? "assigned" : "inbox",
+        status,
+        skip_testing: skipTesting,
       });
 
       // Show success toast
@@ -293,6 +306,45 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
             <p className="text-xs text-text-muted mt-1.5">
               Separate tags with commas to organize tasks
             </p>
+          </div>
+
+          {/* Workflow Options */}
+          <div className="border-t border-border pt-4 space-y-3">
+            <label className="block text-sm font-medium text-text-secondary">
+              Workflow Options
+            </label>
+            
+            {/* Start Planning checkbox */}
+            <label className="flex items-start gap-3 p-3 rounded-lg bg-bg-muted border border-border hover:border-accent-500/50 cursor-pointer transition-all">
+              <input
+                type="checkbox"
+                checked={startPlanning}
+                onChange={(e) => setStartPlanning(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-border text-accent-500 focus:ring-accent-500"
+              />
+              <div>
+                <span className="text-sm font-medium text-text-primary">🎯 Start with Planning</span>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Jarvis will ask clarifying questions to define scope before work begins
+                </p>
+              </div>
+            </label>
+
+            {/* Skip Testing checkbox */}
+            <label className="flex items-start gap-3 p-3 rounded-lg bg-bg-muted border border-border hover:border-accent-500/50 cursor-pointer transition-all">
+              <input
+                type="checkbox"
+                checked={skipTesting}
+                onChange={(e) => setSkipTesting(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-border text-accent-500 focus:ring-accent-500"
+              />
+              <div>
+                <span className="text-sm font-medium text-text-primary">⚡ Skip Testing</span>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Go directly to human review (for simple/urgent tasks)
+                </p>
+              </div>
+            </label>
           </div>
         </form>
       </Modal>
