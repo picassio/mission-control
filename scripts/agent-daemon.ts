@@ -49,158 +49,6 @@ const TRIGGER_COOLDOWN = 5 * 60 * 1000; // Don't re-trigger same task/agent for 
 // Store trigger timestamps
 const triggerTimestamps: Map<string, number> = new Map();
 
-// Collaboration suggestions based on task content
-// Maps keywords to relevant agent specialists
-const COLLABORATION_MAP: Record<string, { agent: string; reason: string }[]> = {
-  // Security & Risk
-  security: [{ agent: "Fury", reason: "security assessment" }],
-  risk: [
-    { agent: "Fury", reason: "risk analysis" },
-    { agent: "Vision", reason: "data-driven risk metrics" },
-  ],
-  vulnerability: [
-    { agent: "Fury", reason: "security review" },
-    { agent: "Shuri", reason: "technical patches" },
-  ],
-  audit: [
-    { agent: "Fury", reason: "security audit" },
-    { agent: "Shuri", reason: "code review" },
-  ],
-
-  // Technical & Code
-  code: [
-    { agent: "Shuri", reason: "implementation" },
-    { agent: "Friday", reason: "automation" },
-  ],
-  api: [
-    { agent: "Shuri", reason: "API design" },
-    { agent: "Friday", reason: "integration" },
-  ],
-  database: [
-    { agent: "Shuri", reason: "data architecture" },
-    { agent: "Wong", reason: "knowledge structure" },
-  ],
-  architecture: [
-    { agent: "Shuri", reason: "system design" },
-    { agent: "Wong", reason: "patterns research" },
-  ],
-  bug: [
-    { agent: "Shuri", reason: "debugging" },
-    { agent: "Friday", reason: "diagnostics" },
-  ],
-
-  // Research & Knowledge
-  research: [
-    { agent: "Wong", reason: "deep research" },
-    { agent: "Vision", reason: "data analysis" },
-  ],
-  analysis: [
-    { agent: "Vision", reason: "quantitative analysis" },
-    { agent: "Wong", reason: "qualitative research" },
-  ],
-  documentation: [
-    { agent: "Wong", reason: "knowledge management" },
-    { agent: "Quill", reason: "writing" },
-  ],
-
-  // Finance & Investment
-  investment: [
-    { agent: "Vision", reason: "financial analysis" },
-    { agent: "Fury", reason: "risk assessment" },
-  ],
-  financial: [
-    { agent: "Vision", reason: "data modeling" },
-    { agent: "Pepper", reason: "budget planning" },
-  ],
-  market: [
-    { agent: "Vision", reason: "market analysis" },
-    { agent: "Wong", reason: "market research" },
-  ],
-  budget: [
-    { agent: "Pepper", reason: "budget management" },
-    { agent: "Vision", reason: "cost analysis" },
-  ],
-
-  // Operations & Planning
-  plan: [
-    { agent: "Pepper", reason: "project planning" },
-    { agent: "Jarvis", reason: "coordination" },
-  ],
-  schedule: [
-    { agent: "Pepper", reason: "scheduling" },
-    { agent: "Friday", reason: "calendar automation" },
-  ],
-  workflow: [
-    { agent: "Pepper", reason: "process design" },
-    { agent: "Shuri", reason: "automation" },
-  ],
-
-  // Creative & Communication
-  creative: [
-    { agent: "Loki", reason: "creative direction" },
-    { agent: "Wanda", reason: "innovative ideas" },
-  ],
-  design: [
-    { agent: "Loki", reason: "design concepts" },
-    { agent: "Shuri", reason: "technical design" },
-  ],
-  content: [
-    { agent: "Quill", reason: "content creation" },
-    { agent: "Loki", reason: "creative angle" },
-  ],
-  writing: [
-    { agent: "Quill", reason: "copywriting" },
-    { agent: "Wong", reason: "fact-checking" },
-  ],
-  marketing: [
-    { agent: "Quill", reason: "messaging" },
-    { agent: "Loki", reason: "creative campaigns" },
-  ],
-
-  // Strategy
-  strategy: [
-    { agent: "Jarvis", reason: "strategic oversight" },
-    { agent: "Vision", reason: "data-driven strategy" },
-  ],
-};
-
-// Get collaboration suggestions based on task title and description
-function getCollaborationSuggestions(
-  taskTitle: string,
-  taskDescription: string | undefined,
-  assignedAgent: string,
-): string {
-  const text = `${taskTitle} ${taskDescription || ""}`.toLowerCase();
-  const suggestions: Map<string, string> = new Map(); // agent -> reason
-
-  for (const [keyword, collaborators] of Object.entries(COLLABORATION_MAP)) {
-    if (text.includes(keyword)) {
-      for (const { agent, reason } of collaborators) {
-        // Don't suggest the assigned agent to collaborate with themselves
-        if (agent.toLowerCase() !== assignedAgent.toLowerCase()) {
-          // Keep the first (most relevant) reason for each agent
-          if (!suggestions.has(agent)) {
-            suggestions.set(agent, reason);
-          }
-        }
-      }
-    }
-  }
-
-  if (suggestions.size === 0) {
-    return "Consider asking teammates for input if you're unsure about any aspect.";
-  }
-
-  const lines = Array.from(suggestions.entries())
-    .slice(0, 3) // Max 3 suggestions
-    .map(([agent, reason]) => `- @${agent} for ${reason}`);
-
-  return `**Suggested collaborators for this task:**
-${lines.join("\n")}
-
-Before finalizing, consider asking them for input!`;
-}
-
 // Track processed message IDs to prevent duplicate mention triggers
 const processedMessageIds: Set<string> = new Set();
 const MAX_PROCESSED_IDS = 1000; // Limit memory usage
@@ -325,21 +173,26 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: COLLABORATE BEFORE COMPLETING
+STEP 2: FIND COLLABORATORS & ASK FOR INPUT
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
 🤝 **COLLABORATION IS MANDATORY** - You MUST involve at least one teammate!
 
-${getCollaborationSuggestions(taskTitle, taskDescription, agentId)}
+First, discover who can help:
+\`\`\`
+mc agents --verbose
+\`\`\`
 
-**Before you finish, you MUST either:**
-1. Ask a question to a teammate and WAIT for their response, OR
-2. Explicitly explain why solo work is appropriate for this specific task
+This shows all agents with their **specialties** and **skills**. Pick teammates whose expertise matches your task needs.
+
+**Before you finish, you MUST:**
+1. @mention at least one relevant teammate to ask for input
+2. WAIT for their response before finalizing
 
 Example collaboration message:
 \`\`\`
-mc message --task ${taskId} --content 'Starting work on this. @Fury - could you review the risk implications? @Wong - any relevant research I should consider?' --agent ${agentId}
+mc message --task ${taskId} --content 'Starting work on this. [Based on mc agents output] @AgentName - could you review X? @AnotherAgent - any insights on Y?' --agent ${agentId}
 \`\`\`
 
 Then WAIT for responses before finalizing your work!
