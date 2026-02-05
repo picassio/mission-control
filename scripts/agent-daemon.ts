@@ -547,6 +547,22 @@ async function scanAndRegisterDocuments() {
             
             const docType = dir === 'research' ? 'research' : 'deliverable';
             
+            // Try to find the agent's most recent active task to link
+            let taskId: string | null = null;
+            const { data: activeTask } = await supabase
+              .from('tasks')
+              .select('id, title')
+              .contains('assignee_ids', [agentId])
+              .in('status', ['in_progress', 'review', 'assigned'])
+              .order('updated_at', { ascending: false })
+              .limit(1)
+              .single();
+            
+            if (activeTask) {
+              taskId = activeTask.id;
+              console.log(`   → Linked to task: ${activeTask.title.substring(0, 40)}...`);
+            }
+            
             await supabase.from('documents').insert({
               title,
               file_path: filePath,
@@ -557,6 +573,7 @@ async function scanAndRegisterDocuments() {
               file_size: stats.size,
               mime_type: 'text/markdown',
               content: summary,
+              task_id: taskId,
             });
             
             newCount++;
