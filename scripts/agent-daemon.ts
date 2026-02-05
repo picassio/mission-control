@@ -10,7 +10,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -170,17 +170,21 @@ mc task ${taskId} --status done --agent ${agentId}
 START NOW by reading the task and messages.`;
 
     // Use gateway (not --local) for better reliability
-    const cmd = `openclaw agent --agent ${agentId} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+    // Use spawn with proper argument handling to avoid shell escaping issues
     
-    exec(cmd, { 
+    const agentProcess = spawn('openclaw', ['agent', '--agent', agentId, '--message', message], {
       timeout: 180000, // 3 minutes
-      shell: '/bin/bash'
-    }, (err) => {
+    });
+    
+    let stderr = '';
+    agentProcess.stderr?.on('data', (data: Buffer) => { stderr += data.toString(); });
+    
+    agentProcess.on('close', (code: number) => {
       // Remove from running set when done
       runningAgents.delete(agentId);
       
-      if (err) {
-        console.error(`   ❌ Agent ${agentName} error:`, err.message.split('\n')[0]);
+      if (code !== 0) {
+        console.error(`   ❌ Agent ${agentName} error (code ${code}):`, stderr.split('\n')[0] || 'Unknown error');
       } else {
         console.log(`   ✅ Agent ${agentName} completed`);
       }
@@ -226,6 +230,33 @@ async function handleTaskAssigned(taskId: string, assigneeIds: string[], taskTit
   }
 }
 
+async function notifyTaskCompletion(taskId: string, taskTitle: string, status: string) {
+  // Send Telegram notification when a task is completed or ready for review
+  const statusEmoji = status === 'done' ? '✅' : '👀';
+  const statusText = status === 'done' ? 'completed' : 'ready for review';
+  
+  const message = `${statusEmoji} Task ${statusText}: "${taskTitle}"\n\nView details: mc task ${taskId}\nRead comments: mc messages --task ${taskId}`;
+  
+  console.log(`   📱 Sending Telegram notification...`);
+  
+  
+  const telegramProcess = spawn('openclaw', [
+    'agent', '--agent', 'jarvis',
+    '--channel', 'telegram',
+    '--reply-to', '433638384',
+    '--deliver',
+    '--message', message
+  ], { timeout: 60000 });
+  
+  telegramProcess.on('close', (code: number) => {
+    if (code !== 0) {
+      console.error(`   ❌ Failed to send Telegram notification (code ${code})`);
+    } else {
+      console.log(`   ✅ Telegram notification sent for task ${status}`);
+    }
+  });
+}
+
 async function handleMention(mentionedAgentIds: string[], taskId: string, taskTitle: string, content: string) {
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
@@ -268,30 +299,37 @@ The task comments are the shared workspace. Participate in the discussion!`;
       
       runningAgents.add(agentNameLower);
       
-      // Trigger Jarvis locally to participate in task (not Telegram)
-      const taskCmd = `openclaw agent --agent jarvis --message "${taskMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+      // Use spawn for Jarvis task collaboration (avoids shell escaping issues)
       
-      exec(taskCmd, { timeout: 180000, shell: '/bin/bash' }, (err) => {
+      const jarvisProcess = spawn('openclaw', ['agent', '--agent', 'jarvis', '--message', taskMessage], {
+        timeout: 180000,
+      });
+      
+      let jarvisStderr = '';
+      jarvisProcess.stderr?.on('data', (data: Buffer) => { jarvisStderr += data.toString(); });
+      
+      jarvisProcess.on('close', (code: number) => {
         runningAgents.delete(agentNameLower);
-        if (err) {
-          console.error(`   ❌ Failed to trigger Jarvis for task:`, err.message);
+        if (code !== 0) {
+          console.error(`   ❌ Failed to trigger Jarvis for task (code ${code}):`, jarvisStderr.split('\n')[0] || 'Unknown error');
         } else {
           console.log(`   ✅ Jarvis participated in task`);
           
           // After task participation, also notify on Telegram
-          const telegramMessage = `ALSO send a brief update to Telegram:
-
-Task "${taskTitle}" - agents are collaborating and may need your input.
-
-Read the discussion: mc messages --task ${taskId}
-
-Send a 1-2 sentence status update to Telegram. Keep it brief.`;
+          const telegramMessage = `Task "${taskTitle}" - agents are collaborating and may need your input. Read the discussion: mc messages --task ${taskId}`;
           
-          const telegramCmd = `openclaw agent --agent jarvis --channel telegram --reply-to 433638384 --deliver --message "${telegramMessage.replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+          // Use spawn for Telegram too
+          const telegramProcess = spawn('openclaw', [
+            'agent', '--agent', 'jarvis',
+            '--channel', 'telegram',
+            '--reply-to', '433638384',
+            '--deliver',
+            '--message', telegramMessage
+          ], { timeout: 60000 });
           
-          exec(telegramCmd, { timeout: 60000, shell: '/bin/bash' }, (teleErr) => {
-            if (teleErr) {
-              console.error(`   ❌ Failed to send Telegram update:`, teleErr.message);
+          telegramProcess.on('close', (teleCode: number) => {
+            if (teleCode !== 0) {
+              console.error(`   ❌ Failed to send Telegram update (code ${teleCode})`);
             } else {
               console.log(`   ✅ Jarvis sent Telegram update`);
             }
@@ -303,14 +341,17 @@ Send a 1-2 sentence status update to Telegram. Keep it brief.`;
       continue;
     }
     
-    // For other agents, trigger them normally
+    // For other agents, use spawn to avoid shell escaping issues
     const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
     
     runningAgents.add(agentNameLower);
     
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${agentNameLower} --message "${message.replace(/"/g, '\\"').replace(/\n/g, '\\n')}" --local`;
     
-    exec(cmd, { timeout: 120000, shell: '/bin/bash' }, () => {
+    const agentProcess = spawn('openclaw', ['agent', '--agent', agentNameLower, '--message', message], {
+      timeout: 120000,
+    });
+    
+    agentProcess.on('close', () => {
       runningAgents.delete(agentNameLower);
     });
     console.log(`   → Agent ${agent.name} triggered`);
@@ -340,7 +381,7 @@ async function setupRealtimeListeners() {
         const oldTask = payload.old as { assignee_ids?: string[]; status?: string };
         const newTask = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         
-        // Only trigger if status changed TO 'assigned' (not from assigned to something else)
+        // Trigger if status changed TO 'assigned' (not from assigned to something else)
         if (oldTask.status !== 'assigned' && newTask.status === 'assigned') {
           // Check for new assignees
           const oldAssignees = new Set(oldTask.assignee_ids || []);
@@ -351,6 +392,13 @@ async function setupRealtimeListeners() {
             console.log(`\n📋 Task assigned: ${newTask.title}`);
             await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
           }
+        }
+        
+        // Notify on Telegram when task is marked as 'done' or 'review'
+        if ((oldTask.status !== 'done' && newTask.status === 'done') ||
+            (oldTask.status !== 'review' && newTask.status === 'review')) {
+          console.log(`\n✅ Task ${newTask.status}: ${newTask.title}`);
+          await notifyTaskCompletion(newTask.id, newTask.title, newTask.status);
         }
       }
     )
