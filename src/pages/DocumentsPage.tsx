@@ -13,7 +13,7 @@ import {
   FileText, 
   Search, 
   RefreshCw, 
-  FolderScan,
+  FolderSearch,
   Calendar,
   FolderOpen,
   Hash,
@@ -149,7 +149,7 @@ export function DocumentsPage() {
               disabled={scanMutation.isPending}
               className="btn btn-secondary flex items-center gap-2"
             >
-              <FolderScan className={cn("w-4 h-4", scanMutation.isPending && "animate-pulse")} />
+              <FolderSearch className={cn("w-4 h-4", scanMutation.isPending && "animate-pulse")} />
               <span className="hidden sm:inline">Scan Workspaces</span>
               <span className="sm:hidden">Scan</span>
             </button>
@@ -374,7 +374,7 @@ function EmptyState({
           </button>
         )}
         <button onClick={onScan} className="btn btn-primary flex items-center gap-2">
-          <FolderScan className="w-4 h-4" />
+          <FolderSearch className="w-4 h-4" />
           Scan Workspaces
         </button>
       </div>
