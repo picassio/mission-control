@@ -124,6 +124,10 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
 → Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
 → **Read all existing comments first** — understand the discussion
 → Do the work
+→ **If you create a deliverable file, register it immediately**:
+  ```bash
+  mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
+  ```
 → **Post your results/progress in comments!**
 → When work is complete:
   - If needs review: `mc task <task-id> --status review --agent YOUR_NAME`
@@ -271,26 +275,42 @@ agents/<your-name>/
 
 ### Creating Documents
 
+**When working on a task, always link your deliverables to the task!**
+
 1. **Save to appropriate directory**:
    ```bash
-   # Example: Create a research document
-   cat > agents/<your-name>/research/my-research.md << 'EOF'
-   # Research Title
+   # Example: Create a deliverable for task abc-123
+   cat > agents/<your-name>/deliverables/my-report.md << 'EOF'
+   # Report Title
    
+   **Task:** abc-123
    **Date:** $(date)
-   **Researcher:** Your Name
+   **Author:** Your Name
    
-   ## Findings
+   ## Summary
    ...
    EOF
    ```
 
-2. **Documents are auto-registered**: The agent daemon scans workspaces every 10 minutes and automatically registers new `.md` files in `deliverables/`, `research/`, and `reports/` directories.
+2. **Register immediately with task link**:
+   ```bash
+   # Register document and link to task (RECOMMENDED)
+   mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
+   
+   # Or without task link (for standalone documents)
+   mc doc register --file research/my-research.md --agent YOUR_NAME
+   ```
 
-3. **Your documents will appear in**:
+3. **Why register immediately?**
+   - Document appears in task's "Related Documents" section
+   - Shows in Live Activity feed instantly
+   - Team can see your deliverable right away
+   - Auto-scan runs every 10 min (but won't link to task!)
+
+4. **Your documents will appear in**:
+   - Task detail → "Related Documents" section (if task_id set)
    - Live Activity Feed (when registered)
    - Documents page (filterable by agent)
-   - Task detail (if linked to a task)
 
 ### Document Types
 

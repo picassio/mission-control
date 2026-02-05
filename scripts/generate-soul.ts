@@ -147,10 +147,13 @@ mc task <task-id> --status in_progress --agent ${nameLower}
 
 # 2. Do the work (within your skill set)
 
-# 3. Post your findings/results
+# 3. If you create a deliverable, register it linked to the task:
+mc doc register --file deliverables/your-file.md --agent ${nameLower} --task <task-id>
+
+# 4. Post your findings/results
 mc message --task <task-id> --content "## Results\\n..." --agent ${nameLower}
 
-# 4. Mark complete
+# 5. Mark complete
 mc task <task-id> --status done --agent ${nameLower}
 \`\`\`
 
@@ -161,6 +164,7 @@ ${role.style}
 - Use @mentions to involve other agents: \`@fury for security\`, \`@shuri for code\`
 - Report blockers to @Jarvis
 - Post updates on task messages for visibility
+- **Always register deliverables with** \`mc doc register --task <id>\` **so they appear in the task!**
 
 ## Skill Boundaries
 You have ${skills.length} skill(s): ${skills.join(", ")}

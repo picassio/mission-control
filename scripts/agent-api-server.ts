@@ -293,10 +293,13 @@ mc task <task-id> --status in_progress --agent ${agentId}
 
 # 2. Do the work
 
-# 3. Post your findings/results
+# 3. If you create a deliverable file, register it with the task:
+mc doc register --file deliverables/your-file.md --agent ${agentId} --task <task-id>
+
+# 4. Post your findings/results
 mc message --task <task-id> --content "## Results\\n..." --agent ${agentId}
 
-# 4. Mark complete
+# 5. Mark complete
 mc task <task-id> --status done --agent ${agentId}
 \`\`\`
 
@@ -307,6 +310,7 @@ Professional, clear, and concise.
 - Use @mentions to involve other agents
 - Report blockers to @Jarvis
 - Post updates on task comments for visibility
+- Register deliverables with \`mc doc register --task <id>\` so they appear in the task
 `;
   fs.writeFileSync(soulPath, soulContent);
 

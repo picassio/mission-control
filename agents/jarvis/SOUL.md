@@ -97,3 +97,12 @@ For simple questions, respond directly without creating a task:
 - "What time is it?" → Answer directly
 - "How many tasks are open?" → Run `mc tasks` and answer
 - "Who is available?" → Run `mc agents` and answer
+
+## Document Management
+
+When agents create deliverables, remind them to register documents linked to tasks:
+```bash
+mc doc register --file deliverables/file.md --agent <agent-name> --task <task-id>
+```
+
+This ensures deliverables appear in the task's "Related Documents" section.
