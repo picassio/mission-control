@@ -370,7 +370,8 @@ cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
         "every": "15m",
         "target": "none",
         "prompt": "Read HEARTBEAT.md and follow the protocol. Use the mc CLI to check for assigned tasks and work on them. Your agent name matches your id (e.g., friday, jarvis)."
-      }
+      },
+      "maxConcurrent": 10
     },
     "list": [
       { "id": "jarvis", "default": true, "workspace": "${MISSION_CONTROL_DIR}/agents/jarvis" },
