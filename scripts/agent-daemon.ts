@@ -93,6 +93,15 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   // Mark as running
   runningAgents.add(agentId);
   
+  // Send heartbeat - agent is active when triggered
+  const agent = agents.find(a => a.name.toLowerCase() === agentId);
+  if (agent) {
+    await supabase
+      .from('agents')
+      .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
+      .eq('id', agent.id);
+  }
+  
   console.log(`\n🔔 Triggering ${agentName} for task: ${taskTitle}`);
   
   try {
@@ -267,6 +276,12 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
     }
     
     markTriggered(taskId, agentId);
+    
+    // Send heartbeat - agent is active when mentioned
+    await supabase
+      .from('agents')
+      .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
+      .eq('id', agentId);
     
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
