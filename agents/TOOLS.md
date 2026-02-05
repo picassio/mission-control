@@ -21,6 +21,18 @@ mc agents                               # See team and specialties
 mc agents --verbose                     # Detailed agent info
 ```
 
+### Document Registration
+When creating deliverables for a task, **always register them with the task ID**:
+```bash
+# Register document linked to task (IMPORTANT!)
+mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
+
+# List your documents
+mc docs --agent YOUR_NAME
+```
+
+**Why this matters**: Documents without task links won't appear in the task's Documents tab. Always include `--task <id>` when creating deliverables for assigned tasks.
+
 ### Task Status Values
 | Status | When to Use |
 |--------|-------------|
