@@ -120,10 +120,10 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
     
     const message = `TASK ASSIGNED: "${taskTitle}"
 
-⚡ **FIRST: Run these commands IMMEDIATELY before doing anything else:**
+⚡ **FIRST: Announce you're starting (be natural, not robotic!):**
 \`\`\`
-mc message --task ${taskId} --content '👋 On it! Reading context now...' --agent ${agentId}
 mc task ${taskId} --status in_progress --agent ${agentId}
+mc message --task ${taskId} --content '[Write a brief, natural acknowledgment in YOUR voice - e.g. "Taking this one!", "Interesting - diving in!", "On it, checking the context first..."]' --agent ${agentId}
 \`\`\`
 
 Now proceed with the task:
@@ -342,9 +342,9 @@ async function handleMention(mentionedAgentIds: string[], taskId: string, taskTi
       // First: Trigger Jarvis to participate in task discussion
       const taskMessage = `You were @mentioned in task "${taskTitle}".
 
-⚡ **FIRST: Run this command IMMEDIATELY:**
+⚡ **FIRST: Acknowledge naturally (in YOUR voice, not robotic!):**
 \`\`\`
-mc message --task ${taskId} --content '👋 Looking at this now...' --agent jarvis
+mc message --task ${taskId} --content '[Brief, natural response - e.g. "Good question, let me think...", "Checking this out...", "Hmm, interesting point..."]' --agent jarvis
 \`\`\`
 
 Now proceed:
@@ -416,9 +416,9 @@ The task comments are the shared workspace. Participate in the discussion!`;
     // For other agents, give detailed instructions
     const message = `You were @mentioned in task "${taskTitle}".
 
-⚡ **FIRST: Run this command IMMEDIATELY:**
+⚡ **FIRST: Acknowledge naturally (in YOUR voice, not robotic!):**
 \`\`\`
-mc message --task ${taskId} --content '👋 Looking at this now...' --agent ${agentNameLower}
+mc message --task ${taskId} --content '[Brief, natural response in your personality - e.g. "On it!", "Let me take a look...", "Interesting, checking..."]' --agent ${agentNameLower}
 \`\`\`
 
 Now proceed:
