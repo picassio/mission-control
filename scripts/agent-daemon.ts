@@ -871,83 +871,9 @@ async function setupRealtimeListeners() {
           await triggerPlanning(newTask.id, newTask.title, newTask.description);
         }
 
-        // Note: Testing workflow is handled by agents themselves via @mentions
-        // The daemon no longer auto-triggers testers - agents read HEARTBEAT.md
-        // and decide whether to use 'testing' or 'review' status
-
-        // When task moves to 'review', trigger the creator (Jarvis) to review it
-        // This ensures the creator is notified even if the worker forgot to @mention them
-        if (oldTask.status !== "review" && newTask.status === "review") {
-          console.log(`\n👀 Task ready for review: ${newTask.title}`);
-
-          // Find the creator to notify
-          const creatorId = newTask.agent_creator_id;
-          if (creatorId) {
-            const creator = agents.get(creatorId);
-            if (creator && shouldTrigger(newTask.id, creatorId)) {
-              markTriggered(newTask.id, creatorId);
-              console.log(
-                `   📣 Auto-notifying ${creator.name} (task creator) for review`,
-              );
-
-              // Trigger creator to review
-              const reviewMessage = `Task "${newTask.title}" is ready for your REVIEW.
-
-You created this task. An agent has completed their work and set status to 'review'.
-
-STEP 1: Read the work done
-\`\`\`
-mc task ${newTask.id}
-mc messages --task ${newTask.id}
-mc docs --task ${newTask.id}
-\`\`\`
-
-STEP 2: Review and decide
-\`\`\`
-# If approved - post ONE message with feedback, then mark done:
-mc message --task ${newTask.id} --content '✅ Review complete! [Brief feedback on the work]' --agent ${creator.name.toLowerCase()}
-mc task ${newTask.id} --status done --agent ${creator.name.toLowerCase()}
-
-# If needs work:
-mc message --task ${newTask.id} --content '❌ Needs revision: [Issues found]' --agent ${creator.name.toLowerCase()}
-mc task ${newTask.id} --status assigned --agent ${creator.name.toLowerCase()}
-\`\`\`
-
-⚠️ IMPORTANT:
-- Post only ONE message with your review feedback
-- Do NOT post a second "task completed" message after marking done
-- Do NOT @mention yourself (you ARE ${creator.name})
-- The system automatically notifies on Telegram when status changes`;
-
-              const sessionId = `review-${newTask.id}-${creator.name.toLowerCase()}`;
-              const reviewProcess = spawn(
-                "openclaw",
-                [
-                  "agent",
-                  "--agent",
-                  creator.name.toLowerCase(),
-                  "--session-id",
-                  sessionId,
-                  "--message",
-                  reviewMessage,
-                ],
-                { timeout: 180000 },
-              );
-
-              reviewProcess.on("error", (err: Error) => {
-                console.error(`   ❌ Review trigger error:`, err.message);
-              });
-
-              reviewProcess.on("close", (code: number) => {
-                if (code !== 0) {
-                  console.error(`   ❌ Review trigger failed (code ${code})`);
-                } else {
-                  console.log(`   ✅ ${creator.name} triggered for review`);
-                }
-              });
-            }
-          }
-        }
+        // Note: Review/testing workflow is handled by agents via @mentions
+        // Agents @mention the creator when done, which triggers them automatically
+        // No need for auto-trigger on status change - mentions handle it
 
         // Notify on Telegram when task is marked as 'done' or 'review'
         if (
