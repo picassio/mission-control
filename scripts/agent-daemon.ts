@@ -226,7 +226,7 @@ START NOW by reading the task and messages.`;
     // Use gateway (not --local) for better reliability
     // Use spawn with proper argument handling to avoid shell escaping issues
     
-    const agentProcess = spawn('openclaw', ['agent', '--agent', agentId, '--message', message], {
+    const agentProcess = spawn('openclaw', ['agent', '--agent', agentId, '--local', '--message', message], {
       timeout: 180000, // 3 minutes
     });
     
@@ -369,7 +369,7 @@ The task comments are the shared workspace. Participate in the discussion!`;
       
       // Use spawn for Jarvis task collaboration (avoids shell escaping issues)
       
-      const jarvisProcess = spawn('openclaw', ['agent', '--agent', 'jarvis', '--message', taskMessage], {
+      const jarvisProcess = spawn('openclaw', ['agent', '--agent', 'jarvis', '--local', '--message', taskMessage], {
         timeout: 180000,
       });
       
@@ -441,7 +441,7 @@ The task stays active until the discussion is complete. Engage!`;
     runningAgents.add(agentNameLower);
     
     
-    const agentProcess = spawn('openclaw', ['agent', '--agent', agentNameLower, '--message', message], {
+    const agentProcess = spawn('openclaw', ['agent', '--agent', agentNameLower, '--local', '--message', message], {
       timeout: 120000,
     });
     
