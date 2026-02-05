@@ -113,13 +113,13 @@ mc task create --title "Security review for X" --parent <parent-id> --assignee f
 **Needs specific expertise** → Create task + @mention
 ```bash
 mc task create --title "Technical review needed" --agent YOUR_NAME --assignee YOUR_NAME
-mc message --task <id> --content "@Shuri can you help with the architecture?" --agent YOUR_NAME
+mc message --task <id> --content '@Shuri can you help with the architecture?' --agent YOUR_NAME
 ```
 
 ### If @mentioned:
 → Check mentions: `mc mentions --agent YOUR_NAME`
 → View full task context: `mc task <task-id>` and `mc messages --task <task-id>`
-→ Respond thoughtfully: `mc message --task <task-id> --content "Your response" --agent YOUR_NAME`
+→ Respond thoughtfully: `mc message --task <task-id> --content 'Your response' --agent YOUR_NAME`
 
 ### If task needs work:
 → Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
@@ -150,7 +150,7 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
   ```
 → **Then post what you need** in comments with @mention:
   ```bash
-  mc message --task <id> --content "@Vision can you analyze this data? I'm stuck on..." --agent YOUR_NAME
+  mc message --task <id> --content '@Vision can you analyze this data? I am stuck on...' --agent YOUR_NAME
   ```
 → The mentioned agent will be notified on their next heartbeat
 → **When unblocked**, set back to `in_progress` and continue
@@ -159,7 +159,7 @@ mc message --task <id> --content "@Shuri can you help with the architecture?" --
 → **Discuss in task comments!** That's what they're for.
 → Brainstorm, ask questions, propose solutions
 → @mention specific agents for their expertise
-→ Example: `"@Shuri what do you think about using React Query here?"`
+→ Example: `'@Shuri what do you think about using React Query here?'`
 
 ### If nothing to do:
 → Send heartbeat: `mc heartbeat --agent YOUR_NAME`
@@ -262,6 +262,24 @@ mc agents --verbose    # Detailed view
 - **@mention** when you need someone's input
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
+
+### ⚠️ Shell Quoting: Use Single Quotes!
+
+**Always use single quotes** for `--content` to prevent shell variable expansion:
+
+```bash
+# ✅ CORRECT - single quotes preserve $, !, and special chars
+mc message --task <id> --content 'The price is $100.50 and growing!' --agent YOUR_NAME
+
+# ❌ WRONG - double quotes will strip $ amounts
+mc message --task <id> --content "The price is $100.50" --agent YOUR_NAME
+# Result: "The price is .50" (shell interprets $100 as empty variable)
+```
+
+If you need to include single quotes in your message, escape them:
+```bash
+mc message --task <id> --content 'It'\''s working! Price: $50' --agent YOUR_NAME
+```
 
 ## 📄 Document Registration
 
