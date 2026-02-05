@@ -35,6 +35,24 @@ Verify:
 - [ ] Supabase Studio at http://localhost:3001
 - [ ] `.env.local` created with credentials
 
+### 2b. Database Migrations
+```bash
+bun run supabase:migrate
+```
+
+This applies all migrations in `supabase/migrations/`:
+- 001-004: Initial schema, realtime, RLS, seed agents
+- 005-006: Agent creator, agent management
+- 007: Task archiving
+- 008: Cascade delete fix
+- 009: Documents files support
+- 010: Comment activity type
+- 011-012: Document & agent activity triggers
+
+Verify:
+- [ ] No errors in migration output
+- [ ] `mc status` shows agents
+
 ### 3. OpenClaw
 ```bash
 ./scripts/setup-openclaw.sh
@@ -66,32 +84,28 @@ Verify:
 - [ ] Agents have skills: `mc agents`
 - [ ] OpenClaw config updated with per-agent tools
 
-### 6. Agent API Server
+### 6. Start All Services
 ```bash
-tmux new-session -d -s agent-api 'source .env.local && bun run agent:api'
+bun run services:start
+# or
+./scripts/start-services.sh
 ```
 
-Verify:
-- [ ] Running on port 3002
-- [ ] `curl http://localhost:3002/health` returns OK
+This starts all services in tmux sessions:
+- `agent-api` - Agent REST API (port 3002)
+- `agent-daemon` - Task trigger & status monitor
+- `mc-ui` - Vite dev server (port 3000)
+- `openclaw-gateway` - OpenClaw gateway (port 18789)
 
-### 7. Agent Daemon
+Verify:
+- [ ] `tmux ls` shows all 4 sessions
+- [ ] UI at http://localhost:3000
+- [ ] Agent API: `curl http://localhost:3002/health`
+
+To stop all services:
 ```bash
-tmux new-session -d -s agent-daemon 'source .env.local && bun run agent:daemon'
+bun run services:stop
 ```
-
-Verify:
-- [ ] Listening for task triggers
-- [ ] `tmux attach -t agent-daemon` shows logs
-
-### 8. UI Dev Server
-```bash
-tmux new-session -d -s mc-ui 'bun run dev --host 0.0.0.0'
-```
-
-Verify:
-- [ ] Running at http://localhost:3000
-- [ ] Login page loads
 
 ### 9. Create Admin User
 ```bash
