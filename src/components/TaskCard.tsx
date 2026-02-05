@@ -77,11 +77,13 @@ const statusConfig: Record<TaskStatus, {
   bgColor: string;
 }> = {
   inbox: { label: "Inbox", color: "#6b7280", bgColor: "rgba(107, 114, 128, 0.15)" },
+  planning: { label: "Planning", color: "#06b6d4", bgColor: "rgba(6, 182, 212, 0.15)" },
   assigned: { label: "Assigned", color: "#f59e0b", bgColor: "rgba(245, 158, 11, 0.15)" },
   in_progress: { label: "In Progress", color: "#3b82f6", bgColor: "rgba(59, 130, 246, 0.15)" },
+  blocked: { label: "Blocked", color: "#ef4444", bgColor: "rgba(239, 68, 68, 0.15)" },
+  testing: { label: "Testing", color: "#eab308", bgColor: "rgba(234, 179, 8, 0.15)" },
   review: { label: "Review", color: "#a855f7", bgColor: "rgba(168, 85, 247, 0.15)" },
   done: { label: "Done", color: "#10b981", bgColor: "rgba(16, 185, 129, 0.15)" },
-  blocked: { label: "Blocked", color: "#ef4444", bgColor: "rgba(239, 68, 68, 0.15)" },
   archived: { label: "Archived", color: "#64748b", bgColor: "rgba(100, 116, 139, 0.15)" },
 };
 

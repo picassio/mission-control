@@ -240,11 +240,13 @@ export const tasksApi = {
 
     const counts: Record<TaskStatus, number> = {
       inbox: 0,
+      planning: 0,
       assigned: 0,
       in_progress: 0,
+      blocked: 0,
+      testing: 0,
       review: 0,
       done: 0,
-      blocked: 0,
       archived: 0,
     };
 

@@ -44,6 +44,8 @@ import {
   FileText,
   ExternalLink,
   Pencil,
+  MessageCircle,
+  FlaskConical,
 } from "lucide-react";
 
 // ============================================================================
@@ -61,11 +63,13 @@ interface TaskDetailProps {
 
 const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; icon: typeof Inbox }> = {
   inbox: { label: "Inbox", color: "#6b7280", icon: Inbox },
+  planning: { label: "Planning", color: "#06b6d4", icon: MessageCircle },
   assigned: { label: "Assigned", color: "#f59e0b", icon: UserCheck },
   in_progress: { label: "In Progress", color: "#3b82f6", icon: Zap },
+  blocked: { label: "Blocked", color: "#ef4444", icon: AlertCircle },
+  testing: { label: "Testing", color: "#eab308", icon: FlaskConical },
   review: { label: "Review", color: "#a855f7", icon: Eye },
   done: { label: "Done", color: "#10b981", icon: CheckCircle2 },
-  blocked: { label: "Blocked", color: "#ef4444", icon: AlertCircle },
   archived: { label: "Archived", color: "#64748b", icon: Archive },
 };
 
