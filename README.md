@@ -143,6 +143,27 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-key
 
 All agents have the `mission-control` skill for collaboration.
 
+### Agent Behavior & Instructions
+
+Agents receive instructions through several mechanisms:
+
+| File | Purpose | When Loaded |
+|------|---------|-------------|
+| `SOUL.md` | Agent personality, role, expertise | On every invocation |
+| `TOOLS.md` | CLI commands, shell quoting rules | On every invocation |
+| `HEARTBEAT.md` | Wake-up protocol, workflow guidelines | On scheduled heartbeat |
+| **Trigger Message** | Task-specific instructions | When assigned a task |
+
+**Key Design Insight**: Agents follow instructions more reliably when they're included in the **trigger message** (the prompt sent when a task is assigned) rather than relying solely on bootstrap files.
+
+The trigger message in `scripts/agent-daemon.ts` includes:
+- Step-by-step workflow (read → work → post → review)
+- **Collaboration guidelines** (build on others, ask questions, @mention)
+- Document registration reminders
+- Comment templates with sections for teamwork
+
+If agents aren't following certain behaviors, **add explicit instructions to the trigger message** - this is more effective than updating SOUL.md or HEARTBEAT.md alone.
+
 ### Agent CLI Commands
 
 ```bash
