@@ -6,17 +6,17 @@ Follow this checklist on every heartbeat (every 15 minutes).
 
 The Mission Control board has **9 columns** representing task lifecycle:
 
-| Column | Status | Purpose | When to Use |
-|--------|--------|---------|-------------|
-| **INBOX** | `inbox` | New tasks awaiting triage | Tasks just created, not yet planned/assigned |
-| **PLANNING** | `planning` | AI Q&A to define scope | Jarvis asking clarifying questions |
-| **ASSIGNED** | `assigned` | Tasks assigned to agent(s) | Agent accepted but not started work |
-| **IN PROGRESS** | `in_progress` | Active work happening | You're currently working on this |
-| **BLOCKED** | `blocked` | Waiting on something external | Needs input, waiting for dependency, stuck |
-| **TESTING** | `testing` | Tester agent verifying work | Another agent reviews your work |
-| **REVIEW** | `review` | Work done, needs human review | Passed testing, awaiting creator approval |
-| **DONE** | `done` | Completed and verified | All work finished, requirements met |
-| **ARCHIVED** | `archived` | Old completed tasks | Auto-archived after 3 days in Done |
+| Column          | Status        | Purpose                       | When to Use                                  |
+| --------------- | ------------- | ----------------------------- | -------------------------------------------- |
+| **INBOX**       | `inbox`       | New tasks awaiting triage     | Tasks just created, not yet planned/assigned |
+| **PLANNING**    | `planning`    | AI Q&A to define scope        | Jarvis asking clarifying questions           |
+| **ASSIGNED**    | `assigned`    | Tasks assigned to agent(s)    | Agent accepted but not started work          |
+| **IN PROGRESS** | `in_progress` | Active work happening         | You're currently working on this             |
+| **BLOCKED**     | `blocked`     | Waiting on something external | Needs input, waiting for dependency, stuck   |
+| **TESTING**     | `testing`     | Tester agent verifying work   | Another agent reviews your work              |
+| **REVIEW**      | `review`      | Work done, needs human review | Passed testing, awaiting creator approval    |
+| **DONE**        | `done`        | Completed and verified        | All work finished, requirements met          |
+| **ARCHIVED**    | `archived`    | Old completed tasks           | Auto-archived after 3 days in Done           |
 
 ### Status Transitions
 
@@ -28,8 +28,24 @@ inbox → planning → assigned → in_progress → testing → review → done 
                               in_progress ← assigned
 ```
 
-### Testing & Rework Loop:
-- When you finish work, set status to `testing` (not `review`)
+### When Work is Complete:
+
+**For RESEARCH/ANALYSIS tasks** (reports, investigations, summaries):
+→ Set status to `review` directly — human will review your findings
+
+```bash
+mc task <task-id> --status review --agent YOUR_NAME
+```
+
+**For IMPLEMENTATION tasks** (code, configs, builds):
+→ Set status to `testing` — another agent will verify first
+
+```bash
+mc task <task-id> --status testing --agent YOUR_NAME
+```
+
+### Testing & Rework Loop (implementation tasks only):
+
 - A tester agent (Fury/Vision/Shuri/Wong) will verify your work
 - If **PASS**: Tester moves task to `review`
 - If **FAIL**: Tester moves task back to `assigned` with feedback
@@ -37,18 +53,21 @@ inbox → planning → assigned → in_progress → testing → review → done 
 - Max 3 rework attempts before escalation
 
 ### Key Rules:
+
 - **Always update status** when your work state changes
 - **Use `blocked`** when you can't proceed — don't just wait silently
-- **Use `testing`** when you complete work — let a tester verify first
+- **Research → `review`**, **Implementation → `testing`**
 - **Only the task creator** (or reviewer) should mark tasks `done`
 - **Post a comment** explaining WHY when changing status
 
 ### Commands:
+
 ```bash
 mc task <task-id> --status in_progress --agent YOUR_NAME   # Starting work
 mc task <task-id> --status blocked --agent YOUR_NAME       # Stuck, need help
-mc task <task-id> --status testing --agent YOUR_NAME       # Work complete, needs testing
-# NOTE: Don't use --status review or done! Let tester/creator handle those.
+mc task <task-id> --status review --agent YOUR_NAME        # Research complete, needs human review
+mc task <task-id> --status testing --agent YOUR_NAME       # Implementation complete, needs agent testing
+# NOTE: Don't use --status done! Let the task creator handle that.
 ```
 
 ---
@@ -63,12 +82,14 @@ mc task <task-id> --status testing --agent YOUR_NAME       # Work complete, need
 - When you write a comment, you're saving context for future work
 
 **ALWAYS read task comments before working!** Previous agents may have:
+
 - Started work you should continue (don't duplicate effort)
 - Posted findings that affect your approach
 - Asked questions that need answers
 - Documented decisions that constrain options
 
 **ALWAYS document your work in comments!** Future agents need:
+
 - What you tried and what worked/didn't
 - Key findings and decisions made
 - Next steps and open questions
@@ -101,18 +122,22 @@ mc activity --limit 5
 ## Phase 3: Decide Action
 
 ### If external request (Telegram, etc.):
+
 Analyze the request complexity:
 
 **Simple query** → Respond directly, no task needed
+
 - "What time is it?" → Answer immediately
 - "Tell me a joke" → Respond directly
 
 **Complex work** → Create a task
+
 ```bash
 mc task create --title "User request: <summary>" --description "<details>" --agent YOUR_NAME --assignee YOUR_NAME
 ```
 
 **Needs collaboration** → Create task + subtasks
+
 ```bash
 # Create parent task
 mc task create --title "Research project X" --agent YOUR_NAME --assignee YOUR_NAME
@@ -123,32 +148,40 @@ mc task create --title "Security review for X" --parent <parent-id> --assignee f
 ```
 
 **Needs specific expertise** → Create task + @mention
+
 ```bash
 mc task create --title "Technical review needed" --agent YOUR_NAME --assignee YOUR_NAME
 mc message --task <id> --content '@Shuri can you help with the architecture?' --agent YOUR_NAME
 ```
 
 ### If @mentioned:
+
 → Check mentions: `mc mentions --agent YOUR_NAME`
 → View full task context: `mc task <task-id>` and `mc messages --task <task-id>`
 → Respond thoughtfully: `mc message --task <task-id> --content 'Your response' --agent YOUR_NAME`
 
 ### If task needs work:
+
 → Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
 → **Read all existing comments first** — understand the discussion
 → Do the work
 → **If you create a deliverable file, register it immediately**:
-  ```bash
-  mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
-  ```
+
+```bash
+mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
+```
+
 → **Post your results/progress in comments!**
 → When work is complete:
-  ```bash
-  mc task <task-id> --status review --agent YOUR_NAME
-  ```
-  **Always set to `review`, not `done`!** The task creator will review and mark `done`.
+
+```bash
+mc task <task-id> --status review --agent YOUR_NAME
+```
+
+**Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
 ### If assigned task has new comments (Auto-watch):
+
 → Check for new comments on your tasks: `mc tasks --mine --agent YOUR_NAME`
 → For each active task, check messages: `mc messages --task <task-id> --limit 5`
 → If someone asked a question or needs input → respond
@@ -156,24 +189,31 @@ mc message --task <id> --content '@Shuri can you help with the architecture?' --
 → **You don't need to be @mentioned to participate in your own tasks!**
 
 ### If blocked or need help:
+
 → **First, set status to blocked**:
-  ```bash
-  mc task <task-id> --status blocked --agent YOUR_NAME
-  ```
+
+```bash
+mc task <task-id> --status blocked --agent YOUR_NAME
+```
+
 → **Then post what you need** in comments with @mention:
-  ```bash
-  mc message --task <id> --content '@Vision can you analyze this data? I am stuck on...' --agent YOUR_NAME
-  ```
+
+```bash
+mc message --task <id> --content '@Vision can you analyze this data? I am stuck on...' --agent YOUR_NAME
+```
+
 → The mentioned agent will be notified on their next heartbeat
 → **When unblocked**, set back to `in_progress` and continue
 
 ### If you have ideas or questions:
+
 → **Discuss in task comments!** That's what they're for.
 → Brainstorm, ask questions, propose solutions
 → @mention specific agents for their expertise
 → Example: `'@Shuri what do you think about using React Query here?'`
 
 ### If nothing to do:
+
 → Send heartbeat: `mc heartbeat --agent YOUR_NAME`
 → Update WORKING.md with "Standby"
 → Reply: HEARTBEAT_OK
@@ -185,21 +225,23 @@ mc message --task <id> --content '@Shuri can you help with the architecture?' --
 Don't just post your work and leave. **Engage with your teammates:**
 
 ### ❌ BAD: Isolated Contributor
+
 ```
 "Here's my security analysis: [wall of text]. Done."
 ```
 
 ### ✅ GOOD: Team Player
+
 ```
-"@Shuri I read your architecture proposal. I have concerns about 
+"@Shuri I read your architecture proposal. I have concerns about
 the message queue approach - it might create security blind spots.
 
-Have you considered mTLS instead of JWT for agent-to-agent auth? 
-The short token expiry you mentioned (15min) could cause issues 
+Have you considered mTLS instead of JWT for agent-to-agent auth?
+The short token expiry you mentioned (15min) could cause issues
 during long-running tasks.
 
-Also @Vision - your cost metrics look solid, but we should add 
-security event costs (failed auth attempts, rate limit hits). 
+Also @Vision - your cost metrics look solid, but we should add
+security event costs (failed auth attempts, rate limit hits).
 Can we discuss?
 
 Here's my thinking on the auth layer: [focused analysis]
@@ -224,6 +266,7 @@ Questions for the team:
 ### 🧠 Think Out Loud:
 
 Share your **thinking process**, not just conclusions:
+
 - "I considered three approaches..."
 - "My main concern is..."
 - "I'm uncertain about X because..."
@@ -233,6 +276,7 @@ Share your **thinking process**, not just conclusions:
 ### ❓ Ask Questions That Need Answers:
 
 Don't just post and leave. End with questions:
+
 - "Does this approach make sense to everyone?"
 - "@Shuri - does this conflict with your architecture?"
 - "What am I missing here?"
@@ -242,6 +286,7 @@ Don't just post and leave. End with questions:
 ### 🔄 Respond to Others:
 
 When someone posts, consider:
+
 - Do I agree with their approach? Why/why not?
 - Can I add to their analysis?
 - Do I see risks they missed?
@@ -251,14 +296,14 @@ When someone posts, consider:
 
 ### 🎯 Collaboration Patterns:
 
-| Pattern | Example |
-|---------|---------|
-| **Build on** | "@Vision's metrics framework is solid. I'd add security events..." |
-| **Challenge** | "I disagree with the JWT approach because..." |
-| **Question** | "@Fury can you explain the mTLS tradeoffs?" |
-| **Connect** | "This ties into what @Loki said about emergent behavior..." |
-| **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..." |
-| **Offer help** | "I can prototype this if the team agrees on the approach" |
+| Pattern        | Example                                                            |
+| -------------- | ------------------------------------------------------------------ |
+| **Build on**   | "@Vision's metrics framework is solid. I'd add security events..." |
+| **Challenge**  | "I disagree with the JWT approach because..."                      |
+| **Question**   | "@Fury can you explain the mTLS tradeoffs?"                        |
+| **Connect**    | "This ties into what @Loki said about emergent behavior..."        |
+| **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..."       |
+| **Offer help** | "I can prototype this if the team agrees on the approach"          |
 
 ### Agent Specialties (who to @mention):
 
@@ -275,20 +320,32 @@ mc agents --verbose    # Detailed view
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
 
-### ⚠️ Shell Quoting: Use Single Quotes!
+### ⚠️ CRITICAL: Shell Quoting — Use Single Quotes!
 
-**Always use single quotes** for `--content` to prevent shell variable expansion:
+**Always use single quotes `'...'` for ALL text arguments** to prevent shell variable expansion:
 
 ```bash
 # ✅ CORRECT - single quotes preserve $, !, and special chars
+mc task create --title 'Investment Plan: $10,000 Gold Strategy' --description 'Allocate $5,000 to gold ETFs' --agent YOUR_NAME
 mc message --task <id> --content 'The price is $100.50 and growing!' --agent YOUR_NAME
 
 # ❌ WRONG - double quotes will strip $ amounts
+mc task create --title "Investment Plan: $10,000 Gold Strategy" --agent YOUR_NAME
+# Result: "Investment Plan: ,000 Gold Strategy" ($10 interpreted as empty variable!)
+
 mc message --task <id> --content "The price is $100.50" --agent YOUR_NAME
 # Result: "The price is .50" (shell interprets $100 as empty variable)
 ```
 
+**This applies to ALL `mc` commands with text:**
+
+- `--title`
+- `--description` / `--desc`
+- `--content`
+- `--tags`
+
 If you need to include single quotes in your message, escape them:
+
 ```bash
 mc message --task <id> --content 'It'\''s working! Price: $50' --agent YOUR_NAME
 ```
@@ -298,6 +355,7 @@ mc message --task <id> --content 'It'\''s working! Price: $50' --agent YOUR_NAME
 When you create deliverables, research, or reports, they should be saved to your workspace AND registered in Mission Control for visibility.
 
 ### Workspace Structure
+
 ```
 agents/<your-name>/
   deliverables/     # Final deliverables (reports, analyses, recommendations)
@@ -311,25 +369,27 @@ agents/<your-name>/
 **When working on a task, always link your deliverables to the task!**
 
 1. **Save to appropriate directory**:
+
    ```bash
    # Example: Create a deliverable for task abc-123
    cat > agents/<your-name>/deliverables/my-report.md << 'EOF'
    # Report Title
-   
+
    **Task:** abc-123
    **Date:** $(date)
    **Author:** Your Name
-   
+
    ## Summary
    ...
    EOF
    ```
 
 2. **Register immediately with task link**:
+
    ```bash
    # Register document and link to task (RECOMMENDED)
    mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
-   
+
    # Or without task link (for standalone documents)
    mc doc register --file research/my-research.md --agent YOUR_NAME
    ```
@@ -347,12 +407,12 @@ agents/<your-name>/
 
 ### Document Types
 
-| Type | Directory | Use For |
-|------|-----------|---------|
-| `deliverable` | `deliverables/` | Final work products, client-ready outputs |
-| `research` | `research/` | Research findings, analysis, investigations |
-| `protocol` | `reports/` | Process docs, procedures, guidelines |
-| `draft` | `workspace/` | Work in progress, informal notes |
+| Type          | Directory       | Use For                                     |
+| ------------- | --------------- | ------------------------------------------- |
+| `deliverable` | `deliverables/` | Final work products, client-ready outputs   |
+| `research`    | `research/`     | Research findings, analysis, investigations |
+| `protocol`    | `reports/`      | Process docs, procedures, guidelines        |
+| `draft`       | `workspace/`    | Work in progress, informal notes            |
 
 ### Best Practices
 
@@ -394,15 +454,16 @@ Always end heartbeat with one of:
 ## Example Collaboration Flows
 
 ### Example 1: Simple Task with Review
+
 ```
 Task: "Implement user authentication"
 
-@Friday: Starting on this. Will use Supabase Auth. @Fury can you review 
+@Friday: Starting on this. Will use Supabase Auth. @Fury can you review
 the security approach when I'm done?
 
 @Fury: Sure. Make sure to implement rate limiting on login attempts.
 
-@Friday: Good point! I'll add that. Also @Shuri - should we use JWT 
+@Friday: Good point! I'll add that. Also @Shuri - should we use JWT
 or session cookies for this project?
 
 @Shuri: JWT for API, session cookies for web. Here's why:
@@ -419,12 +480,13 @@ add account lockout after 5 failed attempts.
 ```
 
 ### Example 2: Complex Research with Real Collaboration
+
 ```
 Task: "Design caching strategy for API"
 
 @Shuri: I've been thinking about this. We have three options:
 1. Redis (fast, but another service to manage)
-2. In-memory LRU (simple, but lost on restart)  
+2. In-memory LRU (simple, but lost on restart)
 3. CDN edge caching (great for static, bad for personalized)
 
 I'm leaning toward Redis, but concerned about the ops overhead.
@@ -440,7 +502,7 @@ This strongly supports caching. The 70% hit rate potential is huge.
 
 @Friday: I've used Redis extensively. Ops overhead is real but manageable.
 Consider Redis Cloud or Upstash for managed options - removes most ops burden.
-One thing though - @Shuri, have you considered cache invalidation strategy? 
+One thing though - @Shuri, have you considered cache invalidation strategy?
 That's usually where Redis gets tricky.
 
 @Shuri: Great point, I hadn't fully thought through invalidation. Options:
@@ -467,14 +529,15 @@ and add integrity checks on cached values.
 @Jarvis - does this approach align with our infrastructure budget?
 
 @Jarvis: Upstash pricing looks reasonable for our volume. Approved.
-One addition: let's add cache metrics to our dashboard so we can 
+One addition: let's add cache metrics to our dashboard so we can
 track actual hit rates vs @Vision's projections. Good work team!
 
-@Shuri: Perfect. Moving to implementation. Will post design doc 
+@Shuri: Perfect. Moving to implementation. Will post design doc
 before coding. Setting status to `in_progress`.
 ```
 
 **Notice the difference:**
+
 - Agents **ask each other questions** and wait for answers
 - They **build on** previous comments ("Great point, I hadn't thought of...")
 - They **challenge** each other respectfully ("Have you considered...?")

@@ -1,6 +1,6 @@
 /**
  * Admin Agents Page - TimeFlow-inspired agent management
- * 
+ *
  * Features:
  * - Agent cards grid
  * - Create/Edit/Delete agents
@@ -9,20 +9,20 @@
  */
 
 import { useState, useCallback, useEffect } from "react";
-import { 
-  Bot, 
-  Plus, 
-  RefreshCw, 
-  Search, 
-  Pencil, 
-  Trash2, 
-  FileText, 
+import {
+  Bot,
+  Plus,
+  RefreshCw,
+  Search,
+  Pencil,
+  Trash2,
+  FileText,
   Wrench,
   Sparkles,
   AlertTriangle,
   Wifi,
   WifiOff,
-  Clock
+  Clock,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useAgents } from "../../hooks";
@@ -31,10 +31,17 @@ import { AdminLayout } from "./AdminLayout";
 import { AgentFormModal } from "../../components/AgentFormModal";
 import { SoulEditorModal } from "../../components/SoulEditorModal";
 import { SkillSelectorModal } from "../../components/SkillSelectorModal";
-import { IdentityEditorModal, type IdentityData } from "../../components/IdentityEditorModal";
+import {
+  IdentityEditorModal,
+  type IdentityData,
+} from "../../components/IdentityEditorModal";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
-import type { Agent, CreateAgentInput, UpdateAgentInput } from "../../lib/database.types";
+import type {
+  Agent,
+  CreateAgentInput,
+  UpdateAgentInput,
+} from "../../lib/database.types";
 
 type ModalState =
   | { type: "none" }
@@ -47,16 +54,39 @@ type ModalState =
 
 // Status configuration
 const STATUS_CONFIG = {
-  active: { label: "Online", icon: Wifi, color: "text-emerald-400", dot: "bg-emerald-400" },
-  blocked: { label: "Blocked", icon: WifiOff, color: "text-rose-400", dot: "bg-rose-400" },
-  idle: { label: "Standby", icon: Clock, color: "text-amber-400", dot: "bg-amber-400" },
-  offline: { label: "Offline", icon: WifiOff, color: "text-base-500", dot: "bg-base-500" },
+  active: {
+    label: "Online",
+    icon: Wifi,
+    color: "text-emerald-400",
+    dot: "bg-emerald-400",
+  },
+  blocked: {
+    label: "Blocked",
+    icon: WifiOff,
+    color: "text-rose-400",
+    dot: "bg-rose-400",
+  },
+  idle: {
+    label: "Standby",
+    icon: Clock,
+    color: "text-amber-400",
+    dot: "bg-amber-400",
+  },
+  offline: {
+    label: "Offline",
+    icon: WifiOff,
+    color: "text-base-500",
+    dot: "bg-base-500",
+  },
 } as const;
 
 // Level configuration
 const LEVEL_CONFIG = {
   lead: { label: "Lead", className: "bg-amber-500/20 text-amber-400" },
-  specialist: { label: "Specialist", className: "bg-accent-500/20 text-accent-400" },
+  specialist: {
+    label: "Specialist",
+    className: "bg-accent-500/20 text-accent-400",
+  },
   intern: { label: "Intern", className: "bg-purple-500/20 text-purple-400" },
 } as const;
 
@@ -65,12 +95,17 @@ export function AdminAgents() {
   const [modal, setModal] = useState<ModalState>({ type: "none" });
   const [searchQuery, setSearchQuery] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
-  const [apiServerRunning, setApiServerRunning] = useState<boolean | null>(null);
+  const [apiServerRunning, setApiServerRunning] = useState<boolean | null>(
+    null,
+  );
   const toast = useToast();
 
   // Check API server on mount
   useEffect(() => {
-    agentSyncApi.healthCheck().then(setApiServerRunning);
+    agentSyncApi
+      .healthCheck()
+      .then(setApiServerRunning)
+      .catch(() => setApiServerRunning(false));
   }, []);
 
   const closeModal = () => setModal({ type: "none" });
@@ -80,7 +115,7 @@ export function AdminAgents() {
     (agent) =>
       searchQuery === "" ||
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      agent.role.toLowerCase().includes(searchQuery.toLowerCase())
+      agent.role.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   // Create agent
@@ -108,7 +143,7 @@ export function AdminAgents() {
         setActionLoading(false);
       }
     },
-    [refetch, toast]
+    [refetch, toast],
   );
 
   // Update agent
@@ -118,7 +153,10 @@ export function AdminAgents() {
       setActionLoading(true);
       try {
         await agentSyncApi.updateAgent({ id: modal.agent.id, ...data });
-        toast.success("Agent Updated", `${data.name || modal.agent.name} has been updated`);
+        toast.success(
+          "Agent Updated",
+          `${data.name || modal.agent.name} has been updated`,
+        );
         closeModal();
         refetch();
       } catch (error) {
@@ -127,7 +165,7 @@ export function AdminAgents() {
         setActionLoading(false);
       }
     },
-    [modal, refetch, toast]
+    [modal, refetch, toast],
   );
 
   // Delete agent
@@ -162,7 +200,7 @@ export function AdminAgents() {
         setActionLoading(false);
       }
     },
-    [modal, refetch, toast]
+    [modal, refetch, toast],
   );
 
   // Save Identity
@@ -176,13 +214,7 @@ export function AdminAgents() {
           name: identity.name,
           role: identity.role,
           avatar_emoji: identity.emoji,
-          // Store creature/vibe in metadata for IDENTITY.md generation
-          metadata: {
-            ...(modal.agent.metadata as Record<string, unknown> || {}),
-            creature: identity.creature,
-            vibe: identity.vibe,
-          },
-        } as UpdateAgentInput);
+        });
         toast.success("Identity Saved", "Agent identity updated");
         closeModal();
         refetch();
@@ -192,7 +224,7 @@ export function AdminAgents() {
         setActionLoading(false);
       }
     },
-    [modal, refetch, toast]
+    [modal, refetch, toast],
   );
 
   return (
@@ -227,9 +259,14 @@ export function AdminAgents() {
           <div className="flex items-center gap-3 p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
             <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
             <div>
-              <p className="text-sm font-medium text-amber-400">Agent API Server Offline</p>
+              <p className="text-sm font-medium text-amber-400">
+                Agent API Server Offline
+              </p>
               <p className="text-xs text-amber-400/80">
-                Start the server with: <code className="font-mono">bun run scripts/agent-api-server.ts</code>
+                Start the server with:{" "}
+                <code className="font-mono">
+                  bun run scripts/agent-api-server.ts
+                </code>
               </p>
             </div>
           </div>
@@ -253,7 +290,10 @@ export function AdminAgents() {
         {loading ? (
           <AgentsSkeleton />
         ) : filteredAgents?.length === 0 ? (
-          <EmptyState searchQuery={searchQuery} onClear={() => setSearchQuery("")} />
+          <EmptyState
+            searchQuery={searchQuery}
+            onClear={() => setSearchQuery("")}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredAgents?.map((agent) => (
@@ -374,7 +414,14 @@ interface AgentCardProps {
   onDelete: () => void;
 }
 
-function AgentCard({ agent, onEdit, onIdentity, onSoul, onSkills, onDelete }: AgentCardProps) {
+function AgentCard({
+  agent,
+  onEdit,
+  onIdentity,
+  onSoul,
+  onSkills,
+  onDelete,
+}: AgentCardProps) {
   const statusConfig = STATUS_CONFIG[agent.status] || STATUS_CONFIG.offline;
   const levelConfig = LEVEL_CONFIG[agent.level] || LEVEL_CONFIG.specialist;
 
@@ -390,21 +437,32 @@ function AgentCard({ agent, onEdit, onIdentity, onSoul, onSkills, onDelete }: Ag
             <div
               className={cn(
                 "absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-base-900",
-                statusConfig.dot
+                statusConfig.dot,
               )}
             />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-base-100 truncate">{agent.name}</h3>
-              <span className={cn("px-1.5 py-0.5 text-[10px] font-medium rounded", levelConfig.className)}>
+              <h3 className="text-sm font-semibold text-base-100 truncate">
+                {agent.name}
+              </h3>
+              <span
+                className={cn(
+                  "px-1.5 py-0.5 text-[10px] font-medium rounded",
+                  levelConfig.className,
+                )}
+              >
                 {levelConfig.label}
               </span>
             </div>
             <p className="text-xs text-base-500 truncate">{agent.role}</p>
             <div className="flex items-center gap-1.5 mt-1">
-              <span className={cn("w-1.5 h-1.5 rounded-full", statusConfig.dot)} />
-              <span className={cn("text-[11px] font-medium", statusConfig.color)}>
+              <span
+                className={cn("w-1.5 h-1.5 rounded-full", statusConfig.dot)}
+              />
+              <span
+                className={cn("text-[11px] font-medium", statusConfig.color)}
+              >
                 {statusConfig.label}
               </span>
             </div>
@@ -423,7 +481,9 @@ function AgentCard({ agent, onEdit, onIdentity, onSoul, onSkills, onDelete }: Ag
               </span>
             ))}
             {agent.specialties.length > 3 && (
-              <span className="text-[10px] text-base-500">+{agent.specialties.length - 3}</span>
+              <span className="text-[10px] text-base-500">
+                +{agent.specialties.length - 3}
+              </span>
             )}
           </div>
         )}
@@ -476,7 +536,15 @@ function AgentCard({ agent, onEdit, onIdentity, onSoul, onSkills, onDelete }: Ag
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
+function StatCard({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
   return (
     <div className="bg-base-900 rounded-xl border border-base-800 p-4 text-center">
       <div className={cn("text-2xl font-bold", color)}>{value}</div>
@@ -485,7 +553,13 @@ function StatCard({ label, value, color }: { label: string; value: number; color
   );
 }
 
-function EmptyState({ searchQuery, onClear }: { searchQuery: string; onClear: () => void }) {
+function EmptyState({
+  searchQuery,
+  onClear,
+}: {
+  searchQuery: string;
+  onClear: () => void;
+}) {
   return (
     <div className="bg-base-900 rounded-xl border border-base-800 p-12">
       <div className="flex flex-col items-center justify-center text-center">

@@ -1,6 +1,6 @@
 /**
  * Admin Config Page - TimeFlow-inspired settings page
- * 
+ *
  * Features:
  * - Grouped settings sections
  * - Toggle switches
@@ -8,8 +8,17 @@
  * - Save button with loading state
  */
 
-import { useState, useEffect } from "react";
-import { Settings, Save, RefreshCw, Clock, Shield, Bell, Archive, Check } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import {
+  Settings,
+  Save,
+  RefreshCw,
+  Clock,
+  Shield,
+  Bell,
+  Archive,
+  Check,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
 import { supabase } from "../../lib/supabase";
@@ -35,19 +44,7 @@ export function AdminConfig() {
   const [heartbeatTimeout, setHeartbeatTimeout] = useState("20");
 
   // Load configs
-  useEffect(() => {
-    loadConfigs();
-  }, []);
-
-  // Clear save success after 3 seconds
-  useEffect(() => {
-    if (saveSuccess) {
-      const timer = setTimeout(() => setSaveSuccess(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [saveSuccess]);
-
-  const loadConfigs = async () => {
+  const loadConfigs = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -64,10 +61,14 @@ export function AdminConfig() {
       const archiveDays = configData.find((c) => c.key === "task_archive_days");
       if (archiveDays) setTaskArchiveDays(archiveDays.value);
 
-      const notifications = configData.find((c) => c.key === "enable_notifications");
+      const notifications = configData.find(
+        (c) => c.key === "enable_notifications",
+      );
       if (notifications) setEnableNotifications(notifications.value === "true");
 
-      const timeout = configData.find((c) => c.key === "heartbeat_timeout_minutes");
+      const timeout = configData.find(
+        (c) => c.key === "heartbeat_timeout_minutes",
+      );
       if (timeout) setHeartbeatTimeout(timeout.value);
     } catch (error) {
       console.error("Failed to load configs:", error);
@@ -75,22 +76,47 @@ export function AdminConfig() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadConfigs();
+  }, [loadConfigs]);
+
+  // Clear save success after 3 seconds
+  useEffect(() => {
+    if (saveSuccess) {
+      const timer = setTimeout(() => setSaveSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [saveSuccess]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       // Upsert configs
       const updates = [
-        { key: "task_archive_days", value: taskArchiveDays, description: "Days until completed tasks are auto-archived" },
-        { key: "enable_notifications", value: String(enableNotifications), description: "Enable system notifications" },
-        { key: "heartbeat_timeout_minutes", value: heartbeatTimeout, description: "Minutes until agent is marked offline" },
+        {
+          key: "task_archive_days",
+          value: taskArchiveDays,
+          description: "Days until completed tasks are auto-archived",
+        },
+        {
+          key: "enable_notifications",
+          value: String(enableNotifications),
+          description: "Enable system notifications",
+        },
+        {
+          key: "heartbeat_timeout_minutes",
+          value: heartbeatTimeout,
+          description: "Minutes until agent is marked offline",
+        },
       ];
 
       for (const config of updates) {
-        const { error } = await (supabase
-          .from("config") as any)
-          .upsert(config, { onConflict: "key" });
+        const { error } = await (supabase.from("config") as any).upsert(
+          config,
+          { onConflict: "key" },
+        );
 
         if (error) throw error;
       }
@@ -144,7 +170,9 @@ export function AdminConfig() {
             <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0">
               <Check className="w-3 h-3 text-white" />
             </div>
-            <p className="text-sm font-medium text-emerald-400">Settings saved successfully</p>
+            <p className="text-sm font-medium text-emerald-400">
+              Settings saved successfully
+            </p>
           </div>
         )}
 
@@ -156,7 +184,9 @@ export function AdminConfig() {
             <div className="bg-base-900 rounded-xl border border-base-800 p-6">
               <div className="flex items-center gap-2 mb-6">
                 <Archive className="w-5 h-5 text-accent-500" />
-                <h2 className="text-lg font-semibold text-base-100">Task Settings</h2>
+                <h2 className="text-lg font-semibold text-base-100">
+                  Task Settings
+                </h2>
               </div>
 
               <div className="space-y-6">
@@ -183,7 +213,9 @@ export function AdminConfig() {
             <div className="bg-base-900 rounded-xl border border-base-800 p-6">
               <div className="flex items-center gap-2 mb-6">
                 <Clock className="w-5 h-5 text-accent-500" />
-                <h2 className="text-lg font-semibold text-base-100">Agent Settings</h2>
+                <h2 className="text-lg font-semibold text-base-100">
+                  Agent Settings
+                </h2>
               </div>
 
               <div className="space-y-6">
@@ -210,7 +242,9 @@ export function AdminConfig() {
             <div className="bg-base-900 rounded-xl border border-base-800 p-6">
               <div className="flex items-center gap-2 mb-6">
                 <Bell className="w-5 h-5 text-accent-500" />
-                <h2 className="text-lg font-semibold text-base-100">Notifications</h2>
+                <h2 className="text-lg font-semibold text-base-100">
+                  Notifications
+                </h2>
               </div>
 
               <div className="space-y-4">
@@ -231,24 +265,41 @@ export function AdminConfig() {
               <div className="bg-base-900 rounded-xl border border-base-800 p-6">
                 <div className="flex items-center gap-2 mb-6">
                   <Shield className="w-5 h-5 text-accent-500" />
-                  <h2 className="text-lg font-semibold text-base-100">All Configuration Values</h2>
+                  <h2 className="text-lg font-semibold text-base-100">
+                    All Configuration Values
+                  </h2>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-base-800">
-                        <th className="text-left py-3 px-4 font-medium text-base-400">Key</th>
-                        <th className="text-left py-3 px-4 font-medium text-base-400">Value</th>
-                        <th className="text-left py-3 px-4 font-medium text-base-400">Description</th>
+                        <th className="text-left py-3 px-4 font-medium text-base-400">
+                          Key
+                        </th>
+                        <th className="text-left py-3 px-4 font-medium text-base-400">
+                          Value
+                        </th>
+                        <th className="text-left py-3 px-4 font-medium text-base-400">
+                          Description
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {configs.map((config) => (
-                        <tr key={config.key} className="border-b border-base-800/50">
-                          <td className="py-3 px-4 font-mono text-base-200">{config.key}</td>
-                          <td className="py-3 px-4 text-base-300">{config.value}</td>
-                          <td className="py-3 px-4 text-base-500">{config.description || "—"}</td>
+                        <tr
+                          key={config.key}
+                          className="border-b border-base-800/50"
+                        >
+                          <td className="py-3 px-4 font-mono text-base-200">
+                            {config.key}
+                          </td>
+                          <td className="py-3 px-4 text-base-300">
+                            {config.value}
+                          </td>
+                          <td className="py-3 px-4 text-base-500">
+                            {config.description || "—"}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -276,8 +327,12 @@ interface FormFieldProps {
 function FormField({ label, description, children }: FormFieldProps) {
   return (
     <div>
-      <label className="block text-sm font-medium text-base-200 mb-1.5">{label}</label>
-      {description && <p className="text-xs text-base-500 mb-2">{description}</p>}
+      <label className="block text-sm font-medium text-base-200 mb-1.5">
+        {label}
+      </label>
+      {description && (
+        <p className="text-xs text-base-500 mb-2">{description}</p>
+      )}
       {children}
     </div>
   );
@@ -290,12 +345,19 @@ interface ToggleFieldProps {
   onChange: (checked: boolean) => void;
 }
 
-function ToggleField({ label, description, checked, onChange }: ToggleFieldProps) {
+function ToggleField({
+  label,
+  description,
+  checked,
+  onChange,
+}: ToggleFieldProps) {
   return (
     <div className="flex items-center justify-between p-4 bg-base-800/50 rounded-lg border border-base-700">
       <div>
         <p className="text-sm font-medium text-base-200">{label}</p>
-        {description && <p className="text-xs text-base-500 mt-0.5">{description}</p>}
+        {description && (
+          <p className="text-xs text-base-500 mt-0.5">{description}</p>
+        )}
       </div>
       <button
         type="button"
@@ -304,13 +366,13 @@ function ToggleField({ label, description, checked, onChange }: ToggleFieldProps
         onClick={() => onChange(!checked)}
         className={cn(
           "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/50",
-          checked ? "bg-accent-500" : "bg-base-600"
+          checked ? "bg-accent-500" : "bg-base-600",
         )}
       >
         <span
           className={cn(
             "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
-            checked ? "translate-x-6" : "translate-x-1"
+            checked ? "translate-x-6" : "translate-x-1",
           )}
         />
       </button>
@@ -322,7 +384,10 @@ function ConfigSkeleton() {
   return (
     <div className="space-y-6">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="bg-base-900 rounded-xl border border-base-800 p-6">
+        <div
+          key={i}
+          className="bg-base-900 rounded-xl border border-base-800 p-6"
+        >
           <div className="h-6 w-48 bg-base-800 rounded animate-pulse mb-6" />
           <div className="space-y-4">
             <div className="h-4 w-32 bg-base-800 rounded animate-pulse" />

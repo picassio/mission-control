@@ -15,7 +15,12 @@ async function main() {
 
   const state = await page.evaluate(() => {
     const raw = localStorage.getItem("auth-storage");
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
   });
 
   console.log("Auth state in localStorage:");

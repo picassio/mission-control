@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+/* eslint-disable max-lines */
 /**
  * Agent API Server
  *
@@ -18,7 +19,7 @@
  *   GET  /api/skills/sync       - Sync skill catalog from OpenClaw to DB
  *   POST /api/skills/assign     - Push agent skill assignments to OpenClaw
  *   GET  /health                - Health check
- * 
+ *
  * Auto-sync behavior:
  *   - Creating an agent auto-syncs its skills to OpenClaw
  *   - Updating an agent's skills auto-syncs to OpenClaw
@@ -36,7 +37,8 @@ const execAsync = promisify(exec);
 const PORT = parseInt(process.env.AGENT_API_PORT || "3002");
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const OPENCLAW_CONFIG = path.join(
   process.env.HOME || "~",
   ".openclaw",
@@ -55,7 +57,7 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // Create a client for verifying user JWTs
-const supabaseAuth = SUPABASE_ANON_KEY 
+const supabaseAuth = SUPABASE_ANON_KEY
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
@@ -70,7 +72,7 @@ interface AuthResult {
 
 async function verifyAuth(req: Request): Promise<AuthResult> {
   const authHeader = req.headers.get("Authorization");
-  
+
   if (!authHeader) {
     // Check for API token (for script access)
     if (API_TOKEN) {
@@ -79,30 +81,56 @@ async function verifyAuth(req: Request): Promise<AuthResult> {
         return { authenticated: true, isAdmin: true };
       }
     }
-    return { authenticated: false, isAdmin: false, error: "Missing Authorization header" };
+    return {
+      authenticated: false,
+      isAdmin: false,
+      error: "Missing Authorization header",
+    };
   }
 
   // Extract Bearer token
   const token = authHeader.replace("Bearer ", "");
   if (!token) {
-    return { authenticated: false, isAdmin: false, error: "Invalid Authorization header" };
+    return {
+      authenticated: false,
+      isAdmin: false,
+      error: "Invalid Authorization header",
+    };
   }
 
-  // Check if it's the API token
-  if (API_TOKEN && token === API_TOKEN) {
-    return { authenticated: true, isAdmin: true };
+  // Check if it's the API token (timing-safe comparison to prevent timing attacks)
+  if (API_TOKEN && token.length === API_TOKEN.length) {
+    const { timingSafeEqual } = await import("crypto");
+    try {
+      if (timingSafeEqual(Buffer.from(token), Buffer.from(API_TOKEN))) {
+        return { authenticated: true, isAdmin: true };
+      }
+    } catch {
+      // Length mismatch or other error - fall through to JWT verification
+    }
   }
 
   // Verify JWT with Supabase
   if (!supabaseAuth) {
-    return { authenticated: false, isAdmin: false, error: "Auth not configured" };
+    return {
+      authenticated: false,
+      isAdmin: false,
+      error: "Auth not configured",
+    };
   }
 
   try {
-    const { data: { user }, error } = await supabaseAuth.auth.getUser(token);
-    
+    const {
+      data: { user },
+      error,
+    } = await supabaseAuth.auth.getUser(token);
+
     if (error || !user) {
-      return { authenticated: false, isAdmin: false, error: error?.message || "Invalid token" };
+      return {
+        authenticated: false,
+        isAdmin: false,
+        error: error?.message || "Invalid token",
+      };
     }
 
     // Check if user is admin in our users table
@@ -114,13 +142,17 @@ async function verifyAuth(req: Request): Promise<AuthResult> {
 
     const isAdmin = dbUser?.role === "admin";
 
-    return { 
-      authenticated: true, 
+    return {
+      authenticated: true,
       isAdmin,
       userId: user.id,
     };
   } catch (err) {
-    return { authenticated: false, isAdmin: false, error: (err as Error).message };
+    return {
+      authenticated: false,
+      isAdmin: false,
+      error: (err as Error).message,
+    };
   }
 }
 
@@ -204,7 +236,7 @@ function writeOpenClawConfig(config: OpenClawConfig): void {
 
 /**
  * Create workspace with all OpenClaw bootstrap files.
- * 
+ *
  * OpenClaw loads these at session start:
  * - AGENTS.md - Operating instructions (symlink to shared)
  * - SOUL.md - Persona/role (generated or provided)
@@ -215,10 +247,14 @@ function writeOpenClawConfig(config: OpenClawConfig): void {
  * - MEMORY.md - Long-term memory (symlink to shared)
  * - memory/ - Daily logs directory
  */
-function createWorkspace(agentName: string, soul?: string, options?: {
-  role?: string;
-  emoji?: string;
-}): string {
+function createWorkspace(
+  agentName: string,
+  soul?: string,
+  options?: {
+    role?: string;
+    emoji?: string;
+  },
+): string {
   const workspacePath = path.join(AGENTS_DIR, agentName.toLowerCase());
   const agentId = agentName.toLowerCase();
 
@@ -347,21 +383,28 @@ function updateSoulFile(agentName: string, soul: string): void {
   }
 }
 
-function updateIdentityFile(agentName: string, options: {
-  name: string;
-  role: string;
-  emoji: string;
-  creature?: string;
-  vibe?: string;
-}): void {
-  const identityPath = path.join(AGENTS_DIR, agentName.toLowerCase(), "IDENTITY.md");
+function updateIdentityFile(
+  agentName: string,
+  options: {
+    name: string;
+    role: string;
+    emoji: string;
+    creature?: string;
+    vibe?: string;
+  },
+): void {
+  const identityPath = path.join(
+    AGENTS_DIR,
+    agentName.toLowerCase(),
+    "IDENTITY.md",
+  );
   if (!fs.existsSync(path.dirname(identityPath))) {
     return;
   }
-  
+
   const creature = options.creature || "AI Agent";
   const vibe = options.vibe || "Professional and efficient";
-  
+
   const content = `# IDENTITY.md - ${options.name}
 
 - **Name:** ${options.name}
@@ -374,7 +417,7 @@ function updateIdentityFile(agentName: string, options: {
 
 I am ${options.name}, ${creature.toLowerCase().startsWith("a") ? "an" : "a"} ${creature.toLowerCase()} in the Mission Control system. ${vibe}.
 `;
-  
+
   fs.writeFileSync(identityPath, content);
 }
 
@@ -479,16 +522,22 @@ interface CronJob {
  */
 async function getCronJobs(): Promise<CronJob[]> {
   try {
-    const { stdout } = await execAsync("openclaw cron list --json", { timeout: 10000 });
+    const { stdout } = await execAsync("openclaw cron list --json", {
+      timeout: 10000,
+    });
     return JSON.parse(stdout);
   } catch {
     // Fallback: parse table output
     try {
-      const { stdout } = await execAsync("openclaw cron list", { timeout: 10000 });
+      const { stdout } = await execAsync("openclaw cron list", {
+        timeout: 10000,
+      });
       const jobs: CronJob[] = [];
       const lines = stdout.split("\n").slice(1); // Skip header
       for (const line of lines) {
-        const match = line.match(/^(\S+)\s+(\S+-heartbeat)\s+(?:cron|every)\s+(.+?)\s+/);
+        const match = line.match(
+          /^(\S+)\s+(\S+-heartbeat)\s+(?:cron|every)\s+(.+?)\s+/,
+        );
         if (match) {
           const agentMatch = match[2].match(/^(\w+)-heartbeat$/);
           if (agentMatch) {
@@ -512,29 +561,35 @@ async function getCronJobs(): Promise<CronJob[]> {
 /**
  * Calculate staggered cron expression for an agent.
  * Agents are spread evenly across the interval to avoid queue backup.
- * 
+ *
  * @param agentIndex - Position of this agent (0-based)
  * @param totalAgents - Total number of agents
  * @param intervalMinutes - Heartbeat interval in minutes (e.g., 30)
  * @returns Cron expression like "3,33 * * * *"
  */
-function calculateStaggeredCron(agentIndex: number, totalAgents: number, intervalMinutes: number): string {
+function calculateStaggeredCron(
+  agentIndex: number,
+  totalAgents: number,
+  intervalMinutes: number,
+): string {
   // Spread agents evenly across the interval
   // With 10 agents and 30 min interval, each agent is offset by 3 minutes
-  const offsetMinutes = Math.floor((intervalMinutes / totalAgents) * agentIndex);
-  
+  const offsetMinutes = Math.floor(
+    (intervalMinutes / totalAgents) * agentIndex,
+  );
+
   // Create minute values for each occurrence in an hour
   const occurrencesPerHour = Math.floor(60 / intervalMinutes);
   const minutes: number[] = [];
-  
+
   for (let i = 0; i < occurrencesPerHour; i++) {
-    const minute = (offsetMinutes + (i * intervalMinutes)) % 60;
+    const minute = (offsetMinutes + i * intervalMinutes) % 60;
     minutes.push(minute);
   }
-  
+
   // Sort and dedupe
   const uniqueMinutes = [...new Set(minutes)].sort((a, b) => a - b);
-  
+
   return `${uniqueMinutes.join(",")} * * * *`;
 }
 
@@ -543,37 +598,49 @@ function calculateStaggeredCron(agentIndex: number, totalAgents: number, interva
  * Creates or updates the cron job based on DB settings.
  */
 async function syncAgentHeartbeat(
-  agentName: string, 
+  agentName: string,
   intervalSeconds: number,
-  cronOffset?: number
-): Promise<{ success: boolean; cronId?: string; schedule?: string; error?: string }> {
+  cronOffset?: number,
+): Promise<{
+  success: boolean;
+  cronId?: string;
+  schedule?: string;
+  error?: string;
+}> {
   const agentId = agentName.toLowerCase();
   const jobName = `${agentId}-heartbeat`;
   const intervalMinutes = Math.max(15, Math.round(intervalSeconds / 60)); // Min 15 min
-  
+
   try {
     // Get existing cron jobs
     const jobs = await getCronJobs();
-    const existingJob = jobs.find(j => j.name === jobName || j.agentId === agentId);
-    
+    const existingJob = jobs.find(
+      (j) => j.name === jobName || j.agentId === agentId,
+    );
+
     // Get all agents to calculate stagger
     const { data: agents } = await supabase
       .from("agents")
       .select("name, heartbeat_interval, heartbeat_cron_offset")
       .order("created_at");
-    
+
     const totalAgents = agents?.length || 1;
-    const agentIndex = agents?.findIndex(a => a.name.toLowerCase() === agentId) ?? 0;
-    
+    const agentIndex =
+      agents?.findIndex((a) => a.name.toLowerCase() === agentId) ?? 0;
+
     // Use provided offset or calculate based on position
     const effectiveOffset = cronOffset ?? agentIndex;
-    const cronExpr = calculateStaggeredCron(effectiveOffset, totalAgents, intervalMinutes);
-    
+    const cronExpr = calculateStaggeredCron(
+      effectiveOffset,
+      totalAgents,
+      intervalMinutes,
+    );
+
     if (existingJob) {
       // Update existing job
       const { stdout } = await execAsync(
         `openclaw cron edit ${existingJob.id} --cron "${cronExpr}"`,
-        { timeout: 10000 }
+        { timeout: 10000 },
       );
       console.log(`📅 Updated heartbeat for ${agentId}: ${cronExpr}`);
       return { success: true, cronId: existingJob.id, schedule: cronExpr };
@@ -581,7 +648,7 @@ async function syncAgentHeartbeat(
       // Create new job
       const { stdout } = await execAsync(
         `openclaw cron add --name "${jobName}" --agent ${agentId} --cron "${cronExpr}" --message "Check Mission Control: mc tasks --mine --agent ${agentId}. Work on assigned tasks or reply HEARTBEAT_OK." --session isolated`,
-        { timeout: 10000 }
+        { timeout: 10000 },
       );
       // Try to extract the job ID from output
       const idMatch = stdout.match(/"id":\s*"([^"]+)"/);
@@ -602,18 +669,21 @@ async function syncAgentHeartbeat(
 async function deleteAgentHeartbeat(agentName: string): Promise<boolean> {
   const agentId = agentName.toLowerCase();
   const jobName = `${agentId}-heartbeat`;
-  
+
   try {
     const jobs = await getCronJobs();
-    const job = jobs.find(j => j.name === jobName || j.agentId === agentId);
-    
+    const job = jobs.find((j) => j.name === jobName || j.agentId === agentId);
+
     if (job) {
       await execAsync(`openclaw cron rm ${job.id}`, { timeout: 10000 });
       console.log(`🗑️ Deleted heartbeat for ${agentId}`);
     }
     return true;
   } catch (err) {
-    console.error(`❌ Failed to delete heartbeat for ${agentId}:`, (err as Error).message);
+    console.error(
+      `❌ Failed to delete heartbeat for ${agentId}:`,
+      (err as Error).message,
+    );
     return false;
   }
 }
@@ -622,33 +692,39 @@ async function deleteAgentHeartbeat(agentName: string): Promise<boolean> {
  * Recalculate all agent heartbeat schedules to maintain even staggering.
  * Call this when agents are added/removed.
  */
-async function rebalanceAllHeartbeats(): Promise<{ success: boolean; updated: number; errors: string[] }> {
+async function rebalanceAllHeartbeats(): Promise<{
+  success: boolean;
+  updated: number;
+  errors: string[];
+}> {
   const errors: string[] = [];
   let updated = 0;
-  
+
   try {
     const { data: agents } = await supabase
       .from("agents")
       .select("name, heartbeat_interval, heartbeat_cron_offset")
       .order("created_at");
-    
+
     if (!agents || agents.length === 0) {
       return { success: true, updated: 0, errors: [] };
     }
-    
+
     // Use most common interval or default to 30 min
-    const intervals = agents.map(a => a.heartbeat_interval || 1800);
-    const commonInterval = Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length);
+    const intervals = agents.map((a) => a.heartbeat_interval || 1800);
+    const commonInterval = Math.round(
+      intervals.reduce((a, b) => a + b, 0) / intervals.length,
+    );
     const intervalMinutes = Math.max(15, Math.round(commonInterval / 60));
-    
+
     for (let i = 0; i < agents.length; i++) {
       const agent = agents[i];
       const result = await syncAgentHeartbeat(
         agent.name,
         agent.heartbeat_interval || 1800,
-        i // Use index for staggering
+        i, // Use index for staggering
       );
-      
+
       if (result.success) {
         updated++;
         // Update offset in DB
@@ -660,7 +736,7 @@ async function rebalanceAllHeartbeats(): Promise<{ success: boolean; updated: nu
         errors.push(`${agent.name}: ${result.error}`);
       }
     }
-    
+
     return { success: errors.length === 0, updated, errors };
   } catch (err) {
     return { success: false, updated, errors: [(err as Error).message] };
@@ -807,8 +883,16 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
     }
 
     // Update IDENTITY.md if identity-related fields changed
-    if (body.metadata !== undefined || body.name !== undefined || body.role !== undefined || body.avatar_emoji !== undefined) {
-      const metadata = (body.metadata || agent.metadata) as { creature?: string; vibe?: string } | null;
+    if (
+      body.metadata !== undefined ||
+      body.name !== undefined ||
+      body.role !== undefined ||
+      body.avatar_emoji !== undefined
+    ) {
+      const metadata = (body.metadata || agent.metadata) as {
+        creature?: string;
+        vibe?: string;
+      } | null;
       updateIdentityFile(current.name, {
         name: body.name || agent.name,
         role: body.role || agent.role,
@@ -856,20 +940,31 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
     // Sync skills to OpenClaw if skills changed
     let skillsSynced = false;
     if (body.skills !== undefined) {
-      const skillsSync = await syncAgentSkillsToOpenClaw(body.name || current.name);
+      const skillsSync = await syncAgentSkillsToOpenClaw(
+        body.name || current.name,
+      );
       skillsSynced = skillsSync.success;
-      console.log(`🔄 Skills sync for ${body.name || current.name}:`, skillsSync);
+      console.log(
+        `🔄 Skills sync for ${body.name || current.name}:`,
+        skillsSync,
+      );
     }
 
     // Sync heartbeat if interval changed or name changed
     let heartbeatSynced = false;
-    if (body.heartbeat_interval !== undefined || (body.name && body.name !== current.name)) {
+    if (
+      body.heartbeat_interval !== undefined ||
+      (body.name && body.name !== current.name)
+    ) {
       const heartbeatSync = await syncAgentHeartbeat(
         body.name || current.name,
-        body.heartbeat_interval || current.heartbeat_interval || 1800
+        body.heartbeat_interval || current.heartbeat_interval || 1800,
       );
       heartbeatSynced = heartbeatSync.success;
-      console.log(`📅 Heartbeat sync for ${body.name || current.name}:`, heartbeatSync);
+      console.log(
+        `📅 Heartbeat sync for ${body.name || current.name}:`,
+        heartbeatSync,
+      );
     }
 
     const reloaded = await reloadGateway();
@@ -1098,14 +1193,22 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
 }> {
   try {
     // Get agents from DB
-    let query = supabase.from("agents").select("id, name, skills, role").order("name");
+    let query = supabase
+      .from("agents")
+      .select("id, name, skills, role")
+      .order("name");
     if (agentName) {
       query = query.ilike("name", agentName);
     }
     const { data: dbAgents, error: agentsError } = await query;
 
     if (agentsError) {
-      return { success: false, updated: 0, soulGenerated: 0, error: agentsError.message };
+      return {
+        success: false,
+        updated: 0,
+        soulGenerated: 0,
+        error: agentsError.message,
+      };
     }
 
     // Read OpenClaw config
@@ -1114,11 +1217,11 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
 
     let updated = 0;
     let soulGenerated = 0;
-    
+
     for (const dbAgent of dbAgents || []) {
       const agentId = dbAgent.name.toLowerCase();
       const ocAgentIndex = openclawAgents.findIndex(
-        (a) => a.id.toLowerCase() === agentId
+        (a) => a.id.toLowerCase() === agentId,
       );
 
       if (ocAgentIndex === -1) {
@@ -1134,20 +1237,30 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
 
       // Update OpenClaw config if changed
       const oldTools = openclawAgents[ocAgentIndex].tools;
-      const hasToolsChanged = JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
+      const hasToolsChanged =
+        JSON.stringify(oldTools) !== JSON.stringify(toolsConfig);
       if (hasToolsChanged) {
         openclawAgents[ocAgentIndex].tools = toolsConfig;
         updated++;
-        console.log(`✏️  ${dbAgent.name}: OpenClaw tools updated to allow=["*"]`);
+        console.log(
+          `✏️  ${dbAgent.name}: OpenClaw tools updated to allow=["*"]`,
+        );
       }
 
       // Generate SOUL.md with skill information
       const soulPath = path.join(AGENTS_DIR, agentId, "SOUL.md");
       if (fs.existsSync(path.dirname(soulPath))) {
-        const soulContent = generateSoulContent(dbAgent.name, agentId, dbSkills, dbAgent.role);
+        const soulContent = generateSoulContent(
+          dbAgent.name,
+          agentId,
+          dbSkills,
+          dbAgent.role,
+        );
         fs.writeFileSync(soulPath, soulContent);
         soulGenerated++;
-        console.log(`📝 ${dbAgent.name}: SOUL.md regenerated with ${dbSkills.length} skills`);
+        console.log(
+          `📝 ${dbAgent.name}: SOUL.md regenerated with ${dbSkills.length} skills`,
+        );
       }
     }
 
@@ -1156,94 +1269,131 @@ async function syncAgentSkillsToOpenClaw(agentName?: string): Promise<{
       config.agents = config.agents || {};
       config.agents.list = openclawAgents;
       writeOpenClawConfig(config);
-      
+
       // Reload gateway
       await reloadGateway();
     }
 
     return { success: true, updated, soulGenerated };
   } catch (err) {
-    return { success: false, updated: 0, soulGenerated: 0, error: (err as Error).message };
+    return {
+      success: false,
+      updated: 0,
+      soulGenerated: 0,
+      error: (err as Error).message,
+    };
   }
 }
 
 // Skill descriptions for SOUL.md generation
 const SKILL_INFO: Record<string, { emoji: string; description: string }> = {
-  "mission-control": { emoji: "🎯", description: "Task management and agent collaboration" },
-  "github": { emoji: "🐙", description: "Code review, PRs, and repository management" },
-  "session-logs": { emoji: "📜", description: "Search and analyze conversation logs" },
-  "coding-agent": { emoji: "🧩", description: "Complex development and coding tasks" },
-  "tmux": { emoji: "🧵", description: "Terminal session management" },
-  "weather": { emoji: "🌤️", description: "Weather information" },
-  "gemini": { emoji: "♊️", description: "Google Gemini AI integration" },
+  "mission-control": {
+    emoji: "🎯",
+    description: "Task management and agent collaboration",
+  },
+  github: {
+    emoji: "🐙",
+    description: "Code review, PRs, and repository management",
+  },
+  "session-logs": {
+    emoji: "📜",
+    description: "Search and analyze conversation logs",
+  },
+  "coding-agent": {
+    emoji: "🧩",
+    description: "Complex development and coding tasks",
+  },
+  tmux: { emoji: "🧵", description: "Terminal session management" },
+  weather: { emoji: "🌤️", description: "Weather information" },
+  gemini: { emoji: "♊️", description: "Google Gemini AI integration" },
   "web-search": { emoji: "🔍", description: "Web search capabilities" },
 };
 
 // Agent role templates
-const AGENT_ROLES: Record<string, { title: string; focus: string; style: string }> = {
+const AGENT_ROLES: Record<
+  string,
+  { title: string; focus: string; style: string }
+> = {
   jarvis: {
     title: "Squad Lead",
     focus: "coordination and delegation",
-    style: "Professional coordinator. Delegates work to specialists, tracks progress, compiles results.",
+    style:
+      "Professional coordinator. Delegates work to specialists, tracks progress, compiles results.",
   },
   fury: {
-    title: "Security Chief", 
+    title: "Security Chief",
     focus: "security, authentication, and vulnerability assessment",
-    style: "Direct and thorough. Always includes risk severity, specific vulnerabilities, and remediation steps.",
+    style:
+      "Direct and thorough. Always includes risk severity, specific vulnerabilities, and remediation steps.",
   },
   shuri: {
     title: "Tech Lead",
     focus: "architecture, performance, and technical excellence",
-    style: "Technical but accessible. Provides analysis methodology, findings with evidence, and prioritized recommendations.",
+    style:
+      "Technical but accessible. Provides analysis methodology, findings with evidence, and prioritized recommendations.",
   },
   vision: {
     title: "Data Analyst",
     focus: "data analysis, metrics, and research",
-    style: "Analytical and data-driven. Presents findings with charts, statistics, and actionable insights.",
+    style:
+      "Analytical and data-driven. Presents findings with charts, statistics, and actionable insights.",
   },
   friday: {
     title: "General Assistant",
     focus: "quick tasks and general research",
-    style: "Helpful and efficient. Gets things done quickly without overcomplicating.",
+    style:
+      "Helpful and efficient. Gets things done quickly without overcomplicating.",
   },
   wong: {
     title: "Knowledge Keeper",
     focus: "documentation and knowledge management",
-    style: "Organized and thorough. Maintains clear documentation and ensures knowledge is accessible.",
+    style:
+      "Organized and thorough. Maintains clear documentation and ensures knowledge is accessible.",
   },
   wanda: {
     title: "Reality Shaper",
     focus: "integrations, migrations, and complex transformations",
-    style: "Creative problem solver. Handles complex changes that span multiple systems.",
+    style:
+      "Creative problem solver. Handles complex changes that span multiple systems.",
   },
   quill: {
     title: "Communications Lead",
     focus: "documentation, writing, and communication",
-    style: "Clear and engaging writer. Creates compelling content and clear documentation.",
+    style:
+      "Clear and engaging writer. Creates compelling content and clear documentation.",
   },
   loki: {
     title: "Creative Director",
     focus: "design, UX, and creative solutions",
-    style: "Creative and innovative. Thinks outside the box and proposes novel solutions.",
+    style:
+      "Creative and innovative. Thinks outside the box and proposes novel solutions.",
   },
   pepper: {
     title: "Operations Manager",
     focus: "scheduling, operations, and coordination",
-    style: "Organized and efficient. Keeps things running smoothly and on schedule.",
+    style:
+      "Organized and efficient. Keeps things running smoothly and on schedule.",
   },
 };
 
-function generateSoulContent(name: string, agentId: string, skills: string[], role: string | null): string {
+function generateSoulContent(
+  name: string,
+  agentId: string,
+  skills: string[],
+  role: string | null,
+): string {
   const roleInfo = AGENT_ROLES[agentId] || {
     title: role || "Agent",
     focus: "completing assigned tasks",
     style: "Professional and efficient.",
   };
 
-  const skillLines = skills.map(s => {
-    const info = SKILL_INFO[s] || { emoji: "📦", description: s };
-    return `- **${s}** ${info.emoji} - ${info.description}`;
-  }).join("\n");
+  const skillLines = skills
+    .map((s) => {
+      const info = SKILL_INFO[s] || { emoji: "📦", description: s };
+      return `- **${s}** ${info.emoji} - ${info.description}`;
+    })
+    .join("\n");
 
   return `# ${name} - ${roleInfo.title}
 
@@ -1293,7 +1443,7 @@ async function handleSyncAgentSkills(req: Request): Promise<Response> {
   try {
     const body = await req.json().catch(() => ({}));
     const agentName = body.agent_name as string | undefined;
-    
+
     const result = await syncAgentSkillsToOpenClaw(agentName);
     if (!result.success) {
       return Response.json({ error: result.error }, { status: 500 });
@@ -1309,30 +1459,34 @@ async function handleSyncAgentSkills(req: Request): Promise<Response> {
 async function handleGetHeartbeats(): Promise<Response> {
   try {
     const jobs = await getCronJobs();
-    
+
     // Get agent info from DB
     const { data: agents } = await supabase
       .from("agents")
       .select("name, heartbeat_interval, heartbeat_cron_offset")
       .order("name");
-    
-    const agentMap = new Map(agents?.map(a => [a.name.toLowerCase(), a]) || []);
-    
+
+    const agentMap = new Map(
+      agents?.map((a) => [a.name.toLowerCase(), a]) || [],
+    );
+
     const heartbeats = jobs
-      .filter(j => j.name?.includes("-heartbeat"))
-      .map(j => {
+      .filter((j) => j.name?.includes("-heartbeat"))
+      .map((j) => {
         const dbAgent = agentMap.get(j.agentId);
         return {
           cronId: j.id,
           agentId: j.agentId,
           agentName: dbAgent?.name || j.agentId,
           schedule: j.schedule,
-          intervalMinutes: dbAgent?.heartbeat_interval ? Math.round(dbAgent.heartbeat_interval / 60) : null,
+          intervalMinutes: dbAgent?.heartbeat_interval
+            ? Math.round(dbAgent.heartbeat_interval / 60)
+            : null,
           cronOffset: dbAgent?.heartbeat_cron_offset,
           enabled: j.enabled,
         };
       });
-    
+
     return Response.json({
       success: true,
       heartbeats,
@@ -1361,25 +1515,32 @@ async function handleSyncHeartbeat(req: Request): Promise<Response> {
     const body = await req.json();
     const agentName = body.agent_name as string;
     const intervalSeconds = body.interval_seconds as number | undefined;
-    
+
     if (!agentName) {
-      return Response.json({ error: "agent_name is required" }, { status: 400 });
+      return Response.json(
+        { error: "agent_name is required" },
+        { status: 400 },
+      );
     }
-    
+
     // Get current agent from DB
     const { data: agent } = await supabase
       .from("agents")
       .select("heartbeat_interval, heartbeat_cron_offset")
       .ilike("name", agentName)
       .single();
-    
+
     if (!agent) {
       return Response.json({ error: "Agent not found" }, { status: 404 });
     }
-    
+
     const interval = intervalSeconds || agent.heartbeat_interval || 1800;
-    const result = await syncAgentHeartbeat(agentName, interval, agent.heartbeat_cron_offset);
-    
+    const result = await syncAgentHeartbeat(
+      agentName,
+      interval,
+      agent.heartbeat_cron_offset,
+    );
+
     return Response.json(result);
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -1400,17 +1561,19 @@ async function handleGetBootstrapFile(filename: string): Promise<Response> {
   try {
     if (!ALLOWED_BOOTSTRAP_FILES.includes(filename)) {
       return Response.json(
-        { error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}` },
-        { status: 400 }
+        {
+          error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}`,
+        },
+        { status: 400 },
       );
     }
 
     const filePath = path.join(AGENTS_DIR, filename);
-    
+
     if (!fs.existsSync(filePath)) {
       return Response.json(
         { error: `File not found: ${filename}` },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -1428,12 +1591,17 @@ async function handleGetBootstrapFile(filename: string): Promise<Response> {
   }
 }
 
-async function handleUpdateBootstrapFile(filename: string, req: Request): Promise<Response> {
+async function handleUpdateBootstrapFile(
+  filename: string,
+  req: Request,
+): Promise<Response> {
   try {
     if (!ALLOWED_BOOTSTRAP_FILES.includes(filename)) {
       return Response.json(
-        { error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}` },
-        { status: 400 }
+        {
+          error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}`,
+        },
+        { status: 400 },
       );
     }
 
@@ -1520,24 +1688,27 @@ async function handleListDocuments(req: Request): Promise<Response> {
   try {
     const url = new URL(req.url);
     const filters: DocumentFilters = {
-      agent_id: url.searchParams.get('agent_id') || undefined,
-      task_id: url.searchParams.get('task_id') || undefined,
-      type: url.searchParams.get('type') || undefined,
-      search: url.searchParams.get('search') || undefined,
-      limit: parseInt(url.searchParams.get('limit') || '50'),
-      offset: parseInt(url.searchParams.get('offset') || '0'),
+      agent_id: url.searchParams.get("agent_id") || undefined,
+      task_id: url.searchParams.get("task_id") || undefined,
+      type: url.searchParams.get("type") || undefined,
+      search: url.searchParams.get("search") || undefined,
+      limit: parseInt(url.searchParams.get("limit") || "50"),
+      offset: parseInt(url.searchParams.get("offset") || "0"),
     };
 
     let query = supabase
-      .from('documents')
-      .select('*, agents:agent_id(id, name, avatar_emoji)', { count: 'exact' })
-      .order('updated_at', { ascending: false })
-      .range(filters.offset || 0, (filters.offset || 0) + (filters.limit || 50) - 1);
+      .from("documents")
+      .select("*, agents:agent_id(id, name, avatar_emoji)", { count: "exact" })
+      .order("updated_at", { ascending: false })
+      .range(
+        filters.offset || 0,
+        (filters.offset || 0) + (filters.limit || 50) - 1,
+      );
 
-    if (filters.agent_id) query = query.eq('agent_id', filters.agent_id);
-    if (filters.task_id) query = query.eq('task_id', filters.task_id);
-    if (filters.type) query = query.eq('type', filters.type);
-    if (filters.search) query = query.ilike('title', `%${filters.search}%`);
+    if (filters.agent_id) query = query.eq("agent_id", filters.agent_id);
+    if (filters.task_id) query = query.eq("task_id", filters.task_id);
+    if (filters.type) query = query.eq("type", filters.type);
+    if (filters.search) query = query.ilike("title", `%${filters.search}%`);
 
     const { data, count, error } = await query;
 
@@ -1559,13 +1730,13 @@ async function handleListDocuments(req: Request): Promise<Response> {
 async function handleGetDocument(id: string): Promise<Response> {
   try {
     const { data, error } = await supabase
-      .from('documents')
-      .select('*, agents:agent_id(id, name, avatar_emoji)')
-      .eq('id', id)
+      .from("documents")
+      .select("*, agents:agent_id(id, name, avatar_emoji)")
+      .eq("id", id)
       .single();
 
     if (error || !data) {
-      return Response.json({ error: 'Document not found' }, { status: 404 });
+      return Response.json({ error: "Document not found" }, { status: 404 });
     }
 
     return Response.json(data);
@@ -1577,29 +1748,33 @@ async function handleGetDocument(id: string): Promise<Response> {
 async function handleGetDocumentContent(id: string): Promise<Response> {
   try {
     const { data: doc, error } = await supabase
-      .from('documents')
-      .select('*, agents:agent_id(name)')
-      .eq('id', id)
+      .from("documents")
+      .select("*, agents:agent_id(name)")
+      .eq("id", id)
       .single();
 
     if (error || !doc) {
-      return Response.json({ error: 'Document not found' }, { status: 404 });
+      return Response.json({ error: "Document not found" }, { status: 404 });
     }
 
     // If file_path exists, read from workspace
     if (doc.file_path && doc.agents?.name) {
-      const filePath = path.join(AGENTS_DIR, doc.agents.name.toLowerCase(), doc.file_path);
+      const filePath = path.join(
+        AGENTS_DIR,
+        doc.agents.name.toLowerCase(),
+        doc.file_path,
+      );
       if (fs.existsSync(filePath)) {
-        const content = fs.readFileSync(filePath, 'utf-8');
+        const content = fs.readFileSync(filePath, "utf-8");
         return new Response(content, {
-          headers: { 'Content-Type': doc.mime_type || 'text/markdown' }
+          headers: { "Content-Type": doc.mime_type || "text/markdown" },
         });
       }
     }
 
     // Fallback to content column
-    return new Response(doc.content || '', {
-      headers: { 'Content-Type': 'text/markdown' }
+    return new Response(doc.content || "", {
+      headers: { "Content-Type": "text/markdown" },
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -1620,51 +1795,62 @@ async function handleRegisterDocument(req: Request): Promise<Response> {
     const body: RegisterDocumentRequest = await req.json();
 
     if (!body.title || !body.file_path || !body.agent_name) {
-      return Response.json({ error: 'title, file_path, and agent_name are required' }, { status: 400 });
+      return Response.json(
+        { error: "title, file_path, and agent_name are required" },
+        { status: 400 },
+      );
     }
 
     // Get agent ID
     const { data: agent } = await supabase
-      .from('agents')
-      .select('id')
-      .ilike('name', body.agent_name)
+      .from("agents")
+      .select("id")
+      .ilike("name", body.agent_name)
       .single();
 
     if (!agent) {
-      return Response.json({ error: 'Agent not found' }, { status: 404 });
+      return Response.json({ error: "Agent not found" }, { status: 404 });
     }
 
     // Check file exists
-    const fullPath = path.join(AGENTS_DIR, body.agent_name.toLowerCase(), body.file_path);
+    const fullPath = path.join(
+      AGENTS_DIR,
+      body.agent_name.toLowerCase(),
+      body.file_path,
+    );
     if (!fs.existsSync(fullPath)) {
-      return Response.json({ error: `File not found: ${body.file_path}` }, { status: 404 });
+      return Response.json(
+        { error: `File not found: ${body.file_path}` },
+        { status: 404 },
+      );
     }
 
     const stats = fs.statSync(fullPath);
-    const content = fs.readFileSync(fullPath, 'utf-8');
-    
+    const content = fs.readFileSync(fullPath, "utf-8");
+
     // Extract summary (first 500 chars or until first heading after intro)
-    const summary = content.length > 500 ? content.substring(0, 500) + '...' : content;
+    const summary =
+      content.length > 500 ? content.substring(0, 500) + "..." : content;
 
     // Check if already registered
     const { data: existing } = await supabase
-      .from('documents')
-      .select('id')
-      .eq('agent_id', agent.id)
-      .eq('file_path', body.file_path)
+      .from("documents")
+      .select("id")
+      .eq("agent_id", agent.id)
+      .eq("file_path", body.file_path)
       .single();
 
     if (existing) {
       // Update existing document
       const { data, error } = await supabase
-        .from('documents')
+        .from("documents")
         .update({
           title: body.title,
           file_size: stats.size,
           content: summary,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', existing.id)
+        .eq("id", existing.id)
         .select()
         .single();
 
@@ -1677,17 +1863,17 @@ async function handleRegisterDocument(req: Request): Promise<Response> {
 
     // Create new document record
     const { data, error } = await supabase
-      .from('documents')
+      .from("documents")
       .insert({
         title: body.title,
         file_path: body.file_path,
         agent_id: agent.id,
         author_id: agent.id,
         task_id: body.task_id || null,
-        type: body.type || 'deliverable',
+        type: body.type || "deliverable",
         tags: body.tags || [],
         file_size: stats.size,
-        mime_type: 'text/markdown',
+        mime_type: "text/markdown",
         content: summary,
       })
       .select()
@@ -1705,10 +1891,7 @@ async function handleRegisterDocument(req: Request): Promise<Response> {
 
 async function handleDeleteDocument(id: string): Promise<Response> {
   try {
-    const { error } = await supabase
-      .from('documents')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from("documents").delete().eq("id", id);
 
     if (error) {
       return Response.json({ error: error.message }, { status: 500 });
@@ -1724,25 +1907,28 @@ interface ScanResult {
   agent: string;
   file: string;
   title: string;
-  status: 'new' | 'existing';
+  status: "new" | "existing";
 }
 
 async function handleScanDocuments(req: Request): Promise<Response> {
   try {
     const body = await req.json().catch(() => ({}));
     const agentName = body.agent_name as string | undefined;
-    const autoRegister = body.auto_register as boolean || false;
-    
-    const scanDirs = ['deliverables', 'research', 'reports', 'workspace'];
+    const autoRegister = (body.auto_register as boolean) || false;
+
+    const scanDirs = ["deliverables", "research", "reports", "workspace"];
     const results: ScanResult[] = [];
 
     // Get agents to scan
     let agents: Array<{ id: string; name: string }> = [];
     if (agentName) {
-      const { data } = await supabase.from('agents').select('id, name').ilike('name', agentName);
+      const { data } = await supabase
+        .from("agents")
+        .select("id, name")
+        .ilike("name", agentName);
       agents = data || [];
     } else {
-      const { data } = await supabase.from('agents').select('id, name');
+      const { data } = await supabase.from("agents").select("id, name");
       agents = data || [];
     }
 
@@ -1751,55 +1937,72 @@ async function handleScanDocuments(req: Request): Promise<Response> {
         const dirPath = path.join(AGENTS_DIR, agent.name.toLowerCase(), dir);
         if (!fs.existsSync(dirPath)) continue;
 
-        const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.md'));
+        const files = fs.readdirSync(dirPath).filter((f) => f.endsWith(".md"));
         for (const file of files) {
           const filePath = `${dir}/${file}`;
-          
+
           // Check if already registered
           const { data: existing } = await supabase
-            .from('documents')
-            .select('id')
-            .eq('agent_id', agent.id)
-            .eq('file_path', filePath)
+            .from("documents")
+            .select("id")
+            .eq("agent_id", agent.id)
+            .eq("file_path", filePath)
             .single();
 
           // Generate title from filename
           const title = file
-            .replace(/\.md$/, '')
-            .replace(/[-_]/g, ' ')
-            .replace(/\b\w/g, c => c.toUpperCase());
+            .replace(/\.md$/, "")
+            .replace(/[-_]/g, " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
 
           if (!existing) {
-            results.push({ agent: agent.name, file: filePath, title, status: 'new' });
+            results.push({
+              agent: agent.name,
+              file: filePath,
+              title,
+              status: "new",
+            });
 
             // Auto-register if requested
             if (autoRegister) {
-              const fullPath = path.join(AGENTS_DIR, agent.name.toLowerCase(), filePath);
+              const fullPath = path.join(
+                AGENTS_DIR,
+                agent.name.toLowerCase(),
+                filePath,
+              );
               const stats = fs.statSync(fullPath);
-              const content = fs.readFileSync(fullPath, 'utf-8');
-              const summary = content.length > 500 ? content.substring(0, 500) + '...' : content;
+              const content = fs.readFileSync(fullPath, "utf-8");
+              const summary =
+                content.length > 500
+                  ? content.substring(0, 500) + "..."
+                  : content;
 
-              await supabase.from('documents').insert({
+              await supabase.from("documents").insert({
                 title,
                 file_path: filePath,
                 agent_id: agent.id,
                 author_id: agent.id,
-                type: dir === 'research' ? 'research' : 'deliverable',
+                type: dir === "research" ? "research" : "deliverable",
                 tags: [],
                 file_size: stats.size,
-                mime_type: 'text/markdown',
+                mime_type: "text/markdown",
                 content: summary,
               });
             }
           } else {
-            results.push({ agent: agent.name, file: filePath, title, status: 'existing' });
+            results.push({
+              agent: agent.name,
+              file: filePath,
+              title,
+              status: "existing",
+            });
           }
         }
       }
     }
 
-    const newCount = results.filter(r => r.status === 'new').length;
-    const existingCount = results.filter(r => r.status === 'existing').length;
+    const newCount = results.filter((r) => r.status === "new").length;
+    const existingCount = results.filter((r) => r.status === "existing").length;
 
     return Response.json({
       success: true,
@@ -1830,7 +2033,8 @@ const server = Bun.serve({
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Token",
+      "Access-Control-Allow-Headers":
+        "Content-Type, Authorization, X-API-Token",
     };
 
     // Handle OPTIONS (CORS preflight)
@@ -1858,7 +2062,7 @@ const server = Bun.serve({
       // Protected endpoints (require admin auth)
       const protectedPaths = [
         "/api/agents/create",
-        "/api/agents/update", 
+        "/api/agents/update",
         "/api/agents/delete",
         "/api/agents/sync",
         "/api/agents/sync-one",
@@ -1875,16 +2079,20 @@ const server = Bun.serve({
         "/api/agents/status",
         "/api/documents",
         "/api/heartbeats",
-        ...protectedPaths
+        ...protectedPaths,
       ];
-      
-      // Document and bootstrap content endpoints (match pattern)
-      const isDocumentEndpoint = url.pathname.startsWith('/api/documents');
-      const isBootstrapEndpoint = url.pathname.startsWith('/api/bootstrap');
 
-      if (authRequiredPaths.some(p => url.pathname === p) || isDocumentEndpoint || isBootstrapEndpoint) {
+      // Document and bootstrap content endpoints (match pattern)
+      const isDocumentEndpoint = url.pathname.startsWith("/api/documents");
+      const isBootstrapEndpoint = url.pathname.startsWith("/api/bootstrap");
+
+      if (
+        authRequiredPaths.some((p) => url.pathname === p) ||
+        isDocumentEndpoint ||
+        isBootstrapEndpoint
+      ) {
         const auth = await verifyAuth(req);
-        
+
         if (!auth.authenticated) {
           return respond(unauthorizedResponse(auth.error || "Unauthorized"));
         }
@@ -1895,7 +2103,9 @@ const server = Bun.serve({
           return respond(forbiddenResponse("Admin access required"));
         }
         if (isBootstrapWrite && !auth.isAdmin) {
-          return respond(forbiddenResponse("Admin access required to edit bootstrap files"));
+          return respond(
+            forbiddenResponse("Admin access required to edit bootstrap files"),
+          );
         }
       }
 
@@ -1963,7 +2173,7 @@ const server = Bun.serve({
       }
 
       // ==================== Documents Routes ====================
-      
+
       // List documents
       if (url.pathname === "/api/documents" && method === "GET") {
         return respond(await handleListDocuments(req));
@@ -1986,7 +2196,9 @@ const server = Bun.serve({
       }
 
       // Get document content (pattern: /api/documents/:id/content)
-      const docContentMatch = url.pathname.match(/^\/api\/documents\/([^/]+)\/content$/);
+      const docContentMatch = url.pathname.match(
+        /^\/api\/documents\/([^/]+)\/content$/,
+      );
       if (docContentMatch && method === "GET") {
         return respond(await handleGetDocumentContent(docContentMatch[1]));
       }
@@ -2042,20 +2254,17 @@ const SKILL_SYNC_INTERVAL_MS = parseInt(
 })();
 
 // Periodic skill sync
-setInterval(
-  async () => {
-    console.log("🔄 Periodic skills sync...");
-    const result = await syncSkillsFromOpenClaw();
-    if (result.success) {
-      console.log(
-        `✅ Skills synced: ${result.synced}/${result.total} (${result.errors} errors)`,
-      );
-    } else {
-      console.log(`⚠️  Skills sync failed: ${result.error}`);
-    }
-  },
-  SKILL_SYNC_INTERVAL_MS,
-);
+setInterval(async () => {
+  console.log("🔄 Periodic skills sync...");
+  const result = await syncSkillsFromOpenClaw();
+  if (result.success) {
+    console.log(
+      `✅ Skills synced: ${result.synced}/${result.total} (${result.errors} errors)`,
+    );
+  } else {
+    console.log(`⚠️  Skills sync failed: ${result.error}`);
+  }
+}, SKILL_SYNC_INTERVAL_MS);
 
 console.log(`
 🚀 Agent API Server running!

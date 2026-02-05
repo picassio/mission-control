@@ -14,7 +14,10 @@ import { UserMenu } from "./components/UserMenu";
 import { CreateTaskModal } from "./components/CreateTaskModal";
 import { formatClockTime, formatClockDate } from "./lib/utils";
 import { useAgents, useTasks } from "./hooks";
-import { initRealtimeSubscriptions, cleanupRealtimeSubscriptions } from "./lib/realtimeManager";
+import {
+  initRealtimeSubscriptions,
+  cleanupRealtimeSubscriptions,
+} from "./lib/realtimeManager";
 
 const CLOCK_UPDATE_INTERVAL = 1000;
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
@@ -34,8 +37,8 @@ function Dashboard() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showCreateTask, setShowCreateTask] = useState(false);
 
-  const { data: agents } = useAgents();
-  const { data: tasks } = useTasks();
+  const { data: agents, loading: _agentsLoading } = useAgents();
+  const { data: tasks, loading: _tasksLoading } = useTasks();
 
   // Initialize realtime subscriptions once at the top level
   useEffect(() => {
@@ -45,14 +48,21 @@ function Dashboard() {
 
   // Update clock every second
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), CLOCK_UPDATE_INTERVAL);
+    const timer = setInterval(
+      () => setCurrentTime(new Date()),
+      CLOCK_UPDATE_INTERVAL,
+    );
     return () => clearInterval(timer);
   }, []);
 
   const activeAgentsCount =
     agents?.filter((a) => {
       if (a.status === "active") return true;
-      if (a.last_heartbeat && Date.now() - new Date(a.last_heartbeat).getTime() < HEARTBEAT_TIMEOUT_MS) return true;
+      if (
+        a.last_heartbeat &&
+        Date.now() - new Date(a.last_heartbeat).getTime() < HEARTBEAT_TIMEOUT_MS
+      )
+        return true;
       return false;
     }).length || 0;
 
@@ -87,7 +97,7 @@ function Dashboard() {
           onClose={() => setSelectedTaskId(null)}
         />
       )}
-      
+
       {/* Create Task Modal */}
       <CreateTaskModal
         isOpen={showCreateTask}
@@ -104,17 +114,24 @@ interface HeaderProps {
   onCreateTask: () => void;
 }
 
-function Header({ activeAgentsCount, tasksInQueue, currentTime, onCreateTask }: HeaderProps) {
+function Header({
+  activeAgentsCount,
+  tasksInQueue,
+  currentTime,
+  onCreateTask,
+}: HeaderProps) {
   return (
     <header className="h-16 bg-base-900 border-b border-base-800 flex items-center justify-between px-6">
       <div className="flex items-center gap-8">
-        <h1 className="text-xl font-bold tracking-tight text-base-100">MISSION CONTROL</h1>
+        <h1 className="text-xl font-bold tracking-tight text-base-100">
+          MISSION CONTROL
+        </h1>
 
         <div className="flex items-center gap-6 text-sm">
           <StatDisplay value={activeAgentsCount} label="Agents Active" />
           <StatDisplay value={tasksInQueue} label="Tasks in Queue" />
         </div>
-        
+
         {/* Create Task Button */}
         <button
           onClick={onCreateTask}
@@ -158,7 +175,9 @@ interface ClockProps {
 function Clock({ time }: ClockProps) {
   return (
     <div className="text-right">
-      <div className="text-2xl font-light mono text-base-100">{formatClockTime(time)}</div>
+      <div className="text-2xl font-light mono text-base-100">
+        {formatClockTime(time)}
+      </div>
       <div className="text-xs text-base-500 tracking-wide">
         {formatClockDate(time)}
       </div>

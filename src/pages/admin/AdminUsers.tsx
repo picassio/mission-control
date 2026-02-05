@@ -1,6 +1,6 @@
 /**
  * Admin Users Page - TimeFlow-inspired user management
- * 
+ *
  * Features:
  * - User list with avatars
  * - Role badges
@@ -8,8 +8,16 @@
  * - Empty state
  */
 
-import { useState, useEffect } from "react";
-import { Users, Search, RefreshCw, Shield, User, Mail, Calendar } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import {
+  Users,
+  Search,
+  RefreshCw,
+  Shield,
+  User,
+  Mail,
+  Calendar,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
 import { supabase } from "../../lib/supabase";
@@ -29,11 +37,7 @@ export function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -48,14 +52,18 @@ export function AdminUsers() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
   // Filter users by search
   const filteredUsers = users.filter(
     (user) =>
       searchQuery === "" ||
       user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.name?.toLowerCase().includes(searchQuery.toLowerCase())
+      user.name?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -184,7 +192,7 @@ function RoleBadge({ role }: { role: string }) {
         "px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded",
         isAdmin
           ? "bg-amber-500/20 text-amber-400"
-          : "bg-base-700 text-base-400"
+          : "bg-base-700 text-base-400",
       )}
     >
       {role}
@@ -192,7 +200,15 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function StatCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+}) {
   return (
     <div className="bg-base-900 rounded-xl border border-base-800 p-4">
       <div className="flex items-center gap-2 text-base-400 mb-2">
@@ -204,7 +220,13 @@ function StatCard({ label, value, icon }: { label: string; value: number; icon: 
   );
 }
 
-function EmptyState({ searchQuery, onClearSearch }: { searchQuery: string; onClearSearch: () => void }) {
+function EmptyState({
+  searchQuery,
+  onClearSearch,
+}: {
+  searchQuery: string;
+  onClearSearch: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4">
       <div className="w-12 h-12 rounded-full bg-base-800 flex items-center justify-center mb-3">

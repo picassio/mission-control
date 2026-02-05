@@ -1,16 +1,16 @@
 /**
  * Document Detail Modal
- * 
+ *
  * Shows full document content with Markdown rendering.
  * Uses the base Modal component.
  */
 
-import { FileText, Calendar, User, Tag, FolderOpen, Hash, ExternalLink } from 'lucide-react';
-import { Modal } from './Modal';
-import { MarkdownViewer } from './MarkdownViewer';
-import { useDocumentContent } from '../hooks/useDocuments';
-import { cn } from '../lib/utils';
-import type { Document } from '../lib/database.types';
+import { Calendar, FolderOpen, Hash } from "lucide-react";
+import { Modal } from "./Modal";
+import { MarkdownViewer } from "./MarkdownViewer";
+import { useDocumentContent } from "../hooks/useDocuments";
+import { cn } from "../lib/utils";
+import type { Document } from "../lib/database.types";
 
 interface DocumentWithAgent extends Document {
   agents?: {
@@ -27,33 +27,64 @@ interface DocumentDetailModalProps {
 }
 
 // Type styling
-const TYPE_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-  deliverable: { label: 'Deliverable', color: 'bg-emerald-500/20 text-emerald-400', icon: '📦' },
-  research: { label: 'Research', color: 'bg-blue-500/20 text-blue-400', icon: '🔬' },
-  protocol: { label: 'Protocol', color: 'bg-purple-500/20 text-purple-400', icon: '📋' },
-  draft: { label: 'Draft', color: 'bg-amber-500/20 text-amber-400', icon: '📝' },
-  reference: { label: 'Reference', color: 'bg-gray-500/20 text-gray-400', icon: '📚' },
-  template: { label: 'Template', color: 'bg-pink-500/20 text-pink-400', icon: '📄' },
+const TYPE_CONFIG: Record<
+  string,
+  { label: string; color: string; icon: string }
+> = {
+  deliverable: {
+    label: "Deliverable",
+    color: "bg-emerald-500/20 text-emerald-400",
+    icon: "📦",
+  },
+  research: {
+    label: "Research",
+    color: "bg-blue-500/20 text-blue-400",
+    icon: "🔬",
+  },
+  protocol: {
+    label: "Protocol",
+    color: "bg-purple-500/20 text-purple-400",
+    icon: "📋",
+  },
+  draft: {
+    label: "Draft",
+    color: "bg-amber-500/20 text-amber-400",
+    icon: "📝",
+  },
+  reference: {
+    label: "Reference",
+    color: "bg-gray-500/20 text-gray-400",
+    icon: "📚",
+  },
+  template: {
+    label: "Template",
+    color: "bg-pink-500/20 text-pink-400",
+    icon: "📄",
+  },
 };
 
 function formatFileSize(bytes: number | null): string {
-  if (!bytes) return '';
+  if (!bytes) return "";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
-export function DocumentDetailModal({ document, isOpen, onClose }: DocumentDetailModalProps) {
+export function DocumentDetailModal({
+  document,
+  isOpen,
+  onClose,
+}: DocumentDetailModalProps) {
   const { data: content, isLoading, error } = useDocumentContent(document.id);
   const typeConfig = TYPE_CONFIG[document.type] || TYPE_CONFIG.deliverable;
 
@@ -73,7 +104,12 @@ export function DocumentDetailModal({ document, isOpen, onClose }: DocumentDetai
         {/* Metadata */}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {/* Type badge */}
-          <span className={cn('px-2.5 py-1 rounded-full text-xs font-medium', typeConfig.color)}>
+          <span
+            className={cn(
+              "px-2.5 py-1 rounded-full text-xs font-medium",
+              typeConfig.color,
+            )}
+          >
             {typeConfig.label}
           </span>
 
@@ -139,7 +175,7 @@ export function DocumentDetailModal({ document, isOpen, onClose }: DocumentDetai
               Failed to load document content
             </div>
           ) : (
-            <MarkdownViewer content={content || ''} />
+            <MarkdownViewer content={content || ""} />
           )}
         </div>
       </div>

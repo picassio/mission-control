@@ -41,11 +41,18 @@ const errorBuffer: ErrorEvent[] = [];
 const FLUSH_INTERVAL = 30000; // 30 seconds
 const MAX_BUFFER_SIZE = 100;
 
+// Track cleanup resources
+let flushInterval: ReturnType<typeof setInterval> | null = null;
+let errorHandler: ((event: globalThis.ErrorEvent) => void) | null = null;
+let rejectionHandler: ((event: PromiseRejectionEvent) => void) | null = null;
+let visibilityHandler: (() => void) | null = null;
+
 /**
  * Initialize monitoring.
  * Call this once at app startup.
+ * Returns a cleanup function to remove listeners.
  */
-export function initMonitoring(): void {
+export function initMonitoring(): (() => void) | void {
   if (!config.enabled) {
     if (config.debug) {
       console.log("[Monitoring] Disabled");
@@ -54,10 +61,10 @@ export function initMonitoring(): void {
   }
 
   // Set up periodic flush
-  setInterval(flushMetrics, FLUSH_INTERVAL);
+  flushInterval = setInterval(flushMetrics, FLUSH_INTERVAL);
 
   // Set up error handlers
-  window.addEventListener("error", (event) => {
+  errorHandler = (event: globalThis.ErrorEvent) => {
     trackError({
       message: event.message,
       stack: event.error?.stack,
@@ -68,26 +75,52 @@ export function initMonitoring(): void {
       },
       severity: "error",
     });
-  });
+  };
+  window.addEventListener("error", errorHandler);
 
-  window.addEventListener("unhandledrejection", (event) => {
+  rejectionHandler = (event: PromiseRejectionEvent) => {
     trackError({
       message: `Unhandled Promise Rejection: ${event.reason}`,
       stack: event.reason?.stack,
       severity: "error",
     });
-  });
+  };
+  window.addEventListener("unhandledrejection", rejectionHandler);
 
   // Track page visibility changes
-  document.addEventListener("visibilitychange", () => {
+  visibilityHandler = () => {
     if (document.visibilityState === "hidden") {
       flushMetrics();
     }
-  });
+  };
+  document.addEventListener("visibilitychange", visibilityHandler);
 
   if (config.debug) {
     console.log("[Monitoring] Initialized");
   }
+
+  // Return cleanup function
+  return () => {
+    if (flushInterval) {
+      clearInterval(flushInterval);
+      flushInterval = null;
+    }
+    if (errorHandler) {
+      window.removeEventListener("error", errorHandler);
+      errorHandler = null;
+    }
+    if (rejectionHandler) {
+      window.removeEventListener("unhandledrejection", rejectionHandler);
+      rejectionHandler = null;
+    }
+    if (visibilityHandler) {
+      document.removeEventListener("visibilitychange", visibilityHandler);
+      visibilityHandler = null;
+    }
+    if (config.debug) {
+      console.log("[Monitoring] Cleaned up");
+    }
+  };
 }
 
 /**
@@ -97,7 +130,7 @@ export function trackMetric(
   name: string,
   value: number,
   unit: PerformanceMetric["unit"] = "ms",
-  tags?: Record<string, string>
+  tags?: Record<string, string>,
 ): void {
   if (!config.enabled) return;
 
@@ -189,9 +222,7 @@ export function endTiming(name: string, startMark: string): number {
 /**
  * Track an error event.
  */
-export function trackError(
-  error: Omit<ErrorEvent, "timestamp"> | Error
-): void {
+export function trackError(error: Omit<ErrorEvent, "timestamp"> | Error): void {
   if (!config.enabled) return;
 
   const errorEvent: ErrorEvent =
@@ -224,7 +255,7 @@ export function trackAction(
   action: string,
   category: string,
   label?: string,
-  value?: number
+  value?: number,
 ): void {
   if (!config.enabled) return;
 
@@ -305,7 +336,7 @@ function sendMetrics(metrics: PerformanceMetric[]): void {
         name: m.name,
         value: `${m.value}${m.unit}`,
         time: new Date(m.timestamp).toISOString(),
-      }))
+      })),
     );
   }
 }
@@ -410,7 +441,7 @@ export function trackWebVitals(): void {
  */
 export function withTiming<T extends (...args: unknown[]) => unknown>(
   name: string,
-  fn: T
+  fn: T,
 ): T {
   return ((...args: unknown[]) => {
     const start = startTiming(name);

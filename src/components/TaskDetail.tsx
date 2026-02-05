@@ -1,6 +1,7 @@
+/* eslint-disable max-lines */
 /**
  * Task Detail Component - TimeFlow-inspired design
- * 
+ *
  * Features:
  * - Large editable title
  * - Dropdown selectors for status, priority, assignees
@@ -10,7 +11,12 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useTaskWithDetails, useTaskMutations, useAgents, useTaskDocuments } from "../hooks";
+import {
+  useTaskWithDetails,
+  useTaskMutations,
+  useAgents,
+  useTaskDocuments,
+} from "../hooks";
 import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
@@ -61,7 +67,10 @@ interface TaskDetailProps {
 // Status Configuration
 // ============================================================================
 
-const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; icon: typeof Inbox }> = {
+const STATUS_CONFIG: Record<
+  TaskStatus,
+  { label: string; color: string; icon: typeof Inbox }
+> = {
   inbox: { label: "Inbox", color: "#6b7280", icon: Inbox },
   planning: { label: "Planning", color: "#06b6d4", icon: MessageCircle },
   assigned: { label: "Assigned", color: "#f59e0b", icon: UserCheck },
@@ -77,7 +86,10 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; icon: ty
 // Priority Configuration
 // ============================================================================
 
-const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; icon: typeof Flame | typeof Minus | null }> = {
+const PRIORITY_CONFIG: Record<
+  TaskPriority,
+  { label: string; color: string; icon: typeof Flame | typeof Minus | null }
+> = {
   urgent: { label: "Urgent", color: "text-rose-500", icon: Flame },
   high: { label: "High", color: "text-orange-500", icon: Flame },
   medium: { label: "Medium", color: "text-amber-500", icon: Minus },
@@ -90,13 +102,17 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; icon
 
 export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   // Data fetching
-  const { data: taskDetails, loading: taskLoading, refetch } = useTaskWithDetails(taskId);
+  const {
+    data: taskDetails,
+    loading: taskLoading,
+    refetch,
+  } = useTaskWithDetails(taskId);
   const { data: agents } = useAgents();
   const { data: documentsData } = useTaskDocuments(taskId);
   const { updateAsync, deleteAsync } = useTaskMutations();
   const { user } = useAuth();
   const toast = useToast();
-  
+
   const taskDocuments = documentsData?.documents || [];
 
   // Form state
@@ -148,6 +164,10 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
       messagesApi
         .listByTask(taskId)
         .then(setMessages)
+        .catch((err) => {
+          console.error("Failed to load messages:", err);
+          setMessages([]);
+        })
         .finally(() => setLoadingMessages(false));
 
       const subscription = messagesApi.subscribeToTask(taskId, (newMessage) => {
@@ -173,17 +193,30 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 
   // Close dropdowns when clicking outside
   useEffect(() => {
-    const anyOpen = statusDropdownOpen || priorityDropdownOpen || assigneeDropdownOpen;
+    const anyOpen =
+      statusDropdownOpen || priorityDropdownOpen || assigneeDropdownOpen;
     if (!anyOpen) return;
 
     function handleClickOutside(event: MouseEvent) {
-      if (statusDropdownOpen && statusRef.current && !statusRef.current.contains(event.target as Node)) {
+      if (
+        statusDropdownOpen &&
+        statusRef.current &&
+        !statusRef.current.contains(event.target as Node)
+      ) {
         setStatusDropdownOpen(false);
       }
-      if (priorityDropdownOpen && priorityRef.current && !priorityRef.current.contains(event.target as Node)) {
+      if (
+        priorityDropdownOpen &&
+        priorityRef.current &&
+        !priorityRef.current.contains(event.target as Node)
+      ) {
         setPriorityDropdownOpen(false);
       }
-      if (assigneeDropdownOpen && assigneeRef.current && !assigneeRef.current.contains(event.target as Node)) {
+      if (
+        assigneeDropdownOpen &&
+        assigneeRef.current &&
+        !assigneeRef.current.contains(event.target as Node)
+      ) {
         setAssigneeDropdownOpen(false);
       }
     }
@@ -192,10 +225,13 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   }, [statusDropdownOpen, priorityDropdownOpen, assigneeDropdownOpen]);
 
   // Handle field change
-  const handleFieldChange = useCallback(<T,>(setter: (v: T) => void, value: T) => {
-    setter(value);
-    setHasUnsavedChanges(true);
-  }, []);
+  const handleFieldChange = useCallback(
+    <T,>(setter: (v: T) => void, value: T) => {
+      setter(value);
+      setHasUnsavedChanges(true);
+    },
+    [],
+  );
 
   // Toggle assignee
   const toggleAssignee = useCallback((agentId: string) => {
@@ -236,7 +272,17 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     } finally {
       setIsSaving(false);
     }
-  }, [title, description, status, priority, assigneeIds, taskId, updateAsync, refetch, toast]);
+  }, [
+    title,
+    description,
+    status,
+    priority,
+    assigneeIds,
+    taskId,
+    updateAsync,
+    refetch,
+    toast,
+  ]);
 
   // Handle delete
   const handleDelete = useCallback(async () => {
@@ -296,7 +342,8 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     return <TaskDetailSkeleton onClose={onClose} />;
   }
 
-  const selectedAssignees = agents?.filter((a) => assigneeIds.includes(a.id)) || [];
+  const selectedAssignees =
+    agents?.filter((a) => assigneeIds.includes(a.id)) || [];
   const statusConfig = STATUS_CONFIG[status];
   const priorityConfig = PRIORITY_CONFIG[priority];
 
@@ -357,7 +404,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
                     statusDropdownOpen
                       ? "ring-2 ring-accent-500/20 border-accent-500"
-                      : "border-base-700 hover:border-base-600"
+                      : "border-base-700 hover:border-base-600",
                   )}
                 >
                   <span
@@ -368,7 +415,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   <ChevronDown
                     className={cn(
                       "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      statusDropdownOpen && "rotate-180"
+                      statusDropdownOpen && "rotate-180",
                     )}
                   />
                 </button>
@@ -389,7 +436,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                               "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
                               status === s
                                 ? "bg-accent-500/10 text-base-100"
-                                : "text-base-300 hover:bg-base-700/50"
+                                : "text-base-300 hover:bg-base-700/50",
                             )}
                           >
                             <span className="flex items-center gap-2">
@@ -399,7 +446,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                               />
                               {config.label}
                             </span>
-                            {status === s && <Check className="w-4 h-4 text-accent-500" />}
+                            {status === s && (
+                              <Check className="w-4 h-4 text-accent-500" />
+                            )}
                           </button>
                         );
                       })}
@@ -418,45 +467,55 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     priorityDropdownOpen
                       ? "ring-2 ring-accent-500/20 border-accent-500"
                       : "border-base-700 hover:border-base-600",
-                    priorityConfig.color
+                    priorityConfig.color,
                   )}
                 >
-                  {priorityConfig.icon && <priorityConfig.icon className="w-4 h-4" />}
+                  {priorityConfig.icon && (
+                    <priorityConfig.icon className="w-4 h-4" />
+                  )}
                   <span>{priorityConfig.label}</span>
                   <ChevronDown
                     className={cn(
                       "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      priorityDropdownOpen && "rotate-180"
+                      priorityDropdownOpen && "rotate-180",
                     )}
                   />
                 </button>
                 {priorityDropdownOpen && (
                   <div className="absolute top-full left-0 mt-1.5 min-w-[150px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
                     <div className="p-1.5">
-                      {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map((p) => {
-                        const config = PRIORITY_CONFIG[p];
-                        return (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => {
-                              handleFieldChange(setPriority, p);
-                              setPriorityDropdownOpen(false);
-                            }}
-                            className={cn(
-                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
-                              priority === p ? "bg-accent-500/10" : "hover:bg-base-700/50",
-                              config.color
-                            )}
-                          >
-                            <span className="flex items-center gap-2">
-                              {config.icon && <config.icon className="w-4 h-4" />}
-                              {config.label}
-                            </span>
-                            {priority === p && <Check className="w-4 h-4 text-accent-500" />}
-                          </button>
-                        );
-                      })}
+                      {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map(
+                        (p) => {
+                          const config = PRIORITY_CONFIG[p];
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => {
+                                handleFieldChange(setPriority, p);
+                                setPriorityDropdownOpen(false);
+                              }}
+                              className={cn(
+                                "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
+                                priority === p
+                                  ? "bg-accent-500/10"
+                                  : "hover:bg-base-700/50",
+                                config.color,
+                              )}
+                            >
+                              <span className="flex items-center gap-2">
+                                {config.icon && (
+                                  <config.icon className="w-4 h-4" />
+                                )}
+                                {config.label}
+                              </span>
+                              {priority === p && (
+                                <Check className="w-4 h-4 text-accent-500" />
+                              )}
+                            </button>
+                          );
+                        },
+                      )}
                     </div>
                   </div>
                 )}
@@ -471,7 +530,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
                     assigneeDropdownOpen
                       ? "ring-2 ring-accent-500/20 border-accent-500"
-                      : "border-base-700 hover:border-base-600"
+                      : "border-base-700 hover:border-base-600",
                   )}
                 >
                   <Users className="w-4 h-4 text-base-400" />
@@ -498,7 +557,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   <ChevronDown
                     className={cn(
                       "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      assigneeDropdownOpen && "rotate-180"
+                      assigneeDropdownOpen && "rotate-180",
                     )}
                   />
                 </button>
@@ -516,14 +575,18 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                               "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
                               isSelected
                                 ? "bg-accent-500/10 text-base-100"
-                                : "text-base-300 hover:bg-base-700/50"
+                                : "text-base-300 hover:bg-base-700/50",
                             )}
                           >
                             <span className="flex items-center gap-2">
-                              <span className="text-lg">{agent.avatar_emoji}</span>
+                              <span className="text-lg">
+                                {agent.avatar_emoji}
+                              </span>
                               <span>{agent.name}</span>
                             </span>
-                            {isSelected && <Check className="w-4 h-4 text-accent-500" />}
+                            {isSelected && (
+                              <Check className="w-4 h-4 text-accent-500" />
+                            )}
                           </button>
                         );
                       })}
@@ -553,7 +616,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             {/* Description */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm text-base-500">Description</label>
+                <label className="block text-sm text-base-500">
+                  Description
+                </label>
                 {!isEditingDescription && (
                   <button
                     type="button"
@@ -565,7 +630,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   </button>
                 )}
               </div>
-              
+
               {isEditingDescription ? (
                 <div className="space-y-2">
                   <div className="bg-base-950 border border-base-800 rounded-lg overflow-hidden">
@@ -589,11 +654,11 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   </div>
                 </div>
               ) : (
-                <div 
+                <div
                   onClick={() => setIsEditingDescription(true)}
                   className={cn(
                     "bg-base-950 border border-base-800 rounded-lg p-4 min-h-[80px] cursor-pointer",
-                    "hover:border-base-700 transition-colors group"
+                    "hover:border-base-700 transition-colors group",
                   )}
                 >
                   {description ? (
@@ -643,63 +708,85 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                 <div className="bg-base-800/50 rounded-lg p-4 space-y-3 text-sm">
                   {taskDetails.planning_spec.summary && (
                     <div>
-                      <label className="text-base-500 text-xs uppercase tracking-wider">Summary</label>
-                      <p className="text-base-200 mt-1">{taskDetails.planning_spec.summary}</p>
+                      <label className="text-base-500 text-xs uppercase tracking-wider">
+                        Summary
+                      </label>
+                      <p className="text-base-200 mt-1">
+                        {taskDetails.planning_spec.summary}
+                      </p>
                     </div>
                   )}
-                  {taskDetails.planning_spec.scope && taskDetails.planning_spec.scope.length > 0 && (
-                    <div>
-                      <label className="text-base-500 text-xs uppercase tracking-wider">Scope</label>
-                      <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
-                        {taskDetails.planning_spec.scope.map((item: string, i: number) => (
-                          <li key={i}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {taskDetails.planning_spec.success_criteria && taskDetails.planning_spec.success_criteria.length > 0 && (
-                    <div>
-                      <label className="text-base-500 text-xs uppercase tracking-wider">Success Criteria</label>
-                      <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
-                        {taskDetails.planning_spec.success_criteria.map((item: string, i: number) => (
-                          <li key={i}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+                  {taskDetails.planning_spec.scope &&
+                    taskDetails.planning_spec.scope.length > 0 && (
+                      <div>
+                        <label className="text-base-500 text-xs uppercase tracking-wider">
+                          Scope
+                        </label>
+                        <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
+                          {taskDetails.planning_spec.scope.map(
+                            (item: string, i: number) => (
+                              <li key={i}>{item}</li>
+                            ),
+                          )}
+                        </ul>
+                      </div>
+                    )}
+                  {taskDetails.planning_spec.success_criteria &&
+                    taskDetails.planning_spec.success_criteria.length > 0 && (
+                      <div>
+                        <label className="text-base-500 text-xs uppercase tracking-wider">
+                          Success Criteria
+                        </label>
+                        <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
+                          {taskDetails.planning_spec.success_criteria.map(
+                            (item: string, i: number) => (
+                              <li key={i}>{item}</li>
+                            ),
+                          )}
+                        </ul>
+                      </div>
+                    )}
                 </div>
               </div>
             )}
 
             {/* Test Attempts (shown when task is being tested or has been reworked) */}
-            {(taskDetails.test_attempts !== undefined && taskDetails.test_attempts > 0) && (
-              <div className="border-t border-base-800 pt-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <FlaskConical className="w-5 h-5 text-yellow-500" />
-                  <h3 className="text-lg font-semibold text-base-100">
-                    Testing Status
-                  </h3>
-                </div>
-                <div className="bg-base-800/50 rounded-lg p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-base-300">Test Attempts</span>
-                    <span className={cn(
-                      "px-2 py-0.5 text-xs font-medium rounded",
-                      taskDetails.test_attempts >= (taskDetails.max_test_attempts || 3)
-                        ? "bg-red-500/20 text-red-400"
-                        : "bg-yellow-500/20 text-yellow-400"
-                    )}>
-                      {taskDetails.test_attempts} / {taskDetails.max_test_attempts || 3}
-                    </span>
+            {taskDetails.test_attempts !== undefined &&
+              taskDetails.test_attempts > 0 && (
+                <div className="border-t border-base-800 pt-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <FlaskConical className="w-5 h-5 text-yellow-500" />
+                    <h3 className="text-lg font-semibold text-base-100">
+                      Testing Status
+                    </h3>
                   </div>
-                  {taskDetails.test_attempts >= (taskDetails.max_test_attempts || 3) && (
-                    <p className="text-xs text-red-400 mt-2">
-                      ⚠️ Max attempts reached. Task needs human intervention.
-                    </p>
-                  )}
+                  <div className="bg-base-800/50 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-base-300">
+                        Test Attempts
+                      </span>
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 text-xs font-medium rounded",
+                          taskDetails.test_attempts >=
+                            (taskDetails.max_test_attempts || 3)
+                            ? "bg-red-500/20 text-red-400"
+                            : "bg-yellow-500/20 text-yellow-400",
+                        )}
+                      >
+                        {taskDetails.test_attempts} /{" "}
+                        {taskDetails.max_test_attempts || 3}
+                      </span>
+                    </div>
+                    {taskDetails.test_attempts >=
+                      (taskDetails.max_test_attempts || 3) && (
+                      <p className="text-xs text-red-400 mt-2">
+                        ⚠️ Max attempts reached. Task needs human intervention.
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Documents Section */}
             {taskDocuments.length > 0 && (
@@ -718,9 +805,13 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                       className="flex items-center gap-3 p-3 bg-base-800/50 hover:bg-base-800 rounded-lg transition-colors group"
                     >
                       <span className="text-lg">
-                        {doc.type === 'deliverable' ? '📦' : 
-                         doc.type === 'research' ? '🔬' : 
-                         doc.type === 'protocol' ? '📋' : '📄'}
+                        {doc.type === "deliverable"
+                          ? "📦"
+                          : doc.type === "research"
+                            ? "🔬"
+                            : doc.type === "protocol"
+                              ? "📋"
+                              : "📄"}
                       </span>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-base-200 truncate group-hover:text-accent-400 transition-colors">
@@ -728,7 +819,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                         </div>
                         <div className="text-xs text-base-500 flex items-center gap-2">
                           {doc.agents && (
-                            <span>{doc.agents.avatar_emoji} {doc.agents.name}</span>
+                            <span>
+                              {doc.agents.avatar_emoji} {doc.agents.name}
+                            </span>
                           )}
                           <span>•</span>
                           <span>{formatRelativeTime(doc.updated_at)}</span>
@@ -836,9 +929,12 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6">
-              <h3 className="text-lg font-semibold text-base-100 mb-2">Delete Task</h3>
+              <h3 className="text-lg font-semibold text-base-100 mb-2">
+                Delete Task
+              </h3>
               <p className="text-sm text-base-400">
-                Are you sure you want to delete "{taskDetails.title}"? This action cannot be undone.
+                Are you sure you want to delete &ldquo;{taskDetails.title}
+                &rdquo;? This action cannot be undone.
               </p>
             </div>
             <div className="px-6 pb-6 flex gap-3">
@@ -885,14 +981,16 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
       <div
         className={cn(
           "w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0",
-          isAgent ? "bg-accent-500/20" : "bg-base-800"
+          isAgent ? "bg-accent-500/20" : "bg-base-800",
         )}
       >
         {authorEmoji || authorName.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
-          <span className="font-medium text-sm text-base-200">{authorName}</span>
+          <span className="font-medium text-sm text-base-200">
+            {authorName}
+          </span>
           {isAgent && (
             <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-accent-500/20 text-accent-400">
               Agent
@@ -914,7 +1012,10 @@ function CommentsSkeleton() {
   return (
     <div className="space-y-3">
       {[1, 2].map((i) => (
-        <div key={i} className="flex gap-3 p-3 bg-base-950 rounded-lg animate-pulse">
+        <div
+          key={i}
+          className="flex gap-3 p-3 bg-base-950 rounded-lg animate-pulse"
+        >
           <div className="w-8 h-8 rounded-full bg-base-800" />
           <div className="flex-1">
             <div className="h-4 bg-base-800 rounded w-1/4 mb-2" />

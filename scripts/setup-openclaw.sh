@@ -344,11 +344,22 @@ if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
   },'
 fi
 
+# Load Supabase config if available
+SUPABASE_URL=""
+SUPABASE_SERVICE_KEY=""
+if [ -f "${MISSION_CONTROL_DIR}/.env.supabase" ]; then
+  source "${MISSION_CONTROL_DIR}/.env.supabase"
+  SUPABASE_URL="${VITE_SUPABASE_URL:-}"
+  SUPABASE_SERVICE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-}"
+fi
+
 # Create main config with skills
 cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
 {
   "env": {
-    "KIMI_API_KEY": "${KIMI_API_KEY}"
+    "KIMI_API_KEY": "${KIMI_API_KEY}",
+    "SUPABASE_URL": "${SUPABASE_URL}",
+    "SUPABASE_SERVICE_ROLE_KEY": "${SUPABASE_SERVICE_KEY}"
   },
   ${CHANNELS_CONFIG}
   "skills": {
@@ -487,6 +498,40 @@ fi
 if command -v loginctl &> /dev/null; then
   sudo loginctl enable-linger "$(whoami)" 2>/dev/null || true
 fi
+
+# Create cleanup script for orphan processes
+cat > "${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh" << 'CLEANUP_EOF'
+#!/bin/bash
+# Cleanup orphan browser and daemon processes before gateway restart
+# This prevents memory leaks from accumulated chrome/agent-browser processes
+
+echo "Cleaning up orphan processes..."
+
+# Kill orphan chrome processes
+pkill -f "chrome-headless-shell" 2>/dev/null && echo "  Killed chrome processes" || echo "  No chrome processes"
+
+# Kill orphan agent-browser daemons (except newest)
+DAEMON_PIDS=$(pgrep -f "agent-browser.*daemon" | head -n -1)
+if [ -n "$DAEMON_PIDS" ]; then
+  echo "$DAEMON_PIDS" | xargs kill -9 2>/dev/null
+  echo "  Killed old agent-browser daemons"
+else
+  echo "  No old daemons"
+fi
+
+echo "Cleanup complete"
+CLEANUP_EOF
+chmod +x "${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh"
+
+# Add systemd drop-in to run cleanup before gateway starts
+mkdir -p ~/.config/systemd/user/openclaw-gateway.service.d
+cat > ~/.config/systemd/user/openclaw-gateway.service.d/cleanup.conf << DROPIN_EOF
+[Service]
+ExecStartPre=${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh
+DROPIN_EOF
+systemctl --user daemon-reload 2>/dev/null || true
+
+echo -e "${GREEN}✓ Cleanup script installed (runs on gateway restart)${NC}"
 
 # Create helper scripts
 cat > "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh" << 'HELPER_EOF'

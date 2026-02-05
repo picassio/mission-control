@@ -29,6 +29,8 @@ export type TaskStatus =
 // Planning spec from Q&A phase
 export interface PlanningSpec {
   goal?: string;
+  summary?: string;
+  scope?: string[];
   audience?: string;
   constraints?: string[];
   success_criteria?: string[];

@@ -58,6 +58,12 @@ export function createMockTask(overrides: Partial<Task> = {}): Task {
     completed_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    planning_complete: false,
+    planning_spec: null,
+    skip_testing: false,
+    tester_agent_id: null,
+    test_attempts: 0,
+    max_test_attempts: 3,
     ...overrides,
   };
 }

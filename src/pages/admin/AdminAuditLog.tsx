@@ -1,6 +1,6 @@
 /**
  * Admin Audit Log Page - TimeFlow-inspired activity log
- * 
+ *
  * Features:
  * - Activity timeline
  * - Filter by type
@@ -8,18 +8,18 @@
  * - Expandable details
  */
 
-import { useState, useEffect } from "react";
-import { 
-  FileText, 
-  Search, 
-  RefreshCw, 
+import { useState, useEffect, useCallback } from "react";
+import {
+  FileText,
+  Search,
+  RefreshCw,
   Filter,
   User,
   Bot,
   ClipboardList,
   Settings,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
@@ -58,11 +58,7 @@ export function AdminAuditLog() {
   const [filterType, setFilterType] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadEntries();
-  }, []);
-
-  const loadEntries = async () => {
+  const loadEntries = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -78,7 +74,11 @@ export function AdminAuditLog() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadEntries();
+  }, [loadEntries]);
 
   // Filter entries
   const filteredEntries = entries.filter((entry) => {
@@ -87,7 +87,8 @@ export function AdminAuditLog() {
       entry.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
       entry.entity_type.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesType = filterType === "all" || entry.entity_type === filterType;
+    const matchesType =
+      filterType === "all" || entry.entity_type === filterType;
 
     return matchesSearch && matchesType;
   });
@@ -159,7 +160,9 @@ export function AdminAuditLog() {
                   key={entry.id}
                   entry={entry}
                   isExpanded={expandedId === entry.id}
-                  onToggle={() => setExpandedId(expandedId === entry.id ? null : entry.id)}
+                  onToggle={() =>
+                    setExpandedId(expandedId === entry.id ? null : entry.id)
+                  }
                 />
               ))}
             </div>
@@ -168,7 +171,9 @@ export function AdminAuditLog() {
 
         {/* Stats */}
         <div className="flex items-center justify-between text-sm text-base-500">
-          <span>Showing {filteredEntries.length} of {entries.length} entries</span>
+          <span>
+            Showing {filteredEntries.length} of {entries.length} entries
+          </span>
           <span>Last 100 entries</span>
         </div>
       </div>
@@ -180,9 +185,20 @@ export function AdminAuditLog() {
 // Sub-components
 // ============================================================================
 
-function AuditRow({ entry, isExpanded, onToggle }: { entry: AuditEntry; isExpanded: boolean; onToggle: () => void }) {
+function AuditRow({
+  entry,
+  isExpanded,
+  onToggle,
+}: {
+  entry: AuditEntry;
+  isExpanded: boolean;
+  onToggle: () => void;
+}) {
   const Icon = ENTITY_ICONS[entry.entity_type] || FileText;
-  const colors = ENTITY_COLORS[entry.entity_type] || { bg: "bg-base-800", text: "text-base-400" };
+  const colors = ENTITY_COLORS[entry.entity_type] || {
+    bg: "bg-base-800",
+    text: "text-base-400",
+  };
 
   return (
     <div className="hover:bg-base-800/50 transition-colors">
@@ -201,7 +217,13 @@ function AuditRow({ entry, isExpanded, onToggle }: { entry: AuditEntry; isExpand
             <span className="text-sm font-medium text-base-100">
               {formatAction(entry.action)}
             </span>
-            <span className={cn("px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded", colors.bg, colors.text)}>
+            <span
+              className={cn(
+                "px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded",
+                colors.bg,
+                colors.text,
+              )}
+            >
               {entry.entity_type}
             </span>
           </div>
@@ -248,7 +270,13 @@ function formatAction(action: string): string {
     .join(" ");
 }
 
-function EmptyState({ searchQuery, filterType }: { searchQuery: string; filterType: string }) {
+function EmptyState({
+  searchQuery,
+  filterType,
+}: {
+  searchQuery: string;
+  filterType: string;
+}) {
   const hasFilters = searchQuery !== "" || filterType !== "all";
 
   return (

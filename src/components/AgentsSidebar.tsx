@@ -1,6 +1,6 @@
 /**
  * Agents Sidebar - TimeFlow-inspired team member list
- * 
+ *
  * Features:
  * - Clean card-based agent list
  * - Status dots with semantic colors
@@ -67,13 +67,16 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
     onAgentSelect?.(agent);
   };
 
-  const getAgentStatus = (agent: Agent): "active" | "blocked" | "idle" | "offline" => {
+  const getAgentStatus = (
+    agent: Agent,
+  ): "active" | "blocked" | "idle" | "offline" => {
     if (agent.status === "active") return "active";
     if (agent.status === "blocked") return "blocked";
     if (agent.status === "offline") return "offline";
     if (
       agent.last_heartbeat &&
-      Date.now() - new Date(agent.last_heartbeat).getTime() < HEARTBEAT_TIMEOUT_MS
+      Date.now() - new Date(agent.last_heartbeat).getTime() <
+        HEARTBEAT_TIMEOUT_MS
     ) {
       return "active";
     }
@@ -85,12 +88,16 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
     (agent) =>
       searchQuery === "" ||
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      agent.role.toLowerCase().includes(searchQuery.toLowerCase())
+      agent.role.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   // Count online/standby
-  const onlineCount = agents.filter((a) => getAgentStatus(a) === "active").length;
-  const standbyCount = agents.filter((a) => getAgentStatus(a) === "idle").length;
+  const onlineCount = agents.filter(
+    (a) => getAgentStatus(a) === "active",
+  ).length;
+  const standbyCount = agents.filter(
+    (a) => getAgentStatus(a) === "idle",
+  ).length;
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -101,12 +108,16 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setFocusedIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === "Enter" && focusedIndex >= 0) {
+      } else if (
+        e.key === "Enter" &&
+        focusedIndex >= 0 &&
+        focusedIndex < filteredAgents.length
+      ) {
         e.preventDefault();
         handleAgentClick(filteredAgents[focusedIndex]);
       }
     },
-    [filteredAgents, focusedIndex]
+    [filteredAgents, focusedIndex],
   );
 
   // Reset focus when search changes
@@ -181,7 +192,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
                   selectedAgentId === agent.id
                     ? "bg-accent-500/10 border border-accent-500/30"
                     : "hover:bg-base-800/70 border border-transparent",
-                  focusedIndex === index && "bg-base-800"
+                  focusedIndex === index && "bg-base-800",
                 )}
               >
                 {/* Avatar */}
@@ -193,7 +204,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
                     className={cn(
                       "absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-base-950",
                       statusConfig.dotColor,
-                      status === "active" && "animate-pulse"
+                      status === "active" && "animate-pulse",
                     )}
                   />
                 </div>
@@ -207,7 +218,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
                     <span
                       className={cn(
                         "px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded",
-                        levelConfig.className
+                        levelConfig.className,
                       )}
                     >
                       {levelConfig.label}
@@ -216,9 +227,17 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
                   <p className="text-xs text-base-500 truncate">{agent.role}</p>
                   <div className="flex items-center gap-1.5 mt-1">
                     <div
-                      className={cn("w-1.5 h-1.5 rounded-full", statusConfig.dotColor)}
+                      className={cn(
+                        "w-1.5 h-1.5 rounded-full",
+                        statusConfig.dotColor,
+                      )}
                     />
-                    <span className={cn("text-[11px] font-medium", statusConfig.color)}>
+                    <span
+                      className={cn(
+                        "text-[11px] font-medium",
+                        statusConfig.color,
+                      )}
+                    >
                       {statusConfig.label}
                     </span>
                   </div>

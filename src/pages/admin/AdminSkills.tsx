@@ -1,14 +1,21 @@
 /**
  * Admin Skills Page - TimeFlow-inspired skills management
- * 
+ *
  * Features:
  * - Skills list from OpenClaw
  * - Sync status
  * - Search and filter
  */
 
-import { useState, useEffect } from "react";
-import { Wrench, Search, RefreshCw, AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import {
+  Wrench,
+  Search,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
 import { agentSyncApi } from "../../lib/api";
@@ -30,21 +37,12 @@ export function AdminSkills() {
   const [syncing, setSyncing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [lastSync, setLastSync] = useState<string | null>(null);
-  const [apiServerRunning, setApiServerRunning] = useState<boolean | null>(null);
+  const [apiServerRunning, setApiServerRunning] = useState<boolean | null>(
+    null,
+  );
   const toast = useToast();
 
-  // Check API server and load skills
-  useEffect(() => {
-    checkApiAndLoadSkills();
-  }, []);
-
-  const checkApiAndLoadSkills = async () => {
-    const running = await agentSyncApi.healthCheck();
-    setApiServerRunning(running);
-    loadSkills();
-  };
-
-  const loadSkills = async () => {
+  const loadSkills = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -61,14 +59,28 @@ export function AdminSkills() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
+
+  const checkApiAndLoadSkills = useCallback(async () => {
+    const running = await agentSyncApi.healthCheck().catch(() => false);
+    setApiServerRunning(running);
+    loadSkills();
+  }, [loadSkills]);
+
+  // Check API server and load skills
+  useEffect(() => {
+    checkApiAndLoadSkills();
+  }, [checkApiAndLoadSkills]);
 
   const handleSync = async () => {
     setSyncing(true);
     try {
       await agentSyncApi.syncSkills();
       await loadSkills();
-      toast.success("Skills Synced", "Successfully synced skills from OpenClaw");
+      toast.success(
+        "Skills Synced",
+        "Successfully synced skills from OpenClaw",
+      );
     } catch (error) {
       console.error("Failed to sync skills:", error);
       toast.error("Failed to sync skills");
@@ -82,7 +94,7 @@ export function AdminSkills() {
     (skill) =>
       searchQuery === "" ||
       skill.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      skill.description?.toLowerCase().includes(searchQuery.toLowerCase())
+      skill.description?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -114,9 +126,14 @@ export function AdminSkills() {
           <div className="flex items-center gap-3 p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
             <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
             <div>
-              <p className="text-sm font-medium text-amber-400">Agent API Server Offline</p>
+              <p className="text-sm font-medium text-amber-400">
+                Agent API Server Offline
+              </p>
               <p className="text-xs text-amber-400/80">
-                Start the server with: <code className="font-mono">bun run scripts/agent-api-server.ts</code>
+                Start the server with:{" "}
+                <code className="font-mono">
+                  bun run scripts/agent-api-server.ts
+                </code>
               </p>
             </div>
           </div>
@@ -146,7 +163,10 @@ export function AdminSkills() {
         {loading ? (
           <SkillsSkeleton />
         ) : filteredSkills.length === 0 ? (
-          <EmptyState searchQuery={searchQuery} onClear={() => setSearchQuery("")} />
+          <EmptyState
+            searchQuery={searchQuery}
+            onClear={() => setSearchQuery("")}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredSkills.map((skill) => (
@@ -162,10 +182,13 @@ export function AdminSkills() {
               <ExternalLink className="w-4 h-4 text-blue-400" />
             </div>
             <div>
-              <h3 className="text-sm font-medium text-base-200">OpenClaw Integration</h3>
+              <h3 className="text-sm font-medium text-base-200">
+                OpenClaw Integration
+              </h3>
               <p className="text-xs text-base-500 mt-1">
-                Skills are loaded from your OpenClaw configuration. Use the Sync button to refresh
-                the list when you add or modify skills in OpenClaw.
+                Skills are loaded from your OpenClaw configuration. Use the Sync
+                button to refresh the list when you add or modify skills in
+                OpenClaw.
               </p>
             </div>
           </div>
@@ -192,7 +215,9 @@ function SkillCard({ skill }: { skill: Skill }) {
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold text-base-100">{skill.name}</h3>
           {skill.description && (
-            <p className="text-xs text-base-500 mt-1 line-clamp-2">{skill.description}</p>
+            <p className="text-xs text-base-500 mt-1 line-clamp-2">
+              {skill.description}
+            </p>
           )}
         </div>
       </div>
@@ -227,13 +252,21 @@ function SkillCard({ skill }: { skill: Skill }) {
       {/* Status */}
       <div className="flex items-center gap-2 mt-3">
         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-        <span className="text-[11px] text-emerald-400 font-medium">Available</span>
+        <span className="text-[11px] text-emerald-400 font-medium">
+          Available
+        </span>
       </div>
     </div>
   );
 }
 
-function EmptyState({ searchQuery, onClear }: { searchQuery: string; onClear: () => void }) {
+function EmptyState({
+  searchQuery,
+  onClear,
+}: {
+  searchQuery: string;
+  onClear: () => void;
+}) {
   return (
     <div className="bg-base-900 rounded-xl border border-base-800 p-12">
       <div className="flex flex-col items-center justify-center text-center">
