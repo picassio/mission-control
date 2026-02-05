@@ -227,6 +227,21 @@ export const TaskCard = memo(function TaskCard({
           {formatRelativeTime(task.created_at)}
         </p>
 
+        {/* Test attempts indicator (show when in testing or rework) */}
+        {(task.status === 'testing' || (task.test_attempts && task.test_attempts > 0)) && (
+          <div className="flex items-center gap-1.5 mt-2 text-xs">
+            <span className={cn(
+              "px-1.5 py-0.5 rounded",
+              task.test_attempts && task.test_attempts >= (task.max_test_attempts || 3)
+                ? "bg-red-500/20 text-red-400"
+                : "bg-yellow-500/20 text-yellow-400"
+            )}>
+              {task.status === 'testing' ? '🧪 Testing' : `🔄 Rework`}
+              {task.test_attempts ? ` (${task.test_attempts}/${task.max_test_attempts || 3})` : ''}
+            </span>
+          </div>
+        )}
+
         {/* Footer: Priority + Assignees */}
         <div className="flex items-center gap-2 mt-3 pt-3 border-t border-base-800/50">
           {/* Priority icon */}

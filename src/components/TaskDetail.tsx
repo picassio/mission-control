@@ -626,6 +626,81 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
               </div>
             )}
 
+            {/* Planning Spec (shown when task has been through planning) */}
+            {taskDetails.planning_spec && (
+              <div className="border-t border-base-800 pt-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <MessageCircle className="w-5 h-5 text-cyan-500" />
+                  <h3 className="text-lg font-semibold text-base-100">
+                    Planning Spec
+                  </h3>
+                  {taskDetails.planning_complete && (
+                    <span className="px-2 py-0.5 text-xs font-medium rounded bg-green-500/20 text-green-400">
+                      ✓ Locked
+                    </span>
+                  )}
+                </div>
+                <div className="bg-base-800/50 rounded-lg p-4 space-y-3 text-sm">
+                  {taskDetails.planning_spec.summary && (
+                    <div>
+                      <label className="text-base-500 text-xs uppercase tracking-wider">Summary</label>
+                      <p className="text-base-200 mt-1">{taskDetails.planning_spec.summary}</p>
+                    </div>
+                  )}
+                  {taskDetails.planning_spec.scope && taskDetails.planning_spec.scope.length > 0 && (
+                    <div>
+                      <label className="text-base-500 text-xs uppercase tracking-wider">Scope</label>
+                      <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
+                        {taskDetails.planning_spec.scope.map((item: string, i: number) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {taskDetails.planning_spec.success_criteria && taskDetails.planning_spec.success_criteria.length > 0 && (
+                    <div>
+                      <label className="text-base-500 text-xs uppercase tracking-wider">Success Criteria</label>
+                      <ul className="list-disc list-inside text-base-300 mt-1 space-y-1">
+                        {taskDetails.planning_spec.success_criteria.map((item: string, i: number) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Test Attempts (shown when task is being tested or has been reworked) */}
+            {(taskDetails.test_attempts !== undefined && taskDetails.test_attempts > 0) && (
+              <div className="border-t border-base-800 pt-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <FlaskConical className="w-5 h-5 text-yellow-500" />
+                  <h3 className="text-lg font-semibold text-base-100">
+                    Testing Status
+                  </h3>
+                </div>
+                <div className="bg-base-800/50 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-base-300">Test Attempts</span>
+                    <span className={cn(
+                      "px-2 py-0.5 text-xs font-medium rounded",
+                      taskDetails.test_attempts >= (taskDetails.max_test_attempts || 3)
+                        ? "bg-red-500/20 text-red-400"
+                        : "bg-yellow-500/20 text-yellow-400"
+                    )}>
+                      {taskDetails.test_attempts} / {taskDetails.max_test_attempts || 3}
+                    </span>
+                  </div>
+                  {taskDetails.test_attempts >= (taskDetails.max_test_attempts || 3) && (
+                    <p className="text-xs text-red-400 mt-2">
+                      ⚠️ Max attempts reached. Task needs human intervention.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Documents Section */}
             {taskDocuments.length > 0 && (
               <div className="border-t border-base-800 pt-6">

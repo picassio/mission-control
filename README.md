@@ -143,6 +143,42 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-key
 
 All agents have the `mission-control` skill for collaboration.
 
+### Task Workflow: Planning → Testing → Review
+
+Mission Control supports a sophisticated 9-stage workflow:
+
+```
+inbox → planning → assigned → in_progress → testing → review → done → archived
+                                   ↓            │
+                                blocked         │ (rework if fails)
+                                   ↓            ↓
+                              in_progress ← assigned (max 3 attempts)
+```
+
+**Planning Phase** (optional):
+- Check "Start with Planning" when creating a task
+- Jarvis asks 3-5 clarifying questions to define scope
+- Results in a locked Planning Spec with success criteria
+- Automatically assigns to recommended agent
+
+**Testing Phase**:
+- Workers set status to `testing` (not `review`) when done
+- A tester agent is auto-assigned based on task type:
+  - **Fury**: Security review
+  - **Vision**: Data accuracy
+  - **Shuri**: Code quality
+  - **Wong**: Documentation
+- Tester verifies work and either passes → `review` or fails → `assigned` (rework)
+
+**Rework Loop**:
+- Failed tests trigger rework with feedback
+- Max 3 attempts before escalation to human
+- Task card shows test attempt counter
+
+**Skip Testing** (optional):
+- Check "Skip Testing" for simple/urgent tasks
+- Workers set status directly to `review`
+
 ### Agent Behavior & Instructions
 
 Agents receive instructions through several mechanisms:

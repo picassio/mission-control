@@ -1,7 +1,11 @@
 -- Migration: Planning, Testing & Rework Loop
 -- Adds new statuses and columns for the enhanced workflow
 
--- Note: Supabase doesn't use ENUMs, status is stored as TEXT
+-- Add new status values to task_status enum
+-- NOTE: Must be in separate transaction (can't be inside BEGIN/COMMIT)
+ALTER TYPE task_status ADD VALUE IF NOT EXISTS 'planning' BEFORE 'assigned';
+ALTER TYPE task_status ADD VALUE IF NOT EXISTS 'testing' BEFORE 'review';
+
 -- Valid statuses now: inbox, planning, assigned, in_progress, blocked, testing, review, done, archived
 
 -- Add planning columns to tasks
