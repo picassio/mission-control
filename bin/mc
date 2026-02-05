@@ -270,6 +270,16 @@ async function getTask() {
             from_agent_id: fromAgentId,
             mentions: [existingTask.agent_creator.id],
           });
+          
+          // Also create activity for task comments
+          await supabase.from('activities').insert({
+            type: 'comment',
+            task_id: taskId,
+            agent_id: fromAgentId,
+            message: notifyMessage,
+            metadata: { mentions: [existingTask.agent_creator.id] },
+          });
+          
           console.log(`   📢 Notified task creator: @${creatorName}`);
         } catch {
           // Notification failed, but task status was updated successfully
@@ -382,6 +392,16 @@ async function sendMessage() {
     });
   
   if (error) throw error;
+  
+  // Also create an activity so the message shows in task comments
+  await supabase.from('activities').insert({
+    type: 'comment',
+    task_id: taskId,
+    agent_id: fromAgentId,
+    message: content,
+    metadata: { mentions },
+  });
+  
   console.log(`✅ Message sent to task ${taskId}`);
 }
 
