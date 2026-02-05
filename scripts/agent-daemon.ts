@@ -1138,119 +1138,23 @@ async function jarvisHeartbeat() {
   console.log(`\n💓 Jarvis heartbeat - checking active tasks...`);
 
   try {
-    // Get all tasks that are not done/archived
-    const { data: activeTasks, error } = await supabase
+    // Quick check if there are any active tasks
+    const { count, error } = await supabase
       .from("tasks")
-      .select("id, title, status, assignee_ids, updated_at, created_at")
-      .not("status", "in", '("done","archived")')
-      .order("updated_at", { ascending: true });
+      .select("id", { count: "exact", head: true })
+      .not("status", "in", '("done","archived")');
 
     if (error) {
-      console.error("   ❌ Failed to fetch tasks:", error.message);
+      console.error("   ❌ Failed to check tasks:", error.message);
       return;
     }
 
-    if (!activeTasks || activeTasks.length === 0) {
+    if (!count || count === 0) {
       console.log("   ✅ No active tasks to check");
       return;
     }
 
-    // Categorize tasks that need attention
-    const now = Date.now();
-    const stuckTasks: typeof activeTasks = [];
-    const blockedTasks: typeof activeTasks = [];
-    const unassignedTasks: typeof activeTasks = [];
-    const oldInboxTasks: typeof activeTasks = [];
-
-    for (const task of activeTasks) {
-      const updatedAt = new Date(task.updated_at).getTime();
-      const createdAt = new Date(task.created_at).getTime();
-      const hoursSinceUpdate = (now - updatedAt) / (1000 * 60 * 60);
-      const hoursSinceCreated = (now - createdAt) / (1000 * 60 * 60);
-
-      // Blocked tasks
-      if (task.status === "blocked") {
-        blockedTasks.push(task);
-      }
-      // Inbox tasks older than 1 hour
-      else if (task.status === "inbox" && hoursSinceCreated > 1) {
-        oldInboxTasks.push(task);
-      }
-      // Assigned but no assignees
-      else if (
-        task.status === "assigned" &&
-        (!task.assignee_ids || task.assignee_ids.length === 0)
-      ) {
-        unassignedTasks.push(task);
-      }
-      // Tasks stuck in progress for more than 2 hours
-      else if (task.status === "in_progress" && hoursSinceUpdate > 2) {
-        stuckTasks.push(task);
-      }
-    }
-
-    const needsAttention =
-      stuckTasks.length > 0 ||
-      blockedTasks.length > 0 ||
-      unassignedTasks.length > 0 ||
-      oldInboxTasks.length > 0;
-
-    if (!needsAttention) {
-      console.log(`   ✅ All ${activeTasks.length} active tasks look healthy`);
-      return;
-    }
-
-    // Build summary for Jarvis
-    let summary = `HEARTBEAT CHECK - Tasks needing attention:\n\n`;
-
-    if (blockedTasks.length > 0) {
-      summary += `🚫 BLOCKED TASKS (${blockedTasks.length}):\n`;
-      for (const t of blockedTasks.slice(0, 3)) {
-        summary += `- "${t.title}" (${t.id})\n`;
-      }
-      summary += `\n`;
-    }
-
-    if (stuckTasks.length > 0) {
-      summary += `⏰ STUCK IN PROGRESS (no updates >2h) (${stuckTasks.length}):\n`;
-      for (const t of stuckTasks.slice(0, 3)) {
-        const assignees = t.assignee_ids
-          ?.map((id: string) => agents.get(id)?.name || "Unknown")
-          .join(", ");
-        summary += `- "${t.title}" assigned to: ${assignees || "none"} (${t.id})\n`;
-      }
-      summary += `\n`;
-    }
-
-    if (oldInboxTasks.length > 0) {
-      summary += `📥 OLD INBOX TASKS (>1h) (${oldInboxTasks.length}):\n`;
-      for (const t of oldInboxTasks.slice(0, 3)) {
-        summary += `- "${t.title}" (${t.id})\n`;
-      }
-      summary += `\n`;
-    }
-
-    if (unassignedTasks.length > 0) {
-      summary += `👤 UNASSIGNED TASKS (${unassignedTasks.length}):\n`;
-      for (const t of unassignedTasks.slice(0, 3)) {
-        summary += `- "${t.title}" (${t.id})\n`;
-      }
-      summary += `\n`;
-    }
-
-    summary += `Actions you can take:
-- Check on blocked tasks: \`mc messages --task <id>\`
-- Ping stuck agents: \`mc ping <agent> --message 'Need update on task X'\`
-- Assign inbox tasks: \`mc task <id> --assignee <agent>\`
-- Offer help: \`mc message --task <id> --content '@Agent need help?' --agent jarvis\`
-
-Review and take action as needed.`;
-
-    console.log(`   ⚠️ Found issues - triggering Jarvis to review`);
-    console.log(`      - ${blockedTasks.length} blocked`);
-    console.log(`      - ${stuckTasks.length} stuck`);
-    console.log(`      - ${oldInboxTasks.length} old inbox`);
-    console.log(`      - ${unassignedTasks.length} unassigned`);
+    console.log(`   📋 ${count} active task(s) - triggering Jarvis to review`);
 
     // Check cooldown - don't spam Jarvis
     const jarvisId = agentsByName.get("jarvis");
@@ -1267,6 +1171,37 @@ Review and take action as needed.`;
     }
     markTriggered(heartbeatKey, jarvisId);
 
+    // Simple message telling Jarvis to check tasks using mc commands
+    const message = `HEARTBEAT: Time to check on the team!
+
+Use these commands to see what needs attention:
+
+\`\`\`bash
+# See all active tasks
+mc tasks --active
+
+# Check blocked tasks specifically
+mc tasks --blocked
+
+# Check tasks by status
+mc tasks --status in_progress
+mc tasks --status inbox
+\`\`\`
+
+For each task that needs help:
+\`\`\`bash
+# Read the task context
+mc messages --task <id>
+
+# Offer help or check in
+mc message --task <id> --content '@AgentName how is this going? Need any help?' --agent jarvis
+
+# Ping an agent directly
+mc ping <agent> --message 'Checking in on task X'
+\`\`\`
+
+Review active tasks and help anyone who seems stuck!`;
+
     // Trigger Jarvis
     const jarvisProcess = spawn(
       "openclaw",
@@ -1277,7 +1212,7 @@ Review and take action as needed.`;
         "--session-id",
         `heartbeat-${Date.now()}`,
         "--message",
-        summary,
+        message,
       ],
       { timeout: 180000 },
     );
@@ -1290,7 +1225,7 @@ Review and take action as needed.`;
       if (code !== 0) {
         console.error(`   ❌ Jarvis heartbeat failed (code ${code})`);
       } else {
-        console.log(`   ✅ Jarvis notified about task issues`);
+        console.log(`   ✅ Jarvis triggered for heartbeat check`);
       }
     });
   } catch (error) {

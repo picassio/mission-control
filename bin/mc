@@ -54,15 +54,35 @@ async function getAgentByName(name: string) {
 async function listTasks() {
   const mine = hasFlag('mine');
   const agentName = getArg('agent');
+  const statusFilter = getArg('status');
+  const activeOnly = hasFlag('active');
+  const blockedOnly = hasFlag('blocked');
+  const limit = parseInt(getArg('limit') || '20', 10);
   
   let query = supabase.from('tasks').select('*').order('created_at', { ascending: false });
   
+  // Filter by assignee
   if (mine && agentName) {
     const agent = await getAgentByName(agentName);
     query = query.contains('assignee_ids', [agent.id]);
   }
   
-  const { data, error } = await query.limit(20);
+  // Filter by status
+  if (statusFilter) {
+    query = query.eq('status', statusFilter);
+  }
+  
+  // Active only (exclude done and archived)
+  if (activeOnly) {
+    query = query.not('status', 'in', '("done","archived")');
+  }
+  
+  // Blocked only
+  if (blockedOnly) {
+    query = query.eq('status', 'blocked');
+  }
+  
+  const { data, error } = await query.limit(limit);
   if (error) throw error;
   
   if (!data || data.length === 0) {
@@ -81,6 +101,8 @@ async function listTasks() {
     }
     console.log('');
   }
+  
+  console.log(`Showing ${data.length} task(s)`);
 }
 
 async function createTask() {
@@ -1125,7 +1147,12 @@ function showHelp() {
 Mission Control CLI (mc)
 
 TASK COMMANDS:
-  mc tasks [--mine] [--agent <name>]      List tasks
+  mc tasks [options]                      List tasks with filters:
+    --mine --agent <name>                   Tasks assigned to you
+    --status <status>                       Filter by status (inbox, in_progress, blocked, etc)
+    --active                                Only active tasks (exclude done/archived)
+    --blocked                               Only blocked tasks
+    --limit <n>                             Number of results (default: 20)
   mc task <id> [--status <status>]        Get or update a task
   mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>] [--parent <id>]
                                           Create a new task (or subtask with --parent)
@@ -1169,7 +1196,10 @@ TASK PRIORITIES:
   low, medium, high, critical
 
 EXAMPLES:
-  mc tasks --mine --agent friday
+  mc tasks --active                       # All non-done tasks
+  mc tasks --status blocked               # Only blocked tasks
+  mc tasks --status in_progress --limit 5 # In-progress tasks, max 5
+  mc tasks --mine --agent friday          # Tasks assigned to Friday
   mc task create --title "Fix login bug" --priority high --assignee friday --agent jarvis
   mc task create --title "Research AI trends" --desc "Find latest papers" --assignee vision,shuri --tags research,ai
   mc task abc-123 --status in_progress
