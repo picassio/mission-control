@@ -96,12 +96,19 @@ async function triggerAgent(agentName: string, taskId: string, taskTitle: string
   runningAgents.add(agentId);
   
   // Send heartbeat - agent is active when triggered
-  const agent = agents.find(a => a.name.toLowerCase() === agentId);
-  if (agent) {
+  // agents is a Map<uuid, Agent>, so we need to find by name
+  let agentDbId: string | null = null;
+  for (const [id, agent] of agents) {
+    if (agent.name.toLowerCase() === agentId) {
+      agentDbId = id;
+      break;
+    }
+  }
+  if (agentDbId) {
     await supabase
       .from('agents')
       .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
-      .eq('id', agent.id);
+      .eq('id', agentDbId);
   }
   
   console.log(`\n🔔 Triggering ${agentName} for task: ${taskTitle}`);
