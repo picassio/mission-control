@@ -70,6 +70,17 @@ export const messagesApi = {
       .single();
     
     if (error) throw error;
+    
+    // Also create an activity so comments show in Live Feed
+    await supabase.from('activities').insert({
+      type: 'comment',
+      task_id: message.task_id,
+      agent_id: message.from_agent_id || null,
+      user_id: message.from_user_id || null,
+      message: message.content,
+      metadata: { mentions: message.mentions || [] },
+    });
+    
     return data as Message;
   },
 
