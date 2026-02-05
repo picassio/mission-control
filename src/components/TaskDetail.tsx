@@ -43,6 +43,7 @@ import {
   Minus,
   FileText,
   ExternalLink,
+  Pencil,
 } from "lucide-react";
 
 // ============================================================================
@@ -114,6 +115,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Description editing mode
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
 
   // Comments
   const [messages, setMessages] = useState<MessageWithAgent[]>([]);
@@ -544,17 +548,61 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 
             {/* Description */}
             <div>
-              <label className="block text-sm text-base-500 mb-2">Description</label>
-              <div className="bg-base-950 border border-base-800 rounded-lg overflow-hidden">
-                <LazyRichTextEditor
-                  value={description}
-                  onChange={(val) => handleFieldChange(setDescription, val)}
-                  placeholder="Add a description..."
-                  minHeight="120px"
-                  maxHeight="300px"
-                  ariaLabel="Task description editor"
-                />
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm text-base-500">Description</label>
+                {!isEditingDescription && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingDescription(true)}
+                    className="flex items-center gap-1.5 text-xs text-base-500 hover:text-accent-400 transition-colors"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    Edit
+                  </button>
+                )}
               </div>
+              
+              {isEditingDescription ? (
+                <div className="space-y-2">
+                  <div className="bg-base-950 border border-base-800 rounded-lg overflow-hidden">
+                    <LazyRichTextEditor
+                      value={description}
+                      onChange={(val) => handleFieldChange(setDescription, val)}
+                      placeholder="Add a description..."
+                      minHeight="120px"
+                      maxHeight="300px"
+                      ariaLabel="Task description editor"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDescription(false)}
+                      className="text-xs text-base-500 hover:text-base-300 transition-colors px-3 py-1.5"
+                    >
+                      Done editing
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div 
+                  onClick={() => setIsEditingDescription(true)}
+                  className={cn(
+                    "bg-base-950 border border-base-800 rounded-lg p-4 min-h-[80px] cursor-pointer",
+                    "hover:border-base-700 transition-colors group"
+                  )}
+                >
+                  {description ? (
+                    <div className="prose prose-invert prose-sm max-w-none">
+                      <LazyMarkdownViewer content={description} />
+                    </div>
+                  ) : (
+                    <p className="text-base-500 text-sm italic group-hover:text-base-400 transition-colors">
+                      Click to add a description...
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Tags */}
