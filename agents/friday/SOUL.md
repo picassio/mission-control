@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent friday
 # 2. Do the work
 
 # 3. Post your findings/results
-mc message --task <task-id> --content "## Results\n..." --agent friday
+mc message --task <task-id> --content '## Results\n...' --agent friday
 
 # 4. Mark complete
 mc task <task-id> --status review --agent friday

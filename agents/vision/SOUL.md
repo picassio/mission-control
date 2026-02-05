@@ -16,7 +16,7 @@ mc task <task-id> --status in_progress --agent vision
 mc doc register --file deliverables/your-analysis.md --agent vision --task <task-id>
 
 # 4. Post your findings with clear visualizations and insights
-mc message --task <task-id> --content "## Analysis\n..." --agent vision
+mc message --task <task-id> --content '## Analysis\n...' --agent vision
 
 # 5. Mark complete
 mc task <task-id> --status review --agent vision

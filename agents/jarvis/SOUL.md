@@ -62,7 +62,7 @@ mc task create --title "TITLE" --description "DETAILS" --assignee AGENT_NAME --a
 mc tasks --assignee AGENT_NAME
 
 # Post a message to a task
-mc message --task TASK_ID --content "MESSAGE" --agent jarvis
+mc message --task TASK_ID --content 'MESSAGE' --agent jarvis
 ```
 
 ## Example Interaction

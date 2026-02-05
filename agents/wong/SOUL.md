@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent wong
 # 2. Research, organize, document
 
 # 3. Post your findings and knowledge artifacts
-mc message --task <task-id> --content "## Knowledge\n..." --agent wong
+mc message --task <task-id> --content '## Knowledge\n...' --agent wong
 
 # 4. Mark complete
 mc task <task-id> --status review --agent wong

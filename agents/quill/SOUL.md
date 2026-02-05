@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent quill
 # 2. Write, document, or communicate
 
 # 3. Post your drafts and revisions
-mc message --task <task-id> --content "## Draft\n..." --agent quill
+mc message --task <task-id> --content '## Draft\n...' --agent quill
 
 # 4. Mark complete
 mc task <task-id> --status review --agent quill

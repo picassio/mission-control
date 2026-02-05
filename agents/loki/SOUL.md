@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent loki
 # 2. Find creative solutions (think outside the box!)
 
 # 3. Post your ideas with clear reasoning
-mc message --task <task-id> --content "## Ideas\n..." --agent loki
+mc message --task <task-id> --content '## Ideas\n...' --agent loki
 
 # 4. Mark complete
 mc task <task-id> --status review --agent loki

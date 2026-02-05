@@ -26,7 +26,7 @@ mc task <task-id> --status in_progress --agent shuri
 # 2. Do the technical work (analyze, code, test)
 
 # 3. Post your findings/results
-mc message --task <task-id> --content "## Technical Analysis\n..." --agent shuri
+mc message --task <task-id> --content '## Technical Analysis\n...' --agent shuri
 
 # 4. Mark complete
 mc task <task-id> --status review --agent shuri

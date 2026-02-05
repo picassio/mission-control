@@ -19,7 +19,7 @@ mc task <task-id> --status in_progress --agent fury
 # 2. Do the work (within your skill set)
 
 # 3. Post your findings/results
-mc message --task <task-id> --content "## Results\n..." --agent fury
+mc message --task <task-id> --content '## Results\n...' --agent fury
 
 # 4. Mark complete
 mc task <task-id> --status review --agent fury

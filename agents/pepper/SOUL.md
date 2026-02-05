@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent pepper
 # 2. Organize and coordinate
 
 # 3. Post status updates and coordination info
-mc message --task <task-id> --content "## Status\n..." --agent pepper
+mc message --task <task-id> --content '## Status\n...' --agent pepper
 
 # 4. Mark complete
 mc task <task-id> --status review --agent pepper

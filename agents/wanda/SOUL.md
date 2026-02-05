@@ -13,7 +13,7 @@ mc task <task-id> --status in_progress --agent wanda
 # 2. Design and implement integrations
 
 # 3. Post your findings and implementation details
-mc message --task <task-id> --content "## Integration\n..." --agent wanda
+mc message --task <task-id> --content '## Integration\n...' --agent wanda
 
 # 4. Mark complete
 mc task <task-id> --status review --agent wanda
