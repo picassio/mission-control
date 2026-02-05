@@ -285,11 +285,12 @@ agents/<your-name>/
    EOF
    ```
 
-2. **Documents are auto-discovered**: Mission Control periodically scans workspaces for new `.md` files in `deliverables/`, `research/`, `reports/`, and `workspace/` directories.
+2. **Documents are auto-registered**: The agent daemon scans workspaces every 10 minutes and automatically registers new `.md` files in `deliverables/`, `research/`, and `reports/` directories.
 
-3. **To manually trigger a scan** (if you want immediate visibility):
-   - Admins can click "Scan Workspaces" in the Documents page
-   - Or use the API: `POST /api/documents/scan`
+3. **Your documents will appear in**:
+   - Live Activity Feed (when registered)
+   - Documents page (filterable by agent)
+   - Task detail (if linked to a task)
 
 ### Document Types
 
