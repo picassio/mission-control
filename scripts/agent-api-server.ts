@@ -464,6 +464,209 @@ async function reloadGateway(): Promise<boolean> {
   }
 }
 
+// ==================== Cron/Heartbeat Sync ====================
+
+interface CronJob {
+  id: string;
+  name: string;
+  agentId: string;
+  schedule: { kind: string; expr?: string; every?: string };
+  enabled: boolean;
+}
+
+/**
+ * Get all cron jobs from OpenClaw
+ */
+async function getCronJobs(): Promise<CronJob[]> {
+  try {
+    const { stdout } = await execAsync("openclaw cron list --json", { timeout: 10000 });
+    return JSON.parse(stdout);
+  } catch {
+    // Fallback: parse table output
+    try {
+      const { stdout } = await execAsync("openclaw cron list", { timeout: 10000 });
+      const jobs: CronJob[] = [];
+      const lines = stdout.split("\n").slice(1); // Skip header
+      for (const line of lines) {
+        const match = line.match(/^(\S+)\s+(\S+-heartbeat)\s+(?:cron|every)\s+(.+?)\s+/);
+        if (match) {
+          const agentMatch = match[2].match(/^(\w+)-heartbeat$/);
+          if (agentMatch) {
+            jobs.push({
+              id: match[1],
+              name: match[2],
+              agentId: agentMatch[1],
+              schedule: { kind: "cron", expr: match[3] },
+              enabled: true,
+            });
+          }
+        }
+      }
+      return jobs;
+    } catch {
+      return [];
+    }
+  }
+}
+
+/**
+ * Calculate staggered cron expression for an agent.
+ * Agents are spread evenly across the interval to avoid queue backup.
+ * 
+ * @param agentIndex - Position of this agent (0-based)
+ * @param totalAgents - Total number of agents
+ * @param intervalMinutes - Heartbeat interval in minutes (e.g., 30)
+ * @returns Cron expression like "3,33 * * * *"
+ */
+function calculateStaggeredCron(agentIndex: number, totalAgents: number, intervalMinutes: number): string {
+  // Spread agents evenly across the interval
+  // With 10 agents and 30 min interval, each agent is offset by 3 minutes
+  const offsetMinutes = Math.floor((intervalMinutes / totalAgents) * agentIndex);
+  
+  // Create minute values for each occurrence in an hour
+  const occurrencesPerHour = Math.floor(60 / intervalMinutes);
+  const minutes: number[] = [];
+  
+  for (let i = 0; i < occurrencesPerHour; i++) {
+    const minute = (offsetMinutes + (i * intervalMinutes)) % 60;
+    minutes.push(minute);
+  }
+  
+  // Sort and dedupe
+  const uniqueMinutes = [...new Set(minutes)].sort((a, b) => a - b);
+  
+  return `${uniqueMinutes.join(",")} * * * *`;
+}
+
+/**
+ * Sync agent heartbeat to OpenClaw cron.
+ * Creates or updates the cron job based on DB settings.
+ */
+async function syncAgentHeartbeat(
+  agentName: string, 
+  intervalSeconds: number,
+  cronOffset?: number
+): Promise<{ success: boolean; cronId?: string; schedule?: string; error?: string }> {
+  const agentId = agentName.toLowerCase();
+  const jobName = `${agentId}-heartbeat`;
+  const intervalMinutes = Math.max(15, Math.round(intervalSeconds / 60)); // Min 15 min
+  
+  try {
+    // Get existing cron jobs
+    const jobs = await getCronJobs();
+    const existingJob = jobs.find(j => j.name === jobName || j.agentId === agentId);
+    
+    // Get all agents to calculate stagger
+    const { data: agents } = await supabase
+      .from("agents")
+      .select("name, heartbeat_interval, heartbeat_cron_offset")
+      .order("created_at");
+    
+    const totalAgents = agents?.length || 1;
+    const agentIndex = agents?.findIndex(a => a.name.toLowerCase() === agentId) ?? 0;
+    
+    // Use provided offset or calculate based on position
+    const effectiveOffset = cronOffset ?? agentIndex;
+    const cronExpr = calculateStaggeredCron(effectiveOffset, totalAgents, intervalMinutes);
+    
+    if (existingJob) {
+      // Update existing job
+      const { stdout } = await execAsync(
+        `openclaw cron edit ${existingJob.id} --cron "${cronExpr}"`,
+        { timeout: 10000 }
+      );
+      console.log(`📅 Updated heartbeat for ${agentId}: ${cronExpr}`);
+      return { success: true, cronId: existingJob.id, schedule: cronExpr };
+    } else {
+      // Create new job
+      const { stdout } = await execAsync(
+        `openclaw cron add --name "${jobName}" --agent ${agentId} --cron "${cronExpr}" --message "Check Mission Control: mc tasks --mine --agent ${agentId}. Work on assigned tasks or reply HEARTBEAT_OK." --session isolated`,
+        { timeout: 10000 }
+      );
+      // Try to extract the job ID from output
+      const idMatch = stdout.match(/"id":\s*"([^"]+)"/);
+      const cronId = idMatch?.[1];
+      console.log(`📅 Created heartbeat for ${agentId}: ${cronExpr}`);
+      return { success: true, cronId, schedule: cronExpr };
+    }
+  } catch (err) {
+    const error = (err as Error).message;
+    console.error(`❌ Failed to sync heartbeat for ${agentId}:`, error);
+    return { success: false, error };
+  }
+}
+
+/**
+ * Delete agent's heartbeat cron job
+ */
+async function deleteAgentHeartbeat(agentName: string): Promise<boolean> {
+  const agentId = agentName.toLowerCase();
+  const jobName = `${agentId}-heartbeat`;
+  
+  try {
+    const jobs = await getCronJobs();
+    const job = jobs.find(j => j.name === jobName || j.agentId === agentId);
+    
+    if (job) {
+      await execAsync(`openclaw cron rm ${job.id}`, { timeout: 10000 });
+      console.log(`🗑️ Deleted heartbeat for ${agentId}`);
+    }
+    return true;
+  } catch (err) {
+    console.error(`❌ Failed to delete heartbeat for ${agentId}:`, (err as Error).message);
+    return false;
+  }
+}
+
+/**
+ * Recalculate all agent heartbeat schedules to maintain even staggering.
+ * Call this when agents are added/removed.
+ */
+async function rebalanceAllHeartbeats(): Promise<{ success: boolean; updated: number; errors: string[] }> {
+  const errors: string[] = [];
+  let updated = 0;
+  
+  try {
+    const { data: agents } = await supabase
+      .from("agents")
+      .select("name, heartbeat_interval, heartbeat_cron_offset")
+      .order("created_at");
+    
+    if (!agents || agents.length === 0) {
+      return { success: true, updated: 0, errors: [] };
+    }
+    
+    // Use most common interval or default to 30 min
+    const intervals = agents.map(a => a.heartbeat_interval || 1800);
+    const commonInterval = Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length);
+    const intervalMinutes = Math.max(15, Math.round(commonInterval / 60));
+    
+    for (let i = 0; i < agents.length; i++) {
+      const agent = agents[i];
+      const result = await syncAgentHeartbeat(
+        agent.name,
+        agent.heartbeat_interval || 1800,
+        i // Use index for staggering
+      );
+      
+      if (result.success) {
+        updated++;
+        // Update offset in DB
+        await supabase
+          .from("agents")
+          .update({ heartbeat_cron_offset: i })
+          .ilike("name", agent.name);
+      } else {
+        errors.push(`${agent.name}: ${result.error}`);
+      }
+    }
+    
+    return { success: errors.length === 0, updated, errors };
+  } catch (err) {
+    return { success: false, updated, errors: [(err as Error).message] };
+  }
+}
+
 // ==================== API Handlers ====================
 
 async function handleCreateAgent(req: Request): Promise<Response> {
@@ -529,8 +732,12 @@ async function handleCreateAgent(req: Request): Promise<Response> {
     const skillsSync = await syncAgentSkillsToOpenClaw(agent.name);
     console.log(`🔄 Skills sync for ${agent.name}:`, skillsSync);
 
-    // Reload gateway
+    // Reload gateway first so agent is registered
     const reloaded = await reloadGateway();
+
+    // Rebalance all heartbeats to maintain staggering
+    const heartbeatSync = await rebalanceAllHeartbeats();
+    console.log(`📅 Heartbeat rebalance:`, heartbeatSync);
 
     return Response.json({
       success: true,
@@ -538,6 +745,8 @@ async function handleCreateAgent(req: Request): Promise<Response> {
       workspace: workspacePath,
       gatewayReloaded: reloaded,
       skillsSynced: skillsSync.success,
+      heartbeatsSynced: heartbeatSync.success,
+      heartbeatsUpdated: heartbeatSync.updated,
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -652,6 +861,17 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
       console.log(`🔄 Skills sync for ${body.name || current.name}:`, skillsSync);
     }
 
+    // Sync heartbeat if interval changed or name changed
+    let heartbeatSynced = false;
+    if (body.heartbeat_interval !== undefined || (body.name && body.name !== current.name)) {
+      const heartbeatSync = await syncAgentHeartbeat(
+        body.name || current.name,
+        body.heartbeat_interval || current.heartbeat_interval || 1800
+      );
+      heartbeatSynced = heartbeatSync.success;
+      console.log(`📅 Heartbeat sync for ${body.name || current.name}:`, heartbeatSync);
+    }
+
     const reloaded = await reloadGateway();
 
     return Response.json({
@@ -659,6 +879,7 @@ async function handleUpdateAgent(req: Request): Promise<Response> {
       agent,
       gatewayReloaded: reloaded,
       skillsSynced,
+      heartbeatSynced,
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -699,12 +920,21 @@ async function handleDeleteAgent(req: Request): Promise<Response> {
     const archivePath = archiveWorkspace(agent.name);
     removeAgentFromOpenClaw(agent.name.toLowerCase());
 
+    // Delete heartbeat cron job
+    const heartbeatDeleted = await deleteAgentHeartbeat(agent.name);
+
     const reloaded = await reloadGateway();
+
+    // Rebalance remaining agents' heartbeats
+    const heartbeatRebalance = await rebalanceAllHeartbeats();
+    console.log(`📅 Heartbeat rebalance after delete:`, heartbeatRebalance);
 
     return Response.json({
       success: true,
       archived: archivePath,
       gatewayReloaded: reloaded,
+      heartbeatDeleted,
+      heartbeatsRebalanced: heartbeatRebalance.updated,
     });
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -1068,6 +1298,88 @@ async function handleSyncAgentSkills(req: Request): Promise<Response> {
     if (!result.success) {
       return Response.json({ error: result.error }, { status: 500 });
     }
+    return Response.json(result);
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+// ==================== Heartbeat Handlers ====================
+
+async function handleGetHeartbeats(): Promise<Response> {
+  try {
+    const jobs = await getCronJobs();
+    
+    // Get agent info from DB
+    const { data: agents } = await supabase
+      .from("agents")
+      .select("name, heartbeat_interval, heartbeat_cron_offset")
+      .order("name");
+    
+    const agentMap = new Map(agents?.map(a => [a.name.toLowerCase(), a]) || []);
+    
+    const heartbeats = jobs
+      .filter(j => j.name?.includes("-heartbeat"))
+      .map(j => {
+        const dbAgent = agentMap.get(j.agentId);
+        return {
+          cronId: j.id,
+          agentId: j.agentId,
+          agentName: dbAgent?.name || j.agentId,
+          schedule: j.schedule,
+          intervalMinutes: dbAgent?.heartbeat_interval ? Math.round(dbAgent.heartbeat_interval / 60) : null,
+          cronOffset: dbAgent?.heartbeat_cron_offset,
+          enabled: j.enabled,
+        };
+      });
+    
+    return Response.json({
+      success: true,
+      heartbeats,
+      totalAgents: agents?.length || 0,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleRebalanceHeartbeats(): Promise<Response> {
+  try {
+    const result = await rebalanceAllHeartbeats();
+    return Response.json({
+      success: result.success,
+      updated: result.updated,
+      errors: result.errors,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleSyncHeartbeat(req: Request): Promise<Response> {
+  try {
+    const body = await req.json();
+    const agentName = body.agent_name as string;
+    const intervalSeconds = body.interval_seconds as number | undefined;
+    
+    if (!agentName) {
+      return Response.json({ error: "agent_name is required" }, { status: 400 });
+    }
+    
+    // Get current agent from DB
+    const { data: agent } = await supabase
+      .from("agents")
+      .select("heartbeat_interval, heartbeat_cron_offset")
+      .ilike("name", agentName)
+      .single();
+    
+    if (!agent) {
+      return Response.json({ error: "Agent not found" }, { status: 404 });
+    }
+    
+    const interval = intervalSeconds || agent.heartbeat_interval || 1800;
+    const result = await syncAgentHeartbeat(agentName, interval, agent.heartbeat_cron_offset);
+    
     return Response.json(result);
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 500 });
@@ -1473,12 +1785,15 @@ const server = Bun.serve({
         "/api/skills/assign",
         "/api/documents/register",
         "/api/documents/scan",
+        "/api/heartbeats/rebalance",
+        "/api/heartbeats/sync",
       ];
 
       // Status endpoint requires auth but not admin
       const authRequiredPaths = [
         "/api/agents/status",
         "/api/documents",
+        "/api/heartbeats",
         ...protectedPaths
       ];
       
@@ -1529,6 +1844,23 @@ const server = Bun.serve({
       // Sync agent skills to OpenClaw (apply restrictions)
       if (url.pathname === "/api/skills/assign" && method === "POST") {
         return respond(await handleSyncAgentSkills(req));
+      }
+
+      // ==================== Heartbeat/Cron Routes ====================
+
+      // Get all heartbeat cron jobs
+      if (url.pathname === "/api/heartbeats" && method === "GET") {
+        return respond(await handleGetHeartbeats());
+      }
+
+      // Rebalance all heartbeats
+      if (url.pathname === "/api/heartbeats/rebalance" && method === "POST") {
+        return respond(await handleRebalanceHeartbeats());
+      }
+
+      // Sync single agent heartbeat
+      if (url.pathname === "/api/heartbeats/sync" && method === "POST") {
+        return respond(await handleSyncHeartbeat(req));
       }
 
       // ==================== Documents Routes ====================

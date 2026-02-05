@@ -374,9 +374,9 @@ export function AgentFormModal({
           <div className="flex items-center gap-4">
             <input
               type="range"
-              min={5}
+              min={15}
               max={60}
-              step={5}
+              step={15}
               value={heartbeatInterval}
               onChange={(e) => setHeartbeatInterval(Number(e.target.value))}
               className="flex-1"
@@ -387,7 +387,7 @@ export function AgentFormModal({
             </span>
           </div>
           <p className="text-xs text-text-muted mt-1.5">
-            How often the agent checks for new tasks (instant triggers still work)
+            How often the agent checks for new tasks. Schedules are auto-staggered to prevent queue backup.
           </p>
         </div>
         
