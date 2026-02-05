@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useTaskWithDetails, useTaskMutations, useAgents } from "../hooks";
+import { useTaskWithDetails, useTaskMutations, useAgents, useTaskDocuments } from "../hooks";
 import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
@@ -41,6 +41,8 @@ import {
   Archive,
   Flame,
   Minus,
+  FileText,
+  ExternalLink,
 } from "lucide-react";
 
 // ============================================================================
@@ -85,9 +87,12 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   // Data fetching
   const { data: taskDetails, loading: taskLoading, refetch } = useTaskWithDetails(taskId);
   const { data: agents } = useAgents();
+  const { data: documentsData } = useTaskDocuments(taskId);
   const { updateAsync, deleteAsync } = useTaskMutations();
   const { user } = useAuth();
   const toast = useToast();
+  
+  const taskDocuments = documentsData?.documents || [];
 
   // Form state
   const [title, setTitle] = useState("");
@@ -564,6 +569,46 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                     >
                       {tag}
                     </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Documents Section */}
+            {taskDocuments.length > 0 && (
+              <div className="border-t border-base-800 pt-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <FileText className="w-5 h-5 text-accent-500" />
+                  <h3 className="text-lg font-semibold text-base-100">
+                    Related Documents ({taskDocuments.length})
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {taskDocuments.map((doc) => (
+                    <a
+                      key={doc.id}
+                      href={`/documents?search=${encodeURIComponent(doc.title)}`}
+                      className="flex items-center gap-3 p-3 bg-base-800/50 hover:bg-base-800 rounded-lg transition-colors group"
+                    >
+                      <span className="text-lg">
+                        {doc.type === 'deliverable' ? '📦' : 
+                         doc.type === 'research' ? '🔬' : 
+                         doc.type === 'protocol' ? '📋' : '📄'}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-base-200 truncate group-hover:text-accent-400 transition-colors">
+                          {doc.title}
+                        </div>
+                        <div className="text-xs text-base-500 flex items-center gap-2">
+                          {doc.agents && (
+                            <span>{doc.agents.avatar_emoji} {doc.agents.name}</span>
+                          )}
+                          <span>•</span>
+                          <span>{formatRelativeTime(doc.updated_at)}</span>
+                        </div>
+                      </div>
+                      <ExternalLink className="w-4 h-4 text-base-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </a>
                   ))}
                 </div>
               </div>

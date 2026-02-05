@@ -256,6 +256,59 @@ mc agents --verbose    # Detailed view
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
 
+## 📄 Document Registration
+
+When you create deliverables, research, or reports, they should be saved to your workspace AND registered in Mission Control for visibility.
+
+### Workspace Structure
+```
+agents/<your-name>/
+  deliverables/     # Final deliverables (reports, analyses, recommendations)
+  research/         # Research notes and findings
+  reports/          # Status reports, summaries
+  workspace/        # Working files, drafts
+```
+
+### Creating Documents
+
+1. **Save to appropriate directory**:
+   ```bash
+   # Example: Create a research document
+   cat > agents/<your-name>/research/my-research.md << 'EOF'
+   # Research Title
+   
+   **Date:** $(date)
+   **Researcher:** Your Name
+   
+   ## Findings
+   ...
+   EOF
+   ```
+
+2. **Documents are auto-discovered**: Mission Control periodically scans workspaces for new `.md` files in `deliverables/`, `research/`, `reports/`, and `workspace/` directories.
+
+3. **To manually trigger a scan** (if you want immediate visibility):
+   - Admins can click "Scan Workspaces" in the Documents page
+   - Or use the API: `POST /api/documents/scan`
+
+### Document Types
+
+| Type | Directory | Use For |
+|------|-----------|---------|
+| `deliverable` | `deliverables/` | Final work products, client-ready outputs |
+| `research` | `research/` | Research findings, analysis, investigations |
+| `protocol` | `reports/` | Process docs, procedures, guidelines |
+| `draft` | `workspace/` | Work in progress, informal notes |
+
+### Best Practices
+
+- **Include metadata** at the top: date, author, task ID (if applicable)
+- **Use clear titles** that describe the content
+- **Link to tasks** when the document is a deliverable for a specific task
+- **Keep deliverables polished** - they're visible to the whole team
+
+---
+
 ## Phase 4: Update Memory
 
 - [ ] Update `memory/WORKING.md` with current state
