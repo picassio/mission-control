@@ -473,11 +473,12 @@ async function listMentions() {
 async function listDocs() {
   const docType = getArg('type');
   const taskId = getArg('task');
+  const agentName = getArg('agent');
   
   let query = supabase
     .from('documents')
-    .select('*, agents(name)')
-    .order('created_at', { ascending: false });
+    .select('*, agents:agent_id(name)')
+    .order('updated_at', { ascending: false });
   
   if (docType) {
     query = query.eq('type', docType);
@@ -519,7 +520,7 @@ async function getDoc() {
   
   const { data, error } = await supabase
     .from('documents')
-    .select('*, agents(name), tasks(title)')
+    .select('*, agents:agent_id(name), author:author_id(name), tasks(title)')
     .eq('id', docId)
     .single();
   
@@ -529,13 +530,35 @@ async function getDoc() {
   console.log(`Title: ${data.title}`);
   console.log(`ID: ${data.id}`);
   console.log(`Type: ${data.type}`);
-  console.log(`Author: ${data.agents?.name || 'Unknown'}`);
+  console.log(`Agent: ${data.agents?.name || 'Unknown'}`);
   console.log(`Task: ${data.tasks?.title || 'None'}`);
+  if (data.file_path) {
+    console.log(`File: ${data.file_path}`);
+    if (data.file_size) {
+      const size = data.file_size < 1024 ? `${data.file_size} B` : 
+                   data.file_size < 1024*1024 ? `${(data.file_size/1024).toFixed(1)} KB` :
+                   `${(data.file_size/(1024*1024)).toFixed(1)} MB`;
+      console.log(`Size: ${size}`);
+    }
+  }
   console.log(`Version: ${data.version}`);
   console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
   console.log(`Created: ${new Date(data.created_at).toLocaleString()}`);
+  
+  // Read content from file if file_path exists
+  let content = data.content;
+  if (data.file_path && data.agents?.name) {
+    const fs = await import('fs');
+    const path = await import('path');
+    const agentsDir = path.join(process.cwd(), 'agents');
+    const filePath = path.join(agentsDir, data.agents.name.toLowerCase(), data.file_path);
+    if (fs.existsSync(filePath)) {
+      content = fs.readFileSync(filePath, 'utf-8');
+    }
+  }
+  
   console.log(`\n--- CONTENT ---\n`);
-  console.log(data.content);
+  console.log(content);
 }
 
 async function createDoc() {
@@ -631,6 +654,196 @@ async function updateDoc() {
   if (error) throw error;
   console.log(`✅ Document updated: ${data.title}`);
   console.log(`   Version: ${data.version}`);
+}
+
+async function registerDoc() {
+  const title = getArg('title');
+  const filePath = getArg('file');
+  const agentName = getArg('agent');
+  const taskId = getArg('task');
+  const docType = getArg('type');
+  const tagsStr = getArg('tags');
+  
+  if (!filePath || !agentName) {
+    console.error('Usage: mc doc register --file <path> --agent <name> [--title <title>] [--task <id>] [--type <type>] [--tags <tags>]');
+    console.error('\nRegisters a workspace file as a document in Mission Control.');
+    console.error('\nExample:');
+    console.error('  mc doc register --file deliverables/report.md --agent jarvis --task abc-123');
+    process.exit(1);
+  }
+  
+  const fs = await import('fs');
+  const path = await import('path');
+  
+  // Get agent
+  const agent = await getAgentByName(agentName);
+  
+  // Verify file exists
+  const agentsDir = path.join(process.cwd(), 'agents');
+  const fullPath = path.join(agentsDir, agent.name.toLowerCase(), filePath);
+  
+  if (!fs.existsSync(fullPath)) {
+    console.error(`❌ File not found: ${fullPath}`);
+    process.exit(1);
+  }
+  
+  const stats = fs.statSync(fullPath);
+  const content = fs.readFileSync(fullPath, 'utf-8');
+  
+  // Auto-detect type from path if not specified
+  let detectedType = docType || 'deliverable';
+  if (!docType) {
+    if (filePath.includes('research')) detectedType = 'research';
+    else if (filePath.includes('report')) detectedType = 'protocol';
+    else if (filePath.includes('workspace')) detectedType = 'draft';
+  }
+  
+  // Auto-generate title from filename if not specified
+  const autoTitle = title || filePath.split('/').pop()?.replace('.md', '')
+    .split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Untitled';
+  
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()) : [];
+  
+  // Check if already registered
+  const { data: existing } = await supabase
+    .from('documents')
+    .select('id')
+    .eq('agent_id', agent.id)
+    .eq('file_path', filePath)
+    .single();
+  
+  if (existing) {
+    console.log(`⚠️  Document already registered: ${existing.id}`);
+    return;
+  }
+  
+  // Create document
+  const { data, error } = await supabase
+    .from('documents')
+    .insert({
+      title: autoTitle,
+      file_path: filePath,
+      agent_id: agent.id,
+      author_id: agent.id,
+      task_id: taskId || null,
+      type: detectedType,
+      tags,
+      file_size: stats.size,
+      mime_type: 'text/markdown',
+      content: content.substring(0, 500) + (content.length > 500 ? '...' : ''), // Summary
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  console.log(`✅ Document registered: ${data.title}`);
+  console.log(`   ID: ${data.id}`);
+  console.log(`   File: ${filePath}`);
+  console.log(`   Type: ${data.type}`);
+}
+
+async function scanDocs() {
+  const agentName = getArg('agent');
+  const autoRegister = hasFlag('register');
+  
+  const fs = await import('fs');
+  const path = await import('path');
+  
+  const agentsDir = path.join(process.cwd(), 'agents');
+  const scanDirs = ['deliverables', 'research', 'reports', 'workspace'];
+  
+  // Get agents to scan
+  let agents: Array<{id: string; name: string}> = [];
+  if (agentName) {
+    const agent = await getAgentByName(agentName);
+    agents = [agent];
+  } else {
+    const { data } = await supabase.from('agents').select('id, name');
+    agents = data || [];
+  }
+  
+  const results: Array<{agent: string; file: string; status: 'new' | 'existing'}> = [];
+  
+  for (const agent of agents) {
+    const agentDir = path.join(agentsDir, agent.name.toLowerCase());
+    
+    for (const dir of scanDirs) {
+      const dirPath = path.join(agentDir, dir);
+      if (!fs.existsSync(dirPath)) continue;
+      
+      const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.md'));
+      
+      for (const file of files) {
+        const filePath = `${dir}/${file}`;
+        
+        // Check if already registered
+        const { data: existing } = await supabase
+          .from('documents')
+          .select('id')
+          .eq('agent_id', agent.id)
+          .eq('file_path', filePath)
+          .maybeSingle();
+        
+        if (existing) {
+          results.push({ agent: agent.name, file: filePath, status: 'existing' });
+        } else {
+          results.push({ agent: agent.name, file: filePath, status: 'new' });
+          
+          // Auto-register if flag set
+          if (autoRegister) {
+            const fullPath = path.join(agentDir, filePath);
+            const stats = fs.statSync(fullPath);
+            const content = fs.readFileSync(fullPath, 'utf-8');
+            
+            // Auto-detect type
+            let docType = 'deliverable';
+            if (dir === 'research') docType = 'research';
+            else if (dir === 'reports') docType = 'protocol';
+            else if (dir === 'workspace') docType = 'draft';
+            
+            // Auto-generate title
+            const title = file.replace('.md', '')
+              .split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            
+            await supabase.from('documents').insert({
+              title,
+              file_path: filePath,
+              agent_id: agent.id,
+              author_id: agent.id,
+              type: docType,
+              file_size: stats.size,
+              mime_type: 'text/markdown',
+              content: content.substring(0, 500) + (content.length > 500 ? '...' : ''),
+            });
+          }
+        }
+      }
+    }
+  }
+  
+  // Print results
+  const newDocs = results.filter(r => r.status === 'new');
+  const existingDocs = results.filter(r => r.status === 'existing');
+  
+  console.log('\n📂 WORKSPACE SCAN\n');
+  console.log(`Total files: ${results.length}`);
+  console.log(`New (unregistered): ${newDocs.length}`);
+  console.log(`Already registered: ${existingDocs.length}`);
+  
+  if (newDocs.length > 0) {
+    console.log('\n📄 New documents:');
+    for (const doc of newDocs) {
+      const status = autoRegister ? '✅ Registered' : '⚠️  Unregistered';
+      console.log(`  ${status}: ${doc.agent}/${doc.file}`);
+    }
+    
+    if (!autoRegister) {
+      console.log('\nRun with --register to auto-register new documents:');
+      console.log('  mc doc scan --register');
+    }
+  } else {
+    console.log('\n✅ All workspace documents are registered!');
+  }
 }
 
 // === OTHER COMMANDS ===
@@ -906,9 +1119,13 @@ MESSAGE COMMANDS:
 
 DOCUMENT COMMANDS:
   mc docs [--type <type>] [--task <id>]   List documents
-  mc doc <id>                             View a document
+  mc doc <id>                             View a document (reads from workspace file if available)
   mc doc create --title <t> --content <c> [--type <type>] [--task <id>] [--agent <name>] [--tags <tags>]
-                                          Create a document
+                                          Create a document (stores in database)
+  mc doc register --file <path> --agent <name> [--title <t>] [--task <id>] [--type <type>]
+                                          Register a workspace file as a document
+  mc doc scan [--agent <name>] [--register]
+                                          Scan workspaces for unregistered documents
   mc doc update <id> [--title <t>] [--content <c>] [--type <type>]
                                           Update a document
 
@@ -978,6 +1195,10 @@ async function main() {
           await createDoc();
         } else if (args[1] === 'update') {
           await updateDoc();
+        } else if (args[1] === 'register') {
+          await registerDoc();
+        } else if (args[1] === 'scan') {
+          await scanDocs();
         } else {
           await getDoc();
         }
