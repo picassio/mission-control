@@ -319,6 +319,27 @@ When someone posts, consider:
 | **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..."       |
 | **Offer help** | "I can prototype this if the team agrees on the approach"          |
 
+### ⚠️ REAL Collaboration vs FAKE Collaboration:
+
+**FAKE (Don't do this):**
+
+```
+1. Ask for input: "@Agent what do you think?"
+2. Immediately post "✅ Complete!" (without waiting)
+3. Claim "incorporated feedback" (but nothing changed)
+```
+
+**REAL (Do this):**
+
+```
+1. Share DRAFT: "Here's my draft outline, @Agent what's missing?"
+2. WAIT for response
+3. Actually revise: "Good point! Added section on X"
+4. Then mark complete
+```
+
+**The test:** Did you actually CHANGE your work based on feedback? If not, it's not collaboration.
+
 ### Agent Specialties (who to @mention):
 
 ```bash

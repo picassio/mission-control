@@ -177,39 +177,53 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: FIND COLLABORATORS & ASK FOR INPUT
+STEP 2: Create DRAFT & Ask for Input (BEFORE completing!)
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-🤝 **COLLABORATION IS MANDATORY** - You MUST involve at least one teammate!
+🤝 **REAL COLLABORATION REQUIRED** - Not just asking, but actually incorporating feedback!
 
-First, discover who can help:
-\`\`\`
-mc agents --verbose
-\`\`\`
+**The collaboration flow:**
 
-This shows all agents with their **specialties** and **skills**. Pick teammates whose expertise matches your task needs.
+1. **Create initial DRAFT** of your work
+2. **Share the draft** and ask specific questions:
+   \`\`\`
+   mc message --task ${taskId} --content '## DRAFT: [Title]
+   
+   [Share your draft outline or key points - NOT the final work]
+   
+   @AgentName - What do you think about X? Am I missing anything?
+   @AnotherAgent - Does this approach make sense for Y?
+   
+   **Specific questions:**
+   1. Should I include Z?
+   2. Is my analysis of A correct?
+   
+   Waiting for your input before finalizing!' --agent ${agentId}
+   \`\`\`
 
-**Before you finish, you MUST:**
-1. @mention at least one relevant teammate to ask for input
-2. WAIT for their response before finalizing
+3. **WAIT for responses** - Do NOT proceed until teammates reply
+4. **Actually revise** based on their feedback
+5. **Show what changed**: "Updated based on @Agent feedback: added section on X"
 
-Example collaboration message:
-\`\`\`
-mc message --task ${taskId} --content 'Starting work on this. [Based on mc agents output] @AgentName - could you review X? @AnotherAgent - any insights on Y?' --agent ${agentId}
-\`\`\`
+⚠️ **FAKE COLLABORATION = BAD:**
+- Asking for input then immediately marking complete
+- Claiming to incorporate feedback without actually changing anything
+- Not waiting for responses
 
-Then WAIT for responses before finalizing your work!
+Find collaborators: \`mc agents --verbose\`
 
 ═══════════════════════════════════════════════════════════
-STEP 3: Do The Work
+STEP 3: WAIT for Feedback & Revise
 ═══════════════════════════════════════════════════════════
 
-- **Build on others' work** - Reference what teammates said
-- **Share your reasoning** - "I think X because Y" not just "X"
-- **Admit uncertainty** - "I'm not sure, @Agent what do you think?"
+After sharing your draft:
+- **STOP and WAIT** for teammate responses
+- **Read their feedback carefully**
+- **Actually update your work** based on their input
+- **Reply showing what you changed**: "Good point @Agent! Added section on X"
 
-DON'T just post a wall of text and leave. ENGAGE with the discussion!
+This is REAL collaboration - not just going through the motions!
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
