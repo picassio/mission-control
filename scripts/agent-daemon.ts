@@ -200,25 +200,25 @@ ${creatorMention} - Ready for review!' --agent ${agentId}
 **Remember: Great teamwork = React to others + Ask questions + Share reasoning**
 
 ═══════════════════════════════════════════════════════════
-STEP 6: Wait for Responses OR Mark for Review
+STEP 6: Wait for Responses OR Submit for Testing
 ═══════════════════════════════════════════════════════════
 
 ⚠️ **IF YOU ASKED QUESTIONS** with @mentions:
-   → **DO NOT mark done/review yet!**
+   → **DO NOT mark testing yet!**
    → Wait for teammates to respond
    → The task stays in_progress until discussion completes
    → You can say "Waiting for input from @Agent before proceeding"
 
 ✅ **IF work is complete AND no pending questions**:
 \`\`\`
-mc task ${taskId} --status review --agent ${agentId}
+mc task ${taskId} --status testing --agent ${agentId}
 \`\`\`
-The task creator will review your work and mark it done.
+A tester agent will verify your work. If issues found, you'll get feedback to fix.
 
 ⚠️ CRITICAL REMINDERS:
 - READ existing comments FIRST - they are your context!
 - If you create files, run \`mc doc register --task ${taskId}\`!
-- **Don't close tasks with unanswered @mentions!**
+- **Don't submit for testing with unanswered @mentions!**
 - @mention ${creatorMention} so they're notified
 
 START NOW by reading the task and messages.`;
@@ -311,6 +311,332 @@ async function notifyTaskCompletion(taskId: string, taskTitle: string, status: s
       console.log(`   ✅ Telegram notification sent for task ${status}`);
     }
   });
+}
+
+// ============================================
+// TESTING PHASE FUNCTIONS
+// ============================================
+
+// Select appropriate tester agent based on task type
+function selectTesterAgent(task: { tags?: string[]; assignee_ids?: string[] }, workerAgentId?: string): string {
+  // Don't assign same agent as tester
+  const testerAgents = ['fury', 'vision', 'shuri', 'wong'];
+  
+  // Find worker agent name
+  let workerName: string | null = null;
+  if (workerAgentId) {
+    const worker = agents.get(workerAgentId);
+    workerName = worker?.name.toLowerCase() || null;
+  }
+  
+  const availableTesters = testerAgents.filter(name => name !== workerName);
+  
+  // Match by task tags
+  const tags = task.tags || [];
+  if (tags.some(t => ['security', 'audit', 'vulnerability'].includes(t.toLowerCase()))) {
+    if (availableTesters.includes('fury')) return 'fury';
+  }
+  if (tags.some(t => ['data', 'research', 'analysis', 'metrics'].includes(t.toLowerCase()))) {
+    if (availableTesters.includes('vision')) return 'vision';
+  }
+  if (tags.some(t => ['code', 'architecture', 'performance', 'tech'].includes(t.toLowerCase()))) {
+    if (availableTesters.includes('shuri')) return 'shuri';
+  }
+  if (tags.some(t => ['docs', 'documentation', 'knowledge', 'writing'].includes(t.toLowerCase()))) {
+    if (availableTesters.includes('wong')) return 'wong';
+  }
+  
+  // Default: random from available
+  return availableTesters[Math.floor(Math.random() * availableTesters.length)];
+}
+
+// Trigger tester agent to verify work
+async function triggerTesting(taskId: string, taskTitle: string, taskDescription?: string) {
+  // Get full task info
+  const { data: task } = await supabase
+    .from('tasks')
+    .select('*, agents!tasks_assignee_ids_fkey(id, name)')
+    .eq('id', taskId)
+    .single();
+  
+  if (!task) {
+    console.error(`   ❌ Task not found: ${taskId}`);
+    return;
+  }
+  
+  // Check if testing should be skipped
+  if (task.skip_testing) {
+    console.log(`   ⏭️ Testing skipped (skip_testing=true), moving to review`);
+    await supabase.from('tasks').update({ status: 'review' }).eq('id', taskId);
+    return;
+  }
+  
+  // Select tester
+  const workerAgentId = task.assignee_ids?.[0];
+  const testerName = selectTesterAgent(task, workerAgentId);
+  
+  // Find tester agent ID
+  let testerAgentId: string | null = null;
+  for (const [id, agent] of agents) {
+    if (agent.name.toLowerCase() === testerName) {
+      testerAgentId = id;
+      break;
+    }
+  }
+  
+  if (!testerAgentId) {
+    console.error(`   ❌ Tester agent not found: ${testerName}`);
+    return;
+  }
+  
+  // Update task with tester and increment attempts
+  const { error: updateError } = await supabase
+    .from('tasks')
+    .update({ 
+      tester_agent_id: testerAgentId,
+      test_attempts: (task.test_attempts || 0) + 1
+    })
+    .eq('id', taskId);
+  
+  if (updateError) {
+    console.error(`   ❌ Failed to update task:`, updateError);
+    return;
+  }
+  
+  console.log(`   🧪 Assigning ${testerName.toUpperCase()} as tester (attempt ${(task.test_attempts || 0) + 1}/${task.max_test_attempts || 3})`);
+  
+  // Get worker name for message
+  let workerName = 'the assigned agent';
+  if (workerAgentId) {
+    const worker = agents.get(workerAgentId);
+    workerName = worker?.name || workerName;
+  }
+  
+  // Get planning spec if available
+  let successCriteria = '';
+  if (task.planning_spec?.success_criteria?.length > 0) {
+    successCriteria = `\n\n**Success Criteria from Planning:**\n${task.planning_spec.success_criteria.map((c: string) => `- ${c}`).join('\n')}`;
+  }
+  
+  const testMessage = `TESTING ASSIGNMENT: "${taskTitle}"
+
+You are the TESTER for this task. Your job is to VERIFY the work done by @${workerName}, not do it yourself.
+${successCriteria}
+
+═══════════════════════════════════════════════════════════
+STEP 1: Acknowledge (naturally!)
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc message --task ${taskId} --content '[Brief ack in your voice - e.g. "Reviewing this now...", "Let me check the work..."]' --agent ${testerName}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 2: Read Task & Comments
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: Review Deliverables
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc docs --task ${taskId}
+\`\`\`
+- Read any documents created
+- Verify claims made in comments
+- Check quality and completeness
+
+═══════════════════════════════════════════════════════════
+STEP 4: Make Decision
+═══════════════════════════════════════════════════════════
+
+✅ **IF WORK IS ACCEPTABLE** (meets requirements, good quality):
+\`\`\`
+mc message --task ${taskId} --content '## ✅ Testing PASSED
+
+### What I Verified
+[List what you checked]
+
+### Quality Assessment
+[Brief assessment - what was good]
+
+Ready for human review! @Jarvis' --agent ${testerName}
+
+mc task ${taskId} --status review --agent ${testerName}
+\`\`\`
+
+❌ **IF WORK NEEDS FIXES** (missing requirements, quality issues):
+\`\`\`
+mc message --task ${taskId} --content '## ❌ Testing FAILED - Rework Required
+
+### Issues Found
+1. [Specific issue]
+2. [Specific issue]
+
+### Required Fixes
+- [ ] Fix 1
+- [ ] Fix 2
+
+@${workerName} please address these issues and resubmit.' --agent ${testerName}
+
+mc task ${taskId} --status assigned --agent ${testerName}
+\`\`\`
+
+⚠️ Be thorough but fair. The goal is quality, not perfection.
+⚠️ Only fail if there are real issues that need fixing.`;
+
+  // Mark as running
+  runningAgents.add(testerName);
+  
+  // Update agent status
+  await supabase
+    .from('agents')
+    .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
+    .eq('id', testerAgentId);
+  
+  const sessionId = `testing-${taskId}-${testerName}`;
+  const testerProcess = spawn('openclaw', ['agent', '--agent', testerName, '--session-id', sessionId, '--message', testMessage], {
+    timeout: 180000,
+  });
+  
+  testerProcess.on('close', (code: number) => {
+    runningAgents.delete(testerName);
+    if (code !== 0) {
+      console.error(`   ❌ Tester ${testerName} error (code ${code})`);
+    } else {
+      console.log(`   ✅ Tester ${testerName} completed review`);
+    }
+  });
+  
+  console.log(`   → Tester ${testerName} triggered`);
+}
+
+// Handle rework - re-trigger original worker with feedback
+async function triggerRework(taskId: string, taskTitle: string) {
+  // Get task with test info
+  const { data: task } = await supabase
+    .from('tasks')
+    .select('*')
+    .eq('id', taskId)
+    .single();
+  
+  if (!task) return;
+  
+  // Check if max attempts reached
+  if (task.test_attempts >= task.max_test_attempts) {
+    console.log(`   ⚠️ Max test attempts (${task.max_test_attempts}) reached, escalating...`);
+    
+    // Notify Jarvis and human
+    const escalateMessage = `⚠️ Task "${taskTitle}" has failed testing ${task.test_attempts} times.
+
+@Jarvis please review and decide:
+1. Reassign to a different agent
+2. Simplify the scope
+3. Escalate to human
+
+Task ID: ${taskId}`;
+    
+    // Post to task
+    await supabase.from('messages').insert({
+      task_id: taskId,
+      content: escalateMessage,
+      mentions: [],
+    });
+    
+    // Notify via Telegram
+    const telegramProcess = spawn('openclaw', [
+      'message', 'send',
+      '--channel', 'telegram',
+      '--target', '433638384',
+      '--message', `⚠️ Task stuck: "${taskTitle}" failed testing ${task.test_attempts} times. Needs human review.`
+    ], { timeout: 30000 });
+    
+    return;
+  }
+  
+  // Get original worker
+  const workerAgentId = task.assignee_ids?.[0];
+  if (!workerAgentId) return;
+  
+  const worker = agents.get(workerAgentId);
+  if (!worker) return;
+  
+  const workerName = worker.name.toLowerCase();
+  
+  console.log(`   🔄 Triggering rework for ${worker.name} (attempt ${task.test_attempts}/${task.max_test_attempts})`);
+  
+  const reworkMessage = `REWORK REQUIRED: "${taskTitle}"
+
+Your work was tested and needs fixes. This is attempt ${task.test_attempts} of ${task.max_test_attempts}.
+
+═══════════════════════════════════════════════════════════
+STEP 1: Read the Tester's Feedback
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc messages --task ${taskId} --limit 5
+\`\`\`
+
+Look for the "❌ Testing FAILED" message with the issues list.
+
+═══════════════════════════════════════════════════════════
+STEP 2: Acknowledge & Plan Fixes
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc message --task ${taskId} --content 'Understood, working on the fixes:
+- [ ] Fix 1
+- [ ] Fix 2
+
+Will resubmit shortly.' --agent ${workerName}
+
+mc task ${taskId} --status in_progress --agent ${workerName}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: Make the Fixes
+═══════════════════════════════════════════════════════════
+Address each issue the tester raised.
+
+═══════════════════════════════════════════════════════════
+STEP 4: Resubmit for Testing
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc message --task ${taskId} --content '## Fixes Applied
+
+### Changes Made
+1. [What you fixed]
+2. [What you fixed]
+
+Ready for re-testing!' --agent ${workerName}
+
+mc task ${taskId} --status testing --agent ${workerName}
+\`\`\`
+
+⚠️ If you DISAGREE with the feedback, explain why in comments and @mention @Jarvis for arbitration.`;
+
+  runningAgents.add(workerName);
+  
+  await supabase
+    .from('agents')
+    .update({ last_heartbeat: new Date().toISOString(), status: 'active' })
+    .eq('id', workerAgentId);
+  
+  const sessionId = `rework-${taskId}-${workerName}`;
+  const reworkProcess = spawn('openclaw', ['agent', '--agent', workerName, '--session-id', sessionId, '--message', reworkMessage], {
+    timeout: 180000,
+  });
+  
+  reworkProcess.on('close', (code: number) => {
+    runningAgents.delete(workerName);
+    if (code !== 0) {
+      console.error(`   ❌ Rework agent ${worker.name} error (code ${code})`);
+    } else {
+      console.log(`   ✅ Rework agent ${worker.name} notified`);
+    }
+  });
+  
+  console.log(`   → ${worker.name} triggered for rework`);
 }
 
 async function handleMention(mentionedAgentIds: string[], taskId: string, taskTitle: string, content: string) {
@@ -481,17 +807,29 @@ async function setupRealtimeListeners() {
         const oldTask = payload.old as { assignee_ids?: string[]; status?: string };
         const newTask = payload.new as { id: string; title: string; description?: string; assignee_ids: string[]; status: string; agent_creator_id?: string };
         
-        // Trigger if status changed TO 'assigned' (not from assigned to something else)
+        // Trigger if status changed TO 'assigned' (new assignment or rework)
         if (oldTask.status !== 'assigned' && newTask.status === 'assigned') {
-          // Check for new assignees
-          const oldAssignees = new Set(oldTask.assignee_ids || []);
-          const newAssignees = newTask.assignee_ids || [];
-          const addedAssignees = newAssignees.filter(id => !oldAssignees.has(id));
-          
-          if (addedAssignees.length > 0) {
-            console.log(`\n📋 Task assigned: ${newTask.title}`);
-            await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
+          // If coming from 'testing', this is rework
+          if (oldTask.status === 'testing') {
+            console.log(`\n🔄 Task rework: ${newTask.title}`);
+            await triggerRework(newTask.id, newTask.title);
+          } else {
+            // Check for new assignees
+            const oldAssignees = new Set(oldTask.assignee_ids || []);
+            const newAssignees = newTask.assignee_ids || [];
+            const addedAssignees = newAssignees.filter(id => !oldAssignees.has(id));
+            
+            if (addedAssignees.length > 0) {
+              console.log(`\n📋 Task assigned: ${newTask.title}`);
+              await handleTaskAssigned(newTask.id, addedAssignees, newTask.title, newTask.status, newTask.description, newTask.agent_creator_id);
+            }
           }
+        }
+        
+        // Trigger testing when status changes TO 'testing'
+        if (oldTask.status !== 'testing' && newTask.status === 'testing') {
+          console.log(`\n🧪 Task ready for testing: ${newTask.title}`);
+          await triggerTesting(newTask.id, newTask.title, newTask.description);
         }
         
         // Notify on Telegram when task is marked as 'done' or 'review'

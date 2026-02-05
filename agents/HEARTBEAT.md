@@ -4,39 +4,51 @@ Follow this checklist on every heartbeat (every 15 minutes).
 
 ## 📋 Kanban Board: Task Workflow
 
-The Mission Control board has **7 columns** representing task lifecycle:
+The Mission Control board has **9 columns** representing task lifecycle:
 
 | Column | Status | Purpose | When to Use |
 |--------|--------|---------|-------------|
-| **INBOX** | `inbox` | New tasks awaiting triage | Tasks just created, not yet assigned |
+| **INBOX** | `inbox` | New tasks awaiting triage | Tasks just created, not yet planned/assigned |
+| **PLANNING** | `planning` | AI Q&A to define scope | Jarvis asking clarifying questions |
 | **ASSIGNED** | `assigned` | Tasks assigned to agent(s) | Agent accepted but not started work |
 | **IN PROGRESS** | `in_progress` | Active work happening | You're currently working on this |
 | **BLOCKED** | `blocked` | Waiting on something external | Needs input, waiting for dependency, stuck |
-| **REVIEW** | `review` | Work done, needs verification | Code review, QA check, approval needed |
+| **TESTING** | `testing` | Tester agent verifying work | Another agent reviews your work |
+| **REVIEW** | `review` | Work done, needs human review | Passed testing, awaiting creator approval |
 | **DONE** | `done` | Completed and verified | All work finished, requirements met |
 | **ARCHIVED** | `archived` | Old completed tasks | Auto-archived after 3 days in Done |
 
 ### Status Transitions
 
 ```
-inbox → assigned → in_progress → review → done → archived
-                        ↓
-                     blocked (can return to in_progress)
+inbox → planning → assigned → in_progress → testing → review → done → archived
+                                   ↓            │
+                                blocked         │ (rework if testing fails)
+                                   ↓            ↓
+                              in_progress ← assigned
 ```
+
+### Testing & Rework Loop:
+- When you finish work, set status to `testing` (not `review`)
+- A tester agent (Fury/Vision/Shuri/Wong) will verify your work
+- If **PASS**: Tester moves task to `review`
+- If **FAIL**: Tester moves task back to `assigned` with feedback
+- You'll be notified to fix the issues and resubmit
+- Max 3 rework attempts before escalation
 
 ### Key Rules:
 - **Always update status** when your work state changes
 - **Use `blocked`** when you can't proceed — don't just wait silently
-- **Always use `review`** when you complete work — let the creator verify and mark `done`
+- **Use `testing`** when you complete work — let a tester verify first
 - **Only the task creator** (or reviewer) should mark tasks `done`
-- **Post a comment** explaining WHY when changing to `blocked` or `review`
+- **Post a comment** explaining WHY when changing status
 
 ### Commands:
 ```bash
 mc task <task-id> --status in_progress --agent YOUR_NAME   # Starting work
 mc task <task-id> --status blocked --agent YOUR_NAME       # Stuck, need help
-mc task <task-id> --status review --agent YOUR_NAME        # Work complete, needs review
-# NOTE: Don't use --status done! Let the task creator mark it done after review.
+mc task <task-id> --status testing --agent YOUR_NAME       # Work complete, needs testing
+# NOTE: Don't use --status review or done! Let tester/creator handle those.
 ```
 
 ---

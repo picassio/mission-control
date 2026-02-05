@@ -96,7 +96,7 @@ async function createTask() {
   if (!title) {
     console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>]');
     console.error('\nPriorities: low, medium, high, critical');
-    console.error('Statuses: inbox, assigned, in_progress, review, done, blocked');
+    console.error('Statuses: inbox, planning, assigned, in_progress, blocked, testing, review, done');
     console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
     console.error('Use --parent to create a subtask linked to a parent task');
     process.exit(1);
@@ -108,7 +108,7 @@ async function createTask() {
     process.exit(1);
   }
   
-  const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+  const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
   if (!validStatuses.includes(status)) {
     console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
     process.exit(1);
@@ -197,7 +197,7 @@ async function getTask() {
   }
   
   if (newStatus) {
-    const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+    const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
     if (!validStatuses.includes(newStatus)) {
       console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
       process.exit(1);
@@ -1160,7 +1160,7 @@ OTHER COMMANDS:
   mc help                                 Show this help
 
 TASK STATUSES:
-  inbox, assigned, in_progress, review, done, blocked
+  inbox, planning, assigned, in_progress, blocked, testing, review, done
 
 DOCUMENT TYPES:
   deliverable, research, protocol, draft, reference, template

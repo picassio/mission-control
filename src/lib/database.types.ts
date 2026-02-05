@@ -17,12 +17,23 @@ export type AgentStatus = "idle" | "active" | "blocked" | "offline";
 export type AgentLevel = "intern" | "specialist" | "lead";
 export type TaskStatus =
   | "inbox"
+  | "planning"
   | "assigned"
   | "in_progress"
+  | "blocked"
+  | "testing"
   | "review"
   | "done"
-  | "blocked"
   | "archived";
+
+// Planning spec from Q&A phase
+export interface PlanningSpec {
+  goal?: string;
+  audience?: string;
+  constraints?: string[];
+  success_criteria?: string[];
+  deliverables?: string[];
+}
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type DocumentType =
   | "deliverable"
@@ -270,6 +281,14 @@ export interface Database {
           completed_at: string | null;
           created_at: string;
           updated_at: string;
+          // Planning fields
+          planning_complete: boolean;
+          planning_spec: PlanningSpec | null;
+          // Testing fields
+          tester_agent_id: string | null;
+          test_attempts: number;
+          max_test_attempts: number;
+          skip_testing: boolean;
         };
         Insert: {
           id?: string;
@@ -285,6 +304,14 @@ export interface Database {
           completed_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          // Planning fields
+          planning_complete?: boolean;
+          planning_spec?: PlanningSpec | null;
+          // Testing fields
+          tester_agent_id?: string | null;
+          test_attempts?: number;
+          max_test_attempts?: number;
+          skip_testing?: boolean;
         };
         Update: {
           id?: string;
@@ -300,6 +327,14 @@ export interface Database {
           completed_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          // Planning fields
+          planning_complete?: boolean;
+          planning_spec?: PlanningSpec | null;
+          // Testing fields
+          tester_agent_id?: string | null;
+          test_attempts?: number;
+          max_test_attempts?: number;
+          skip_testing?: boolean;
         };
       };
       messages: {
