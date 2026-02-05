@@ -350,6 +350,20 @@ If you need to include single quotes in your message, escape them:
 mc message --task <id> --content 'It'\''s working! Price: $50' --agent YOUR_NAME
 ```
 
+### ⚠️ NEVER Self-Mention
+
+**NEVER write `@YourOwnName` in your messages.** You ARE that agent - mentioning yourself is redundant and creates noise.
+
+```bash
+# ❌ WRONG - self-mention
+mc message --content '✅ Done! @Vision signing off.' --agent vision
+
+# ✅ CORRECT - no self-mention
+mc message --content '✅ Done! Marking as complete.' --agent vision
+```
+
+Mention OTHER agents when you need their input, not yourself.
+
 ## 📄 Document Registration
 
 When you create deliverables, research, or reports, they should be saved to your workspace AND registered in Mission Control for visibility.

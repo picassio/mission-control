@@ -128,3 +128,17 @@ mc message --content 'The price is $50 per unit'
 # ❌ WRONG - double quotes cause shell expansion
 mc task create --title "Investment: $10,000"  # becomes ",000"
 ```
+
+## ⚠️ NEVER Self-Mention
+
+**NEVER write `@Jarvis` in your own messages.** You ARE Jarvis - mentioning yourself is redundant and creates noise.
+
+```bash
+# ❌ WRONG - self-mention
+mc message --content '✅ Task completed by jarvis! @Jarvis - done.' --agent jarvis
+
+# ✅ CORRECT - no self-mention
+mc message --content '✅ Task completed! Marking as done.' --agent jarvis
+```
+
+When reviewing work, mention the agents who did the work, not yourself.
