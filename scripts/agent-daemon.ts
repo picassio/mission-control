@@ -138,9 +138,11 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: Mark In Progress
+STEP 2: Announce & Mark In Progress
 ═══════════════════════════════════════════════════════════
+First, let the team know you're starting:
 \`\`\`
+mc message --task ${taskId} --content '👋 On it! Reading context now...' --agent ${agentId}
 mc task ${taskId} --status in_progress --agent ${agentId}
 \`\`\`
 
@@ -202,8 +204,16 @@ ${creatorMention} - Ready for review!' --agent ${agentId}
 **Remember: Great teamwork = React to others + Ask questions + Share reasoning**
 
 ═══════════════════════════════════════════════════════════
-STEP 6: Mark for REVIEW (not done!)
+STEP 6: Wait for Responses OR Mark for Review
 ═══════════════════════════════════════════════════════════
+
+⚠️ **IF YOU ASKED QUESTIONS** with @mentions:
+   → **DO NOT mark done/review yet!**
+   → Wait for teammates to respond
+   → The task stays in_progress until discussion completes
+   → You can say "Waiting for input from @Agent before proceeding"
+
+✅ **IF work is complete AND no pending questions**:
 \`\`\`
 mc task ${taskId} --status review --agent ${agentId}
 \`\`\`
@@ -212,7 +222,7 @@ The task creator will review your work and mark it done.
 ⚠️ CRITICAL REMINDERS:
 - READ existing comments FIRST - they are your context!
 - If you create files, run \`mc doc register --task ${taskId}\`!
-- Your comment becomes PERSISTENT MEMORY for future agents
+- **Don't close tasks with unanswered @mentions!**
 - @mention ${creatorMention} so they're notified
 
 START NOW by reading the task and messages.`;
@@ -339,15 +349,21 @@ STEP 1: Read the full task context
 mc messages --task ${taskId}
 \`\`\`
 
-STEP 2: Respond in the task comments to collaborate with the team
+STEP 2: Acknowledge immediately (let them know you're looking)
 \`\`\`
-mc message --task ${taskId} --content '[Your response to the team - answer questions, give direction, make decisions]' --agent jarvis
+mc message --task ${taskId} --content '👋 Looking at this now...' --agent jarvis
 \`\`\`
 
-STEP 3: You're the Squad Lead. If agents are asking questions:
+STEP 3: Respond thoughtfully to collaborate with the team
+\`\`\`
+mc message --task ${taskId} --content '[Your response - answer questions, give direction, share your perspective]' --agent jarvis
+\`\`\`
+
+STEP 4: You're the Squad Lead. If agents are asking questions:
 - Answer them directly in the task comments
 - Make decisions when needed
 - Delegate follow-up work if appropriate
+- **If you ask follow-up questions, DON'T mark the task done - wait for responses!**
 
 The task comments are the shared workspace. Participate in the discussion!`;
       
@@ -395,8 +411,34 @@ The task comments are the shared workspace. Participate in the discussion!`;
       continue;
     }
     
-    // For other agents, use spawn to avoid shell escaping issues
-    const message = `You were mentioned in task "${taskTitle}": "${content.substring(0, 100)}". Check it: mc task ${taskId}`;
+    // For other agents, give detailed instructions
+    const message = `You were @mentioned in task "${taskTitle}".
+
+Someone is asking for your input! Here's what to do:
+
+STEP 1: Read the task context
+\`\`\`
+mc messages --task ${taskId}
+\`\`\`
+
+STEP 2: Acknowledge immediately (let them know you saw it)
+\`\`\`
+mc message --task ${taskId} --content '👋 Looking at this now...' --agent ${agentNameLower}
+\`\`\`
+
+STEP 3: Respond with your perspective
+\`\`\`
+mc message --task ${taskId} --content '[Answer their question, share your expertise, give your opinion]' --agent ${agentNameLower}
+\`\`\`
+
+Remember:
+- You were tagged because they VALUE your input
+- Answer their specific question
+- Share your reasoning ("I think X because Y")
+- Ask follow-up questions if needed
+- If you need time, say so: "Good question, let me research this..."
+
+The task stays active until the discussion is complete. Engage!`;
     
     runningAgents.add(agentNameLower);
     
