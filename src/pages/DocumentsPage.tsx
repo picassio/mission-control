@@ -18,7 +18,9 @@ import {
   FolderOpen,
   Hash,
   Trash2,
+  ArrowLeft,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { 
   useDocuments, 
   useScanDocuments, 
@@ -67,10 +69,13 @@ function formatDate(dateString: string): string {
   }
 }
 
+const ITEMS_PER_PAGE = 24;
+
 export function DocumentsPage() {
   const [filters, setFilters] = useState<DocumentFilters>({});
   const [selectedDoc, setSelectedDoc] = useState<DocumentWithAgent | null>(null);
   const [deleteDoc, setDeleteDoc] = useState<DocumentWithAgent | null>(null);
+  const [displayCount, setDisplayCount] = useState(ITEMS_PER_PAGE);
   
   const { data, isLoading, refetch } = useDocuments(filters);
   const { data: agents } = useAgents();
@@ -78,7 +83,10 @@ export function DocumentsPage() {
   const deleteMutation = useDeleteDocument();
   const toast = useToast();
 
-  const documents = data?.documents || [];
+  const allDocuments = data?.documents || [];
+  const documents = allDocuments.slice(0, displayCount);
+  const hasMore = allDocuments.length > displayCount;
+  const totalCount = data?.total || 0;
 
   const handleScan = async () => {
     try {
@@ -108,6 +116,12 @@ export function DocumentsPage() {
     }
   };
 
+  // Reset pagination when filters change
+  const updateFilters = (update: Partial<DocumentFilters>) => {
+    setFilters(f => ({ ...f, ...update }));
+    setDisplayCount(ITEMS_PER_PAGE);
+  };
+
   // Agent options for filter
   const agentOptions = [
     { value: '', label: 'All Agents' },
@@ -130,6 +144,19 @@ export function DocumentsPage() {
     <div className="min-h-screen bg-bg-main">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-bg-card border-b border-border px-4 sm:px-6 py-4">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-sm text-text-muted mb-3">
+          <Link 
+            to="/" 
+            className="flex items-center gap-1 hover:text-text-primary transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Dashboard</span>
+          </Link>
+          <span>/</span>
+          <span className="text-text-primary">Documents</span>
+        </div>
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-accent-500/10 flex items-center justify-center">
@@ -138,7 +165,7 @@ export function DocumentsPage() {
             <div>
               <h1 className="text-xl font-semibold text-text-primary">Documents</h1>
               <p className="text-sm text-text-muted">
-                {data?.total || 0} document{(data?.total || 0) !== 1 ? 's' : ''} from agent workspaces
+                {totalCount} document{totalCount !== 1 ? 's' : ''} from agent workspaces
               </p>
             </div>
           </div>
@@ -171,7 +198,7 @@ export function DocumentsPage() {
               type="search"
               placeholder="Search documents..."
               value={filters.search || ''}
-              onChange={(e) => setFilters(f => ({ ...f, search: e.target.value || undefined }))}
+              onChange={(e) => updateFilters({ search: e.target.value || undefined })}
               className="input pl-10 w-full"
             />
           </div>
@@ -180,7 +207,7 @@ export function DocumentsPage() {
             <div className="flex-1 sm:w-44">
               <SearchableDropdown
                 value={filters.agentId || ''}
-                onChange={(v) => setFilters(f => ({ ...f, agentId: v || undefined }))}
+                onChange={(v) => updateFilters({ agentId: v || undefined })}
                 options={agentOptions}
                 placeholder="Agent"
               />
@@ -189,7 +216,7 @@ export function DocumentsPage() {
             <div className="flex-1 sm:w-40">
               <SearchableDropdown
                 value={filters.type || ''}
-                onChange={(v) => setFilters(f => ({ ...f, type: v || undefined }))}
+                onChange={(v) => updateFilters({ type: v || undefined })}
                 options={typeOptions}
                 placeholder="Type"
               />
@@ -206,19 +233,33 @@ export function DocumentsPage() {
           <EmptyState 
             hasFilters={!!(filters.search || filters.agentId || filters.type)} 
             onScan={handleScan}
-            onClear={() => setFilters({})}
+            onClear={() => { setFilters({}); setDisplayCount(ITEMS_PER_PAGE); }}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {documents.map((doc) => (
-              <DocumentCard
-                key={doc.id}
-                document={doc}
-                onClick={() => setSelectedDoc(doc)}
-                onDelete={() => setDeleteDoc(doc)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {documents.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  document={doc}
+                  onClick={() => setSelectedDoc(doc)}
+                  onDelete={() => setDeleteDoc(doc)}
+                />
+              ))}
+            </div>
+            
+            {/* Load More */}
+            {hasMore && (
+              <div className="flex justify-center mt-6">
+                <button
+                  onClick={() => setDisplayCount(c => c + ITEMS_PER_PAGE)}
+                  className="btn btn-secondary px-6"
+                >
+                  Load More ({documents.length} of {totalCount})
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
