@@ -880,6 +880,7 @@ async function setupRealtimeListeners() {
           task_id: string;
           content: string;
           mentions: string[];
+          from_agent_id: string | null;
         };
 
         // Deduplicate - skip if we already processed this message
@@ -896,6 +897,16 @@ async function setupRealtimeListeners() {
         }
 
         if (message.mentions?.length > 0) {
+          // Filter out self-mentions (agent mentioning themselves)
+          const filteredMentions = message.mentions.filter(
+            (mentionId) => mentionId !== message.from_agent_id,
+          );
+
+          if (filteredMentions.length === 0) {
+            console.log(`\n💬 Skipping self-mention in message`);
+            return;
+          }
+
           const { data: task } = await supabase
             .from("tasks")
             .select("title")
@@ -903,7 +914,7 @@ async function setupRealtimeListeners() {
             .single();
           console.log(`\n💬 Mention in: ${task?.title || "task"}`);
           await handleMention(
-            message.mentions,
+            filteredMentions,
             message.task_id,
             task?.title || "task",
             message.content,
