@@ -1386,6 +1386,87 @@ async function handleSyncHeartbeat(req: Request): Promise<Response> {
   }
 }
 
+// ==================== Bootstrap File Handlers ====================
+
+const ALLOWED_BOOTSTRAP_FILES = [
+  "TOOLS.md",
+  "HEARTBEAT.md",
+  "AGENTS.md",
+  "MEMORY.md",
+  "USER.md",
+];
+
+async function handleGetBootstrapFile(filename: string): Promise<Response> {
+  try {
+    if (!ALLOWED_BOOTSTRAP_FILES.includes(filename)) {
+      return Response.json(
+        { error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}` },
+        { status: 400 }
+      );
+    }
+
+    const filePath = path.join(AGENTS_DIR, filename);
+    
+    if (!fs.existsSync(filePath)) {
+      return Response.json(
+        { error: `File not found: ${filename}` },
+        { status: 404 }
+      );
+    }
+
+    const content = fs.readFileSync(filePath, "utf-8");
+    const stats = fs.statSync(filePath);
+
+    return Response.json({
+      filename,
+      content,
+      lastModified: stats.mtime.toISOString(),
+      size: stats.size,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
+async function handleUpdateBootstrapFile(filename: string, req: Request): Promise<Response> {
+  try {
+    if (!ALLOWED_BOOTSTRAP_FILES.includes(filename)) {
+      return Response.json(
+        { error: `File not allowed. Allowed files: ${ALLOWED_BOOTSTRAP_FILES.join(", ")}` },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const content = body.content as string;
+
+    if (content === undefined) {
+      return Response.json({ error: "content is required" }, { status: 400 });
+    }
+
+    const filePath = path.join(AGENTS_DIR, filename);
+
+    // Create backup before overwriting
+    if (fs.existsSync(filePath)) {
+      const backupPath = path.join(AGENTS_DIR, `.${filename}.backup`);
+      fs.copyFileSync(filePath, backupPath);
+    }
+
+    // Write new content
+    fs.writeFileSync(filePath, content, "utf-8");
+
+    console.log(`📝 Bootstrap file updated: ${filename}`);
+
+    return Response.json({
+      success: true,
+      filename,
+      savedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
 async function handleStatus(): Promise<Response> {
   try {
     // Get DB agents
@@ -1797,19 +1878,24 @@ const server = Bun.serve({
         ...protectedPaths
       ];
       
-      // Document content endpoints (match pattern)
+      // Document and bootstrap content endpoints (match pattern)
       const isDocumentEndpoint = url.pathname.startsWith('/api/documents');
+      const isBootstrapEndpoint = url.pathname.startsWith('/api/bootstrap');
 
-      if (authRequiredPaths.some(p => url.pathname === p) || isDocumentEndpoint) {
+      if (authRequiredPaths.some(p => url.pathname === p) || isDocumentEndpoint || isBootstrapEndpoint) {
         const auth = await verifyAuth(req);
         
         if (!auth.authenticated) {
           return respond(unauthorizedResponse(auth.error || "Unauthorized"));
         }
 
-        // Admin-only endpoints
+        // Admin-only endpoints (bootstrap PUT requires admin)
+        const isBootstrapWrite = isBootstrapEndpoint && method === "PUT";
         if (protectedPaths.includes(url.pathname) && !auth.isAdmin) {
           return respond(forbiddenResponse("Admin access required"));
+        }
+        if (isBootstrapWrite && !auth.isAdmin) {
+          return respond(forbiddenResponse("Admin access required to edit bootstrap files"));
         }
       }
 
@@ -1861,6 +1947,19 @@ const server = Bun.serve({
       // Sync single agent heartbeat
       if (url.pathname === "/api/heartbeats/sync" && method === "POST") {
         return respond(await handleSyncHeartbeat(req));
+      }
+
+      // ==================== Bootstrap Files Routes ====================
+
+      // Get bootstrap file (pattern: /api/bootstrap/:filename)
+      const bootstrapMatch = url.pathname.match(/^\/api\/bootstrap\/(.+\.md)$/);
+      if (bootstrapMatch && method === "GET") {
+        return respond(await handleGetBootstrapFile(bootstrapMatch[1]));
+      }
+
+      // Update bootstrap file (pattern: /api/bootstrap/:filename)
+      if (bootstrapMatch && method === "PUT") {
+        return respond(await handleUpdateBootstrapFile(bootstrapMatch[1], req));
       }
 
       // ==================== Documents Routes ====================

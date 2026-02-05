@@ -26,6 +26,7 @@ const AdminAgents = lazy(() => import("./pages/admin/AdminAgents"));
 const AdminConfig = lazy(() => import("./pages/admin/AdminConfig"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 const AdminSkills = lazy(() => import("./pages/admin/AdminSkills"));
+const AdminBootstrap = lazy(() => import("./pages/admin/AdminBootstrap"));
 const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 
 // ============================================
@@ -218,6 +219,10 @@ export const router = createBrowserRouter([
       {
         path: "skills",
         element: <AdminSkills />,
+      },
+      {
+        path: "bootstrap",
+        element: <AdminBootstrap />,
       },
       {
         path: "config",

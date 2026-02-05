@@ -21,7 +21,8 @@ import {
   FileText,
   ChevronRight,
   Menu,
-  X
+  X,
+  BookOpen
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useAuthStore } from "../../stores/authStore";
@@ -39,6 +40,7 @@ const NAV_ITEMS = [
   { path: "/admin/users", label: "Users", icon: Users },
   { path: "/admin/agents", label: "Agents", icon: Bot },
   { path: "/admin/skills", label: "Skills", icon: Wrench },
+  { path: "/admin/bootstrap", label: "Bootstrap Files", icon: BookOpen },
   { path: "/admin/config", label: "Config", icon: Settings },
   { path: "/admin/audit", label: "Audit Log", icon: FileText },
 ];

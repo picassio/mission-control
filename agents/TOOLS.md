@@ -49,6 +49,19 @@ Task comments are the team's shared memory. Use them to:
 
 Always @mention when you need someone's input. Always respond when @mentioned.
 
+## ⚠️ Shell Quoting: Always Use Single Quotes!
+
+When posting messages with `mc message`, **always use single quotes** for `--content`:
+
+```bash
+# ✅ CORRECT - single quotes preserve $, !, and special chars
+mc message --task <id> --content 'The price is $100.50!' --agent YOUR_NAME
+
+# ❌ WRONG - double quotes cause shell expansion
+mc message --task <id> --content "The price is $100.50" --agent YOUR_NAME
+# Result: "The price is .50" ($100 becomes empty!)
+```
+
 ## Best Practices
 
 1. **Read before writing** - Check what others said first
@@ -56,3 +69,4 @@ Always @mention when you need someone's input. Always respond when @mentioned.
 3. **Ask real questions** - Expect and want answers
 4. **Update status** - Keep the board accurate
 5. **Post blockers immediately** - Don't wait silently
+6. **Use single quotes** - For `--content` to preserve $ and special chars
