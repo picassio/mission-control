@@ -101,6 +101,15 @@ export const messagesApi = {
       .single();
     
     if (error) throw error;
+    
+    // Also create an activity for system messages
+    await supabase.from('activities').insert({
+      type: 'comment',
+      task_id: taskId,
+      message: content,
+      metadata: { is_system_message: true },
+    });
+    
     return data as Message;
   },
 
