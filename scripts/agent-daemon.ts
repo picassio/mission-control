@@ -437,6 +437,50 @@ function startCleanup() {
   }, CLEANUP_INTERVAL);
 }
 
+// Auto-update agent status based on heartbeat
+const HEARTBEAT_TIMEOUT = 20 * 60 * 1000; // 20 minutes
+const STATUS_CHECK_INTERVAL = 5 * 60 * 1000; // Check every 5 minutes
+
+async function updateAgentStatuses() {
+  try {
+    const now = new Date();
+    const threshold = new Date(now.getTime() - HEARTBEAT_TIMEOUT);
+    
+    // Set agents with old heartbeat to 'idle'
+    const { data: staleAgents } = await supabase
+      .from('agents')
+      .update({ status: 'idle' })
+      .eq('status', 'active')
+      .lt('last_heartbeat', threshold.toISOString())
+      .select('name');
+    
+    if (staleAgents && staleAgents.length > 0) {
+      console.log(`\n⏰ Status update: ${staleAgents.map(a => a.name).join(', ')} → idle (no heartbeat)`);
+    }
+    
+    // Set agents with recent heartbeat to 'active' (if they were idle)
+    const { data: activeAgents } = await supabase
+      .from('agents')
+      .update({ status: 'active' })
+      .eq('status', 'idle')
+      .gte('last_heartbeat', threshold.toISOString())
+      .select('name');
+    
+    if (activeAgents && activeAgents.length > 0) {
+      console.log(`\n💚 Status update: ${activeAgents.map(a => a.name).join(', ')} → active (heartbeat received)`);
+    }
+  } catch (error) {
+    console.error('Failed to update agent statuses:', error);
+  }
+}
+
+function startStatusMonitor() {
+  // Run immediately
+  updateAgentStatuses();
+  // Then run periodically
+  setInterval(updateAgentStatuses, STATUS_CHECK_INTERVAL);
+}
+
 async function main() {
   console.log('🚀 Agent Daemon starting...');
   console.log(`   Supabase: ${SUPABASE_URL}`);
@@ -446,6 +490,7 @@ async function main() {
   await loadAgents();
   await setupRealtimeListeners();
   startCleanup();
+  startStatusMonitor();
   
   console.log('\n✅ Watching for task assignments...\n');
 }
