@@ -11,6 +11,8 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { exec, spawn } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -496,6 +498,83 @@ function startStatusMonitor() {
   setInterval(updateAgentStatuses, STATUS_CHECK_INTERVAL);
 }
 
+// Auto-scan and register new documents
+const DOCUMENT_SCAN_INTERVAL = 10 * 60 * 1000; // 10 minutes
+const AGENTS_DIR = path.join(process.cwd(), 'agents');
+
+async function scanAndRegisterDocuments() {
+  try {
+    const scanDirs = ['deliverables', 'research', 'reports'];
+    let newCount = 0;
+    
+    for (const [agentId, agent] of agents) {
+      for (const dir of scanDirs) {
+        const dirPath = path.join(AGENTS_DIR, agent.name.toLowerCase(), dir);
+        if (!fs.existsSync(dirPath)) continue;
+        
+        const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.md'));
+        for (const file of files) {
+          const filePath = `${dir}/${file}`;
+          
+          // Check if already registered
+          const { data: existing } = await supabase
+            .from('documents')
+            .select('id')
+            .eq('agent_id', agentId)
+            .eq('file_path', filePath)
+            .single();
+          
+          if (!existing) {
+            // Auto-register new document
+            const fullPath = path.join(dirPath, file);
+            const stats = fs.statSync(fullPath);
+            const content = fs.readFileSync(fullPath, 'utf-8');
+            const summary = content.length > 500 ? content.substring(0, 500) + '...' : content;
+            
+            // Generate title from filename
+            const title = file
+              .replace(/\.md$/, '')
+              .replace(/[-_]/g, ' ')
+              .replace(/\b\w/g, c => c.toUpperCase());
+            
+            const docType = dir === 'research' ? 'research' : 'deliverable';
+            
+            await supabase.from('documents').insert({
+              title,
+              file_path: filePath,
+              agent_id: agentId,
+              author_id: agentId,
+              type: docType,
+              tags: [],
+              file_size: stats.size,
+              mime_type: 'text/markdown',
+              content: summary,
+            });
+            
+            newCount++;
+            console.log(`📄 Auto-registered: ${agent.name}/${filePath}`);
+          }
+        }
+      }
+    }
+    
+    if (newCount > 0) {
+      console.log(`\n📚 Document scan: ${newCount} new document(s) registered`);
+    }
+  } catch (error) {
+    console.error('Document scan failed:', error);
+  }
+}
+
+function startDocumentScanner() {
+  // Run after a short delay (let agents map load first)
+  setTimeout(() => {
+    scanAndRegisterDocuments();
+    // Then run periodically
+    setInterval(scanAndRegisterDocuments, DOCUMENT_SCAN_INTERVAL);
+  }, 5000);
+}
+
 async function main() {
   console.log('🚀 Agent Daemon starting...');
   console.log(`   Supabase: ${SUPABASE_URL}`);
@@ -506,6 +585,7 @@ async function main() {
   await setupRealtimeListeners();
   startCleanup();
   startStatusMonitor();
+  startDocumentScanner();
   
   console.log('\n✅ Watching for task assignments...\n');
 }
