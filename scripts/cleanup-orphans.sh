@@ -27,3 +27,13 @@ else
 fi
 
 echo "Cleanup complete"
+
+# Clear stale agent sessions if they're causing context issues
+# This is a workaround for OpenClaw's --session-id not working
+# Uncomment if agents are responding to wrong tasks:
+# echo "Clearing agent sessions..."
+# for agent_dir in ~/.openclaw/agents/*/sessions; do
+#   if [ -f "$agent_dir/sessions.json" ]; then
+#     echo '{}' > "$agent_dir/sessions.json"
+#   fi
+# done
