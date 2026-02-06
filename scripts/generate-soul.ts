@@ -177,8 +177,11 @@ mc task <task-id> --status in_progress --agent ${nameLower}
 # 3. If you create a deliverable, register it linked to the task:
 mc doc register --file deliverables/your-file.md --agent ${nameLower} --task <task-id>
 
-# 4. Post your findings/results
-mc message --task <task-id> --content '## Results\n...' --agent ${nameLower}
+# 4. Post your findings/results (use heredoc for complex messages)
+mc message --task <task-id> --agent ${nameLower} --stdin << 'EOF'
+## Results
+Your findings here...
+EOF
 
 # 5. Mark for REVIEW (not done! Let the creator verify and mark done)
 mc task <task-id> --status review --agent ${nameLower}
@@ -199,8 +202,10 @@ ${role.style}
 # 1. Check your team
 mc agents --verbose
 
-# 2. Ask a relevant teammate for input
-mc message --task <id> --content '@[Agent] - [Specific question about their domain]' --agent ${nameLower}
+# 2. Ask a relevant teammate for input (use heredoc)
+mc message --task <id> --agent ${nameLower} --stdin << 'EOF'
+@[Agent] - [Specific question about their domain]
+EOF
 
 # 3. Set blocked and WAIT for their response
 mc task <id> --status blocked --agent ${nameLower}

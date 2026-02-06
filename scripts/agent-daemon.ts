@@ -366,7 +366,9 @@ STEP 2: ANNOUNCE YOUR PRESENCE (if starting/continuing work)
 ═══════════════════════════════════════════════════════════
 \`\`\`
 mc task ${taskId} --status in_progress --agent ${agentId}
-mc message --task ${taskId} --content '[Natural acknowledgment based on context - e.g. "Picking this back up!", "Saw your feedback, incorporating now", "Answering your question..."]' --agent ${agentId}
+mc message --task ${taskId} --agent ${agentId} --stdin << 'EOF'
+[Natural acknowledgment - e.g. "Picking this back up!", "Saw your feedback, incorporating now"]
+EOF
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
@@ -384,13 +386,15 @@ mc agents --verbose
 2. **Identify at least ONE teammate whose expertise is relevant** to this task.
    (Security? → @Fury. Data? → @Vision. Code? → @Shuri. Docs? → @Quill/Wong.)
 
-3. **Ask them a specific question:**
+3. **Ask them a specific question (use heredoc for safe quoting):**
 \`\`\`
-mc message --task ${taskId} --content 'Taking on this task. Before I start:
+mc message --task ${taskId} --agent ${agentId} --stdin << 'EOF'
+Taking on this task. Before I start:
 
-@[RelevantAgent] - [Specific question about their domain that would improve my work]
+@[RelevantAgent] - [Specific question about their domain]
 
-Want to get your input before diving in.' --agent ${agentId}
+Want to get your input before diving in.
+EOF
 \`\`\`
 
 4. **Set status to blocked and WAIT:**
@@ -415,7 +419,9 @@ Do your research/work. If you asked for collaboration:
 
 If questions arise mid-work, ask and wait:
 \`\`\`
-mc message --task ${taskId} --content '@Agent - Quick question: [your question]' --agent ${agentId}
+mc message --task ${taskId} --agent ${agentId} --stdin << 'EOF'
+@Agent - Quick question: [your question]
+EOF
 mc task ${taskId} --status blocked --agent ${agentId}
 \`\`\`
 
@@ -436,15 +442,17 @@ Documents without --task won't appear in the task's Documents tab!
 STEP 6: Post Summary & Submit for Review
 ═══════════════════════════════════════════════════════════
 
-Post a brief summary and @mention ${creatorMention}:
+Post a brief summary and @mention ${creatorMention} (use heredoc):
 \`\`\`
-mc message --task ${taskId} --content '## Summary
+mc message --task ${taskId} --agent ${agentId} --stdin << 'EOF'
+## Summary
 
 [Brief summary of what you did and key findings]
 
 Deliverable: deliverables/my-report.md
 
-${creatorMention} - Ready for your review!' --agent ${agentId}
+${creatorMention} - Ready for your review!
+EOF
 \`\`\`
 
 Then set status:

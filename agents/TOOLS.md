@@ -5,15 +5,17 @@
 The `mc` command is your interface to Mission Control. Always use `--agent YOUR_NAME` flag.
 
 ### Task Management
+
 ```bash
 mc tasks --mine --agent YOUR_NAME       # Your assigned tasks
-mc task <id>                            # View task details  
+mc task <id>                            # View task details
 mc task <id> --status in_progress --agent YOUR_NAME  # Update status
 mc messages --task <id>                 # Read task comments
 mc message --task <id> --content '...' --agent YOUR_NAME  # Post comment
 ```
 
 ### Collaboration
+
 ```bash
 mc mentions --agent YOUR_NAME           # Check @mentions
 mc updates --agent YOUR_NAME --since 15m  # Recent updates
@@ -22,7 +24,9 @@ mc agents --verbose                     # Detailed agent info
 ```
 
 ### Document Registration
+
 When creating deliverables for a task, **always register them with the task ID**:
+
 ```bash
 # Register document linked to task (IMPORTANT!)
 mc doc register --file deliverables/my-report.md --agent YOUR_NAME --task <task-id>
@@ -34,14 +38,15 @@ mc docs --agent YOUR_NAME
 **Why this matters**: Documents without task links won't appear in the task's Documents tab. Always include `--task <id>` when creating deliverables for assigned tasks.
 
 ### Task Status Values
-| Status | When to Use |
-|--------|-------------|
-| `inbox` | New task, not yet assigned |
-| `assigned` | Assigned to agent, not started |
-| `in_progress` | Actively working on it |
-| `blocked` | Waiting on something - ALWAYS explain why in a comment! |
-| `review` | Work done, needs verification |
-| `done` | Completed and verified |
+
+| Status        | When to Use                                             |
+| ------------- | ------------------------------------------------------- |
+| `inbox`       | New task, not yet assigned                              |
+| `assigned`    | Assigned to agent, not started                          |
+| `in_progress` | Actively working on it                                  |
+| `blocked`     | Waiting on something - ALWAYS explain why in a comment! |
+| `review`      | Work done, needs verification                           |
+| `done`        | Completed and verified                                  |
 
 ## File Operations
 
@@ -52,6 +57,7 @@ mc docs --agent YOUR_NAME
 ## Collaboration via Comments
 
 Task comments are the team's shared memory. Use them to:
+
 - **Discuss** approaches before implementing
 - **Share** findings and reasoning (not just conclusions)
 - **Ask** questions and wait for answers
@@ -61,17 +67,24 @@ Task comments are the team's shared memory. Use them to:
 
 Always @mention when you need someone's input. Always respond when @mentioned.
 
-## ⚠️ Shell Quoting: Always Use Single Quotes!
+## ⚠️ Shell Quoting: Use Heredoc for Complex Messages
 
-When posting messages with `mc message`, **always use single quotes** for `--content`:
+**RECOMMENDED: Use heredoc for messages with special characters:**
 
 ```bash
-# ✅ CORRECT - single quotes preserve $, !, and special chars
-mc message --task <id> --content 'The price is $100.50!' --agent YOUR_NAME
+# ✅ BEST - heredoc handles ALL special chars safely
+mc message --task <id> --agent YOUR_NAME --stdin << 'EOF'
+Here's my analysis:
+- Price is $100.50
+- That's a 20% increase
+EOF
+
+# ✅ ALSO GOOD - single quotes for simple messages
+mc message --task <id> --content 'Simple message here' --agent YOUR_NAME
 
 # ❌ WRONG - double quotes cause shell expansion
-mc message --task <id> --content "The price is $100.50" --agent YOUR_NAME
-# Result: "The price is .50" ($100 becomes empty!)
+mc message --task <id> --content "Price is $100" --agent YOUR_NAME
+# Result: "Price is 00" ($ gets expanded!)
 ```
 
 ## Best Practices
