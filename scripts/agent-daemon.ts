@@ -185,34 +185,50 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: Ask for Collaboration Input
+STEP 2: COLLABORATE - Ask Teammates for Input
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-Before doing the full work, ask teammates for input:
+🤝 **COLLABORATION IS MANDATORY** — You MUST involve at least one teammate!
+
+First, discover who can help:
 \`\`\`
 mc agents --verbose
 \`\`\`
 
-Pick relevant teammates and ask for their perspective:
+This shows all agents with their **specialties** and **skills**. Pick teammates whose expertise matches your task needs.
+
+Then ask for their input with specific questions:
 \`\`\`
-mc message --task ${taskId} --content 'Starting research on this. Before I dive deep:
+mc message --task ${taskId} --content 'Starting work on this. Before I dive deep:
 
 @AgentName - What angles should I cover for [topic]?
 @AnotherAgent - Any [domain] considerations I should include?
+
+Specific questions:
+1. Should I focus on X or Y?
+2. Any risks or concerns with this approach?
 
 Will incorporate your input into the final deliverable.' --agent ${agentId}
 \`\`\`
 
 ⚠️ **The system will BLOCK you from completing the task until your collaborators respond.**
-So ask your questions, then proceed with your work. When they reply, incorporate their feedback.
+So ask your questions, then proceed with your work.
 
 ═══════════════════════════════════════════════════════════
-STEP 3: Do The Work (while waiting for input)
+STEP 3: Do The Work & Incorporate Feedback
 ═══════════════════════════════════════════════════════════
 
-Start your work. As collaborator responses come in, incorporate their input.
-When done, post results and mention what you incorporated from teammates.
+Start your work while waiting for collaborator responses.
+
+As teammates reply, **actually incorporate their input:**
+- **Build on their suggestions** — "As @Agent suggested, I added section on X"
+- **Challenge respectfully** — "I considered @Agent's point about Y, but Z because..."
+- **Ask follow-ups** — "Interesting point @Agent — can you elaborate on X?"
+- **Admit uncertainty** — "Not sure about this, @Agent what do you think?"
+
+DON'T just post a wall of text and ignore their input.
+When you post your results, explicitly reference what you incorporated from each teammate.
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
