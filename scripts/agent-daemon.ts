@@ -168,10 +168,9 @@ function shouldTrigger(taskId: string, agentId: string): boolean {
   return true;
 }
 
-// Check if session is available (not locked by another process)
-function isSessionAvailable(sessionId: string): boolean {
-  return !activeSessions.has(sessionId);
-}
+// Pending triggers queue - when session is locked, queue the trigger for later
+// Key: sessionId, Value: trigger callback
+const pendingTriggers: Map<string, () => Promise<void>> = new Map();
 
 // Acquire session lock
 function acquireSession(sessionId: string): boolean {
@@ -182,9 +181,27 @@ function acquireSession(sessionId: string): boolean {
   return true;
 }
 
-// Release session lock
+// Release session lock and process any pending trigger
 function releaseSession(sessionId: string): void {
   activeSessions.delete(sessionId);
+
+  // Check if there's a pending trigger for this session
+  const pendingTrigger = pendingTriggers.get(sessionId);
+  if (pendingTrigger) {
+    pendingTriggers.delete(sessionId);
+    console.log(`   📤 Processing queued trigger for session ${sessionId}`);
+    // Execute the pending trigger (which will acquire the lock again)
+    pendingTrigger().catch((err) => {
+      console.error(`   ❌ Pending trigger failed:`, err);
+    });
+  }
+}
+
+// Queue a trigger for when session becomes available
+function queueTrigger(sessionId: string, triggerFn: () => Promise<void>): void {
+  // Only keep the latest trigger (newer messages supersede older ones)
+  pendingTriggers.set(sessionId, triggerFn);
+  console.log(`   📥 Queued trigger for session ${sessionId}`);
 }
 
 function markTriggered(taskId: string, agentId: string) {
@@ -438,9 +455,17 @@ START NOW by reading the task and messages.`;
     // Use task-specific session ID to avoid lock conflicts between concurrent triggers
     const sessionId = `task-${taskId}-${agentId}`;
 
-    // Check if session is already in use
+    // Check if session is already in use - queue if locked
     if (!acquireSession(sessionId)) {
-      console.log(`   ⏭️ Session ${sessionId} locked, skipping`);
+      queueTrigger(sessionId, () =>
+        triggerAgent(
+          agentName,
+          taskId,
+          taskTitle,
+          taskDescription,
+          creatorName,
+        ),
+      );
       runningAgents.delete(agentId);
       return;
     }
@@ -683,9 +708,11 @@ mc task ${taskId} --status assigned --agent jarvis
 
   const sessionId = `planning-${taskId}-jarvis`;
 
-  // Check if session is already in use
+  // Check if session is already in use - queue if locked
   if (!acquireSession(sessionId)) {
-    console.log(`   ⏭️ Session ${sessionId} locked, skipping planning`);
+    queueTrigger(sessionId, () =>
+      triggerPlanning(taskId, taskTitle, taskDescription),
+    );
     runningAgents.delete("jarvis");
     return;
   }
@@ -806,11 +833,9 @@ mc messages --task ${taskId}
   // Use persistent session per task so Jarvis has context
   const sessionId = `task-${taskId}-jarvis`;
 
-  // Check if session is already in use
+  // Check if session is already in use - queue if locked
   if (!acquireSession(sessionId)) {
-    console.log(
-      `   ⏭️ Session ${sessionId} locked, skipping review notification`,
-    );
+    queueTrigger(sessionId, () => triggerReviewNotification(taskId, taskTitle));
     runningAgents.delete("jarvis");
     return;
   }
@@ -907,9 +932,11 @@ Collaborate, don't compete. Handoff before starting.`;
   // Use persistent session per task/agent so they have context
   const sessionId = `task-${taskId}-${agentNameLower}`;
 
-  // Check if session is already in use
+  // Check if session is already in use - queue if locked
   if (!acquireSession(sessionId)) {
-    console.log(`   ⏭️ Session ${sessionId} locked, skipping ${agentName}`);
+    queueTrigger(sessionId, () =>
+      triggerSubscriber(agentName, taskId, taskTitle, reason),
+    );
     runningAgents.delete(agentNameLower);
     return;
   }
@@ -1010,11 +1037,21 @@ The task stays active until the discussion is complete. Engage!`;
     // Use task-specific session ID to avoid lock conflicts
     const mentionSessionId = `task-${taskId}-${agentNameLower}`;
 
-    // Check if session is already in use
+    // Check if session is already in use - queue if locked
     if (!acquireSession(mentionSessionId)) {
-      console.log(
-        `   ⏭️ Session ${mentionSessionId} locked, skipping mention for ${agent.name}`,
-      );
+      // Capture variables for the queued callback
+      const capturedAgent = agent;
+      const capturedTaskId = taskId;
+      const capturedMessage = message;
+      queueTrigger(mentionSessionId, async () => {
+        // Re-trigger this specific mention
+        await handleMention(
+          capturedTaskId,
+          capturedMessage,
+          capturedAgent.name,
+          [capturedAgent.id],
+        );
+      });
       runningAgents.delete(agentNameLower);
       continue;
     }
