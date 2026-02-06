@@ -87,15 +87,20 @@ async function loadAgents() {
   console.log(`📂 Loaded ${agents.size} agents`);
 }
 
-// Normalize agent identifier to lowercase name for consistent tracking
+// Normalize agent identifier to UUID for consistent tracking
+// Accepts either UUID or name, always returns UUID
 function normalizeAgentId(agentId: string): string {
-  // If it's a UUID (from database), look up the agent name
-  const agent = agents.get(agentId);
-  if (agent) {
-    return agent.name.toLowerCase();
+  // If it's already a valid UUID in our agents map, return it
+  if (agents.has(agentId)) {
+    return agentId;
   }
-  // Otherwise assume it's already a name
-  return agentId.toLowerCase();
+  // Otherwise try to look up by name
+  const uuid = agentsByName.get(agentId.toLowerCase());
+  if (uuid) {
+    return uuid;
+  }
+  // Fallback: return as-is (might be unknown agent)
+  return agentId;
 }
 
 // Check if we should trigger this task/agent combo
@@ -130,27 +135,26 @@ function markTriggered(taskId: string, agentId: string) {
 
 // Subscribe an agent to a task (they'll be notified of updates)
 function subscribeToTask(taskId: string, agentId: string) {
-  const normalizedId = normalizeAgentId(agentId);
+  const uuid = normalizeAgentId(agentId);
   if (!taskSubscribers.has(taskId)) {
     taskSubscribers.set(taskId, new Set());
   }
-  const wasNew = !taskSubscribers.get(taskId)!.has(normalizedId);
-  taskSubscribers.get(taskId)!.add(normalizedId);
+  const wasNew = !taskSubscribers.get(taskId)!.has(uuid);
+  taskSubscribers.get(taskId)!.add(uuid);
   if (wasNew) {
-    const agent = agents.get(agentId) || { name: normalizedId };
-    console.log(`   📬 ${agent.name} subscribed to task`);
+    const agent = agents.get(uuid);
+    console.log(`   📬 ${agent?.name || uuid} subscribed to task`);
   }
 }
 
 // Get all subscribers for a task (excluding a specific agent)
+// Returns array of UUIDs
 function getTaskSubscribers(taskId: string, excludeAgentId?: string): string[] {
   const subscribers = taskSubscribers.get(taskId);
   if (!subscribers) return [];
 
-  const excludeNormalized = excludeAgentId
-    ? normalizeAgentId(excludeAgentId)
-    : null;
-  return Array.from(subscribers).filter((id) => id !== excludeNormalized);
+  const excludeUuid = excludeAgentId ? normalizeAgentId(excludeAgentId) : null;
+  return Array.from(subscribers).filter((uuid) => uuid !== excludeUuid);
 }
 
 // Clean up subscriptions for completed tasks
@@ -928,16 +932,16 @@ async function setupRealtimeListeners() {
               : null;
             const authorName = authorAgent?.name || "Someone";
 
+            // Get subscriber names for logging
+            const subscriberNames = subscribers
+              .map((uuid) => agents.get(uuid)?.name || uuid)
+              .join(", ");
             console.log(
               `\n📢 New message in "${task.title}" from ${authorName}`,
             );
-            console.log(`   Notifying subscribers: ${subscribers.join(", ")}`);
+            console.log(`   Notifying subscribers: ${subscriberNames}`);
 
-            for (const subscriberId of subscribers) {
-              // Find the agent's UUID from their normalized name
-              const agentUuid = agentsByName.get(subscriberId);
-              if (!agentUuid) continue;
-
+            for (const agentUuid of subscribers) {
               const agent = agents.get(agentUuid);
               if (!agent) continue;
 
@@ -956,14 +960,18 @@ async function setupRealtimeListeners() {
         }
 
         // === DIRECT @MENTION HANDLING ===
+        // Only trigger for mentions if they weren't already triggered as subscribers
         if (message.mentions?.length > 0) {
-          // Filter out self-mentions (agent mentioning themselves)
+          // Filter out self-mentions and agents already triggered as subscribers
+          const alreadyTriggeredSubscribers = new Set(subscribers);
           const filteredMentions = message.mentions.filter(
-            (mentionId) => mentionId !== message.from_agent_id,
+            (mentionId) =>
+              mentionId !== message.from_agent_id &&
+              !alreadyTriggeredSubscribers.has(normalizeAgentId(mentionId)),
           );
 
           if (filteredMentions.length === 0) {
-            console.log(`\n💬 Skipping self-mention in message`);
+            // Either self-mention or all mentioned agents were already notified as subscribers
             return;
           }
 
