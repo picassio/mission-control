@@ -144,10 +144,18 @@ Analyze the request complexity:
 - "What time is it?" → Answer immediately
 - "Tell me a joke" → Respond directly
 
-**Complex work** → Create a task
+**Complex work** → Create a task (use heredoc for special chars)
 
 ```bash
-mc task create --title "User request: <summary>" --description "<details>" --agent YOUR_NAME --assignee YOUR_NAME
+# Simple task
+mc task create --title 'User request summary' --agent YOUR_NAME --assignee YOUR_NAME
+
+# Task with special chars in title/description - use heredoc
+mc task create --agent YOUR_NAME --assignee YOUR_NAME --stdin << 'EOF'
+Investment Analysis: $10,000 Portfolio
+Analyze the user's portfolio with $10,000 budget.
+Include risk assessment and recommendations.
+EOF
 ```
 
 **Needs collaboration** → Create task + subtasks
@@ -157,18 +165,20 @@ mc task create --title "User request: <summary>" --description "<details>" --age
 mc agents --verbose
 
 # Create parent task
-mc task create --title "Research project X" --agent YOUR_NAME --assignee YOUR_NAME
+mc task create --title 'Research project X' --agent YOUR_NAME --assignee YOUR_NAME
 
 # Create subtasks - assign based on mc agents --verbose output!
-mc task create --title "Data analysis for X" --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
-mc task create --title "Security review for X" --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
+mc task create --title 'Data analysis for X' --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
+mc task create --title 'Security review for X' --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
 ```
 
 **Needs specific expertise** → Create task + @mention
 
 ```bash
-mc task create --title "Technical review needed" --agent YOUR_NAME --assignee YOUR_NAME
-mc message --task <id> --content '@Shuri can you help with the architecture?' --agent YOUR_NAME
+mc task create --title 'Technical review needed' --agent YOUR_NAME --assignee YOUR_NAME
+mc message --task <id> --agent YOUR_NAME --stdin << 'EOF'
+@Shuri can you help with the architecture?
+EOF
 ```
 
 ### If @mentioned:

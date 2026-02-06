@@ -106,8 +106,8 @@ async function listTasks() {
 }
 
 async function createTask() {
-  const title = getArg('title');
-  const description = getArg('description') || getArg('desc');
+  let title = getArg('title');
+  let description = getArg('description') || getArg('desc');
   const priority = getArg('priority') || 'medium';
   const assigneeName = getArg('assignee') || getArg('assign');
   const creatorAgentName = getArg('agent') || getArg('from');
@@ -115,9 +115,25 @@ async function createTask() {
   const status = getArg('status') || 'inbox';
   const parentTaskId = getArg('parent');
   const sourceStr = getArg('source');
+  const useStdin = args.includes('--stdin') || args.includes('-');
+  
+  // Read from stdin if --stdin flag (format: first line = title, rest = description)
+  if (useStdin || (!title && !process.stdin.isTTY)) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+    const input = Buffer.concat(chunks).toString().trim();
+    const lines = input.split('\n');
+    title = title || lines[0]?.trim();
+    if (lines.length > 1 && !description) {
+      description = lines.slice(1).join('\n').trim();
+    }
+  }
   
   if (!title) {
-    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>] [--source <json>]');
+    console.error('Usage: mc task create --title <title> [--description <text>] [options]');
+    console.error('       echo -e "Title\\nDescription" | mc task create --stdin [options]');
     console.error('\nPriorities: low, medium, high, critical');
     console.error('Statuses: inbox, planning, assigned, in_progress, blocked, testing, review, done');
     console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
