@@ -946,10 +946,13 @@ async function handleMention(
     const agent = agents.get(agentId);
     if (!agent) continue;
 
-    if (!shouldTrigger(taskId, agentId)) {
-      continue;
+    // @mentions bypass cooldown - they're explicit requests for attention
+    // Only check if agent is currently running (not cooldown)
+    if (runningAgents.has(agent.name.toLowerCase())) {
+      console.log(`   ⏳ ${agent.name} is currently busy, will be queued`);
     }
 
+    // Still mark triggered to prevent rapid re-triggers
     markTriggered(taskId, agentId);
 
     // Send heartbeat - agent is active when mentioned
