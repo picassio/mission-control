@@ -8,7 +8,7 @@
  * - Scan workspace for new documents
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FileText,
   Search,
@@ -19,7 +19,7 @@ import {
   Trash2,
   ArrowLeft,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   useDocuments,
   useScanDocuments,
@@ -101,6 +101,7 @@ function formatDate(dateString: string): string {
 const ITEMS_PER_PAGE = 24;
 
 export function DocumentsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState<DocumentFilters>({});
   const [selectedDoc, setSelectedDoc] = useState<DocumentWithAgent | null>(
     null,
@@ -113,6 +114,22 @@ export function DocumentsPage() {
   const scanMutation = useScanDocuments();
   const deleteMutation = useDeleteDocument();
   const toast = useToast();
+
+  // Handle doc query param to auto-open document detail
+  const docIdParam = searchParams.get("doc");
+  useEffect(() => {
+    if (docIdParam && data?.documents) {
+      const doc = data.documents.find((d) => d.id === docIdParam);
+      if (doc) {
+        setSelectedDoc(doc);
+        // Clear the param after opening
+        setSearchParams((prev) => {
+          prev.delete("doc");
+          return prev;
+        });
+      }
+    }
+  }, [docIdParam, data?.documents, setSearchParams]);
 
   const allDocuments = data?.documents || [];
   const documents = allDocuments.slice(0, displayCount);

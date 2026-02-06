@@ -801,7 +801,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
                   {taskDocuments.map((doc) => (
                     <a
                       key={doc.id}
-                      href={`/documents?search=${encodeURIComponent(doc.title)}`}
+                      href={`/documents?doc=${doc.id}`}
                       className="flex items-center gap-3 p-3 bg-base-800/50 hover:bg-base-800 rounded-lg transition-colors group"
                     >
                       <span className="text-lg">
