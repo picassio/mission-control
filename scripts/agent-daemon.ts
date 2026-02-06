@@ -1325,18 +1325,17 @@ async function setupRealtimeListeners() {
         }
 
         // === DIRECT @MENTION HANDLING ===
-        // Only trigger for mentions if they weren't already triggered as subscribers
+        // Trigger for all mentions (except self-mentions)
+        // Note: @mentioned agents are SKIPPED from subscriber triggers above,
+        // so they MUST be triggered here via the mention handler
         if (message.mentions?.length > 0) {
-          // Filter out self-mentions and agents already triggered as subscribers
-          const alreadyTriggeredSubscribers = new Set(subscribers);
+          // Filter out self-mentions only
           const filteredMentions = message.mentions.filter(
-            (mentionId) =>
-              mentionId !== message.from_agent_id &&
-              !alreadyTriggeredSubscribers.has(normalizeAgentId(mentionId)),
+            (mentionId) => mentionId !== message.from_agent_id,
           );
 
           if (filteredMentions.length === 0) {
-            // Either self-mention or all mentioned agents were already notified as subscribers
+            // Self-mention only
             return;
           }
 
