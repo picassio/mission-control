@@ -208,7 +208,41 @@ jq '.channels.telegram.commands.nativeSkills = false' ~/.openclaw/openclaw.json 
 systemctl --user restart openclaw-gateway
 ```
 
-### Gateway timing out / slow responses
+### Slow LLM responses (100+ seconds)
+
+This is usually caused by bloated session files with too much context.
+
+**Check session sizes:**
+
+```bash
+find ~/.openclaw/agents/*/sessions/ -name "*.jsonl" -size +500k -exec ls -lh {} \;
+```
+
+**Fix: Enable compaction** in `~/.openclaw/openclaw.json`:
+
+```json
+{
+  "agents": {
+    "defaults": {
+      "compaction": {
+        "mode": "safeguard",
+        "maxHistoryShare": 0.3,
+        "reserveTokensFloor": 50000
+      }
+    }
+  }
+}
+```
+
+**Or manually clean large sessions:**
+
+```bash
+find ~/.openclaw/agents/*/sessions/ -name "*.jsonl" -size +1M -delete
+find ~/.openclaw/agents/*/sessions/ -name "*.lock" -delete
+systemctl --user restart openclaw-gateway
+```
+
+### Gateway timing out / stuck processes
 
 This is usually caused by orphan browser/daemon processes accumulating over time.
 
