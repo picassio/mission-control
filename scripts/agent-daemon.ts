@@ -93,15 +93,15 @@ async function loadAgents() {
   console.log(`📬 Database has ${count || 0} active subscriptions`);
 }
 
-// Get Jarvis's current delivery context (telegram chat, etc.) from his session file
-async function getJarvisDeliveryContext(): Promise<{
-  channel: string;
-  chat_id: string;
-} | null> {
+// Get an agent's current delivery context (telegram chat, etc.) from their session file
+async function getAgentDeliveryContext(
+  agentName: string,
+): Promise<{ channel: string; chat_id: string } | null> {
   try {
+    const agentNameLower = agentName.toLowerCase();
     const sessionsPath = path.join(
       process.env.HOME || "/home/ubuntu",
-      ".openclaw/agents/jarvis/sessions/sessions.json",
+      `.openclaw/agents/${agentNameLower}/sessions/sessions.json`,
     );
 
     if (!fs.existsSync(sessionsPath)) {
@@ -109,7 +109,7 @@ async function getJarvisDeliveryContext(): Promise<{
     }
 
     const sessions = JSON.parse(fs.readFileSync(sessionsPath, "utf-8"));
-    const mainSession = sessions["agent:jarvis:main"];
+    const mainSession = sessions[`agent:${agentNameLower}:main`];
 
     if (!mainSession?.deliveryContext) {
       return null;
@@ -125,7 +125,7 @@ async function getJarvisDeliveryContext(): Promise<{
 
     return null;
   } catch (err) {
-    console.error("   ⚠️ Failed to read Jarvis session:", err);
+    console.error(`   ⚠️ Failed to read ${agentName} session:`, err);
     return null;
   }
 }
@@ -990,12 +990,12 @@ async function setupRealtimeListeners() {
           source?: Record<string, string> | null;
         };
 
-        // Auto-populate source if task created by Jarvis without source
+        // Auto-populate source if task created by any agent without source
         if (task.agent_creator_id && !task.source) {
           const creator = agents.get(task.agent_creator_id);
-          if (creator?.name.toLowerCase() === "jarvis") {
-            // Read Jarvis's session to get delivery context
-            const source = await getJarvisDeliveryContext();
+          if (creator) {
+            // Read the creator agent's session to get delivery context
+            const source = await getAgentDeliveryContext(creator.name);
             if (source) {
               console.log(
                 `   📱 Auto-populating source: ${source.channel}:${source.chat_id}`,
