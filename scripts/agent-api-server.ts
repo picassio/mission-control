@@ -47,7 +47,8 @@ const OPENCLAW_CONFIG = path.join(
 const AGENTS_DIR = process.env.AGENTS_DIR || path.join(process.cwd(), "agents");
 
 // Optional: API token for script access (alternative to JWT)
-const API_TOKEN = process.env.AGENT_API_TOKEN;
+// Falls back to service role key if not set
+const API_TOKEN = process.env.AGENT_API_TOKEN || SUPABASE_KEY;
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
   console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
@@ -72,15 +73,16 @@ interface AuthResult {
 
 async function verifyAuth(req: Request): Promise<AuthResult> {
   const authHeader = req.headers.get("Authorization");
+  const tokenHeader = req.headers.get("X-API-Token");
+
+  // Check for API token first (for script access)
+  if (tokenHeader && API_TOKEN) {
+    if (tokenHeader === API_TOKEN) {
+      return { authenticated: true, isAdmin: true };
+    }
+  }
 
   if (!authHeader) {
-    // Check for API token (for script access)
-    if (API_TOKEN) {
-      const tokenHeader = req.headers.get("X-API-Token");
-      if (tokenHeader === API_TOKEN) {
-        return { authenticated: true, isAdmin: true };
-      }
-    }
     return {
       authenticated: false,
       isAdmin: false,
@@ -2067,6 +2069,141 @@ async function handleScanDocuments(req: Request): Promise<Response> {
   }
 }
 
+// ==================== Logs Routes ====================
+
+interface LogSource {
+  id: string;
+  name: string;
+  description: string;
+  type: "systemd" | "file" | "tmux";
+}
+
+const LOG_SOURCES: LogSource[] = [
+  {
+    id: "gateway",
+    name: "OpenClaw Gateway",
+    description: "AI gateway service handling Telegram and agent requests",
+    type: "systemd",
+  },
+  {
+    id: "daemon",
+    name: "Agent Daemon",
+    description: "Mission Control agent orchestration daemon",
+    type: "tmux",
+  },
+  {
+    id: "api",
+    name: "Agent API",
+    description: "Agent sync and document API server",
+    type: "tmux",
+  },
+  {
+    id: "openclaw",
+    name: "OpenClaw Sessions",
+    description: "Detailed OpenClaw session logs (JSON format)",
+    type: "file",
+  },
+];
+
+async function handleGetLogSources(): Promise<Response> {
+  return Response.json({ sources: LOG_SOURCES });
+}
+
+async function handleGetLogs(req: Request): Promise<Response> {
+  try {
+    const url = new URL(req.url);
+    const sourceId = url.searchParams.get("source") || "gateway";
+    const lines = parseInt(url.searchParams.get("lines") || "100");
+    const since = url.searchParams.get("since"); // ISO timestamp for filtering
+
+    const source = LOG_SOURCES.find((s) => s.id === sourceId);
+    if (!source) {
+      return Response.json({ error: "Unknown log source" }, { status: 400 });
+    }
+
+    let logs = "";
+    let error = null;
+
+    try {
+      switch (source.type) {
+        case "systemd": {
+          // Use journalctl for systemd services
+          const sinceArg = since
+            ? `--since "${since}"`
+            : "--since '1 hour ago'";
+          const { stdout } = await execAsync(
+            `journalctl --user -u openclaw-gateway ${sinceArg} --no-pager -n ${lines} 2>/dev/null || echo "No logs available"`,
+          );
+          logs = stdout;
+          break;
+        }
+
+        case "tmux": {
+          // Capture tmux pane output
+          const sessionName =
+            sourceId === "daemon" ? "agent-daemon" : "agent-api";
+          try {
+            const { stdout } = await execAsync(
+              `tmux capture-pane -t ${sessionName} -p -S -${lines} 2>/dev/null`,
+            );
+            logs = stdout || "(empty)";
+          } catch {
+            logs = `(tmux session "${sessionName}" not found or empty)`;
+          }
+          break;
+        }
+
+        case "file": {
+          // Read log file (OpenClaw JSON logs)
+          const today = new Date().toISOString().split("T")[0];
+          const logFile = `/tmp/openclaw/openclaw-${today}.log`;
+
+          if (fs.existsSync(logFile)) {
+            // Read last N lines using tail
+            const { stdout } = await execAsync(
+              `tail -n ${lines} "${logFile}" 2>/dev/null`,
+            );
+            // Parse JSON lines and format nicely
+            const formattedLines = stdout
+              .trim()
+              .split("\n")
+              .filter(Boolean)
+              .map((line) => {
+                try {
+                  const obj = JSON.parse(line);
+                  const time = obj.time?.split("T")[1]?.split(".")[0] || "";
+                  const msg =
+                    obj["1"] || obj["0"] || obj.msg || JSON.stringify(obj);
+                  return `${time} ${msg}`;
+                } catch {
+                  return line;
+                }
+              })
+              .join("\n");
+            logs = formattedLines;
+          } else {
+            logs = `(log file not found: ${logFile})`;
+          }
+          break;
+        }
+      }
+    } catch (err) {
+      error = (err as Error).message;
+      logs = `Error reading logs: ${error}`;
+    }
+
+    return Response.json({
+      source: source,
+      logs: logs,
+      lines: lines,
+      timestamp: new Date().toISOString(),
+      error: error,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
 // ==================== Server ====================
 
 const HOSTNAME = process.env.AGENT_API_HOST || "0.0.0.0"; // Bind to all interfaces for LAN access
@@ -2129,17 +2266,21 @@ const server = Bun.serve({
         "/api/agents/status",
         "/api/documents",
         "/api/heartbeats",
+        "/api/logs",
+        "/api/logs/sources",
         ...protectedPaths,
       ];
 
       // Document and bootstrap content endpoints (match pattern)
       const isDocumentEndpoint = url.pathname.startsWith("/api/documents");
       const isBootstrapEndpoint = url.pathname.startsWith("/api/bootstrap");
+      const isLogsEndpoint = url.pathname.startsWith("/api/logs");
 
       if (
         authRequiredPaths.some((p) => url.pathname === p) ||
         isDocumentEndpoint ||
-        isBootstrapEndpoint
+        isBootstrapEndpoint ||
+        isLogsEndpoint
       ) {
         const auth = await verifyAuth(req);
 
@@ -2212,6 +2353,18 @@ const server = Bun.serve({
       // Clear all agent sessions
       if (url.pathname === "/api/agents/clear-sessions" && method === "POST") {
         return respond(await handleClearSessions());
+      }
+
+      // ==================== Logs Routes ====================
+
+      // Get available log sources
+      if (url.pathname === "/api/logs/sources" && method === "GET") {
+        return respond(await handleGetLogSources());
+      }
+
+      // Get logs from a source
+      if (url.pathname === "/api/logs" && method === "GET") {
+        return respond(await handleGetLogs(req));
       }
 
       // ==================== Bootstrap Files Routes ====================
