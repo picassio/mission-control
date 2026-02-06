@@ -194,6 +194,25 @@ mc task <task-id> --status review --agent YOUR_NAME
 
 **Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
+### If task originated from Telegram:
+
+Check the task description or early comments for Telegram origin context.
+**When setting task to `review` or completing work, ALSO reply via Telegram!**
+
+```bash
+# After posting your completion message to Mission Control:
+mc message --task <task-id> --content '✅ Analysis complete! @Creator ready for review.' --agent YOUR_NAME
+
+# ALSO send summary to Telegram so the requester gets notified:
+telegram send 'Your request "Task Title" is ready for review!
+
+Summary: [Brief 2-3 sentence summary of deliverable]
+
+Full details in Mission Control.'
+```
+
+**Why both?** Mission Control is the system of record, but the person who asked via Telegram is waiting for a response there. Don't make them check Mission Control manually.
+
 ### If assigned task has new comments (Auto-watch):
 
 → Check for new comments on your tasks: `mc tasks --mine --agent YOUR_NAME`
