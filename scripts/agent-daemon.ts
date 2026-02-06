@@ -1492,38 +1492,6 @@ async function jarvisHeartbeat() {
     }
     markTriggered(heartbeatKey, jarvisId);
 
-    // Simple message telling Jarvis to check tasks using mc commands
-    const message = `HEARTBEAT: Time to check on the team!
-
-Use these commands to see what needs attention:
-
-\`\`\`bash
-# See all active tasks
-mc tasks --active
-
-# Check blocked tasks specifically
-mc tasks --blocked
-
-# Check tasks by status
-mc tasks --status in_progress
-mc tasks --status inbox
-\`\`\`
-
-For each task that needs help:
-\`\`\`bash
-# Read the task context
-mc messages --task <id>
-
-# Offer help or check in
-mc message --task <id> --content '@AgentName how is this going? Need any help?' --agent jarvis
-
-# Ping an agent directly
-mc ping <agent> --message 'Checking in on task X'
-\`\`\`
-
-Review active tasks and help anyone who seems stuck!`;
-
-    // Trigger Jarvis
     const lockKey = "jarvis";
 
     // Check if Jarvis is already being triggered
@@ -1532,18 +1500,24 @@ Review active tasks and help anyone who seems stuck!`;
       return;
     }
 
-    const jarvisProcess = spawn(
-      "openclaw",
-      ["agent", "--agent", "jarvis", "--message", message],
+    // Use mc ping for simple heartbeat
+    const proc = spawn(
+      "mc",
+      [
+        "ping",
+        "jarvis",
+        "--message",
+        "HEARTBEAT: Check on the team! Run `mc tasks --active` and help anyone stuck.",
+      ],
       { timeout: 180000 },
     );
 
-    jarvisProcess.on("error", (err: Error) => {
+    proc.on("error", (err: Error) => {
       releaseSession(lockKey);
       console.error(`   ❌ Jarvis heartbeat error:`, err.message);
     });
 
-    jarvisProcess.on("close", (code: number) => {
+    proc.on("close", (code: number) => {
       releaseSession(lockKey);
       if (code !== 0) {
         console.error(`   ❌ Jarvis heartbeat failed (code ${code})`);
