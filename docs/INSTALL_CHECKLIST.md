@@ -189,6 +189,25 @@ openclaw gateway status
 systemctl --user restart openclaw-gateway
 ```
 
+### Telegram BOT_COMMANDS_TOO_MUCH error
+
+If you see this error in gateway logs:
+
+```
+[telegram] setMyCommands failed: Call to 'setMyCommands' failed! (400: Bad Request: BOT_COMMANDS_TOO_MUCH)
+```
+
+Fix by disabling `nativeSkills` in OpenClaw config:
+
+```bash
+# Edit ~/.openclaw/openclaw.json
+# Change channels.telegram.commands.nativeSkills from true to false
+jq '.channels.telegram.commands.nativeSkills = false' ~/.openclaw/openclaw.json > /tmp/oc.json && mv /tmp/oc.json ~/.openclaw/openclaw.json
+
+# Restart gateway
+systemctl --user restart openclaw-gateway
+```
+
 ### Gateway timing out / slow responses
 
 This is usually caused by orphan browser/daemon processes accumulating over time.

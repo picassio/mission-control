@@ -333,7 +333,7 @@ if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
       "streamMode": "partial",
       "commands": {
         "native": true,
-        "nativeSkills": true
+        "nativeSkills": false
       },
       "actions": {
         "reactions": true,

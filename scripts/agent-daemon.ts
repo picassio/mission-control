@@ -70,8 +70,9 @@ let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
 let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
-// Jarvis heartbeat interval - check tasks every 15 minutes
-const JARVIS_HEARTBEAT_INTERVAL = 15 * 60 * 1000;
+// Jarvis heartbeat interval - check tasks every 30 minutes (reduced to lower load)
+// Set to 0 to disable heartbeat entirely
+const JARVIS_HEARTBEAT_INTERVAL = 30 * 60 * 1000;
 
 async function loadAgents() {
   const { data, error } = await supabase
