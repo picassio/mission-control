@@ -47,7 +47,9 @@ const activeSessions: Set<string> = new Set();
 
 // Cleanup old entries every 5 minutes
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
-const TRIGGER_COOLDOWN = 5 * 60 * 1000; // Don't re-trigger same task/agent for 5 minutes
+// Don't re-trigger same task/agent for 10 minutes
+// Increased from 5 min to reduce lane congestion on Jarvis (shared with Telegram)
+const TRIGGER_COOLDOWN = 10 * 60 * 1000;
 
 // Store trigger timestamps
 const triggerTimestamps: Map<string, number> = new Map();
@@ -70,9 +72,11 @@ let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
 let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
-// Jarvis heartbeat interval - check tasks every 30 minutes (reduced to lower load)
-// Set to 0 to disable heartbeat entirely
-const JARVIS_HEARTBEAT_INTERVAL = 30 * 60 * 1000;
+// Jarvis heartbeat interval - DISABLED to prevent blocking Telegram messages
+// The Jarvis main session is shared with Telegram, so daemon triggers compete
+// with user messages. Disabling heartbeat prioritizes Telegram responsiveness.
+// Set to 0 to disable, or a positive value (ms) to enable
+const JARVIS_HEARTBEAT_INTERVAL = 0; // Disabled
 
 async function loadAgents() {
   const { data, error } = await supabase
@@ -1639,6 +1643,14 @@ Review active tasks and help anyone who seems stuck!`;
 }
 
 function startJarvisHeartbeat() {
+  // Skip if heartbeat is disabled
+  if (JARVIS_HEARTBEAT_INTERVAL <= 0) {
+    console.log(
+      "💓 Jarvis heartbeat disabled (prioritizing Telegram responsiveness)",
+    );
+    return;
+  }
+
   // Run after initial delay
   setTimeout(() => {
     jarvisHeartbeat();
