@@ -201,13 +201,25 @@ Will incorporate your input into the deliverable.' --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 3: Do The Work & Incorporate Feedback
+STEP 3: WAIT FOR RESPONSES & DO THE WORK
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-Now do your research/work. As teammates respond, incorporate their input:
-- Build on their suggestions
-- Address their concerns
+⏳ **After posting your questions in STEP 2, STOP and set status to waiting:**
+\`\`\`
+mc task ${taskId} --status blocked --agent ${agentId}
+mc message --task ${taskId} --content 'Waiting for teammate input before proceeding.' --agent ${agentId}
+\`\`\`
+
+**You will be triggered again when teammates respond.** In that new session:
+1. Read their responses: \`mc messages --task ${taskId}\`
+2. Incorporate their feedback into your work
+3. If you need more input, ask follow-up questions and wait again
+4. When ready, proceed to STEP 4
+
+**When doing the work, actually use teammate input:**
+- Build on their suggestions ("As @Agent suggested, I added...")
+- Address their concerns ("Regarding @Agent's point about...")
 - Reference what you incorporated from each teammate
 
 ═══════════════════════════════════════════════════════════
