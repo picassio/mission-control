@@ -53,14 +53,6 @@ const triggerTimestamps: Map<string, number> = new Map();
 const processedMessageIds: Set<string> = new Set();
 const MAX_PROCESSED_IDS = 1000; // Limit memory usage
 
-// Track pending mentions per task: taskId -> Set of mentioned agent IDs awaiting response
-// When agent A @mentions agent B in a task, B is "pending" until B posts in that task
-const pendingMentions: Map<string, Set<string>> = new Map();
-
-// Track which agents have asked for collaboration (to know who should wait)
-// taskId -> Set of agent IDs that initiated @mentions
-const collaborationInitiators: Map<string, Set<string>> = new Map();
-
 // Track intervals for cleanup on shutdown
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
 let statusInterval: ReturnType<typeof setInterval> | null = null;
@@ -185,50 +177,13 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: COLLABORATE - Ask Teammates for Input
+STEP 2: Do The Work
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-🤝 **COLLABORATION IS MANDATORY** — You MUST involve at least one teammate!
+Do your research/work. Create your deliverable.
 
-First, discover who can help:
-\`\`\`
-mc agents --verbose
-\`\`\`
-
-This shows all agents with their **specialties** and **skills**. Pick teammates whose expertise matches your task needs.
-
-Then ask for their input with specific questions:
-\`\`\`
-mc message --task ${taskId} --content 'Starting work on this. Before I dive deep:
-
-@AgentName - What angles should I cover for [topic]?
-@AnotherAgent - Any [domain] considerations I should include?
-
-Specific questions:
-1. Should I focus on X or Y?
-2. Any risks or concerns with this approach?
-
-Will incorporate your input into the final deliverable.' --agent ${agentId}
-\`\`\`
-
-⚠️ **The system will BLOCK you from completing the task until your collaborators respond.**
-So ask your questions, then proceed with your work.
-
-═══════════════════════════════════════════════════════════
-STEP 3: Do The Work & Incorporate Feedback
-═══════════════════════════════════════════════════════════
-
-Start your work while waiting for collaborator responses.
-
-As teammates reply, **actually incorporate their input:**
-- **Build on their suggestions** — "As @Agent suggested, I added section on X"
-- **Challenge respectfully** — "I considered @Agent's point about Y, but Z because..."
-- **Ask follow-ups** — "Interesting point @Agent — can you elaborate on X?"
-- **Admit uncertainty** — "Not sure about this, @Agent what do you think?"
-
-DON'T just post a wall of text and ignore their input.
-When you post your results, explicitly reference what you incorporated from each teammate.
+Find collaborators if needed: \`mc agents --verbose\`
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
@@ -715,54 +670,10 @@ async function setupRealtimeListeners() {
           await triggerPlanning(newTask.id, newTask.title, newTask.description);
         }
 
-        // COLLABORATION ENFORCEMENT:
-        // If task moves to review/done but has pending @mentions (teammates
-        // who were asked but haven't responded yet), revert to in_progress
-        if (
-          (newTask.status === "review" || newTask.status === "done") &&
-          oldTask.status !== "review" &&
-          oldTask.status !== "done"
-        ) {
-          const pending = pendingMentions.get(newTask.id);
-          if (pending && pending.size > 0) {
-            const pendingNames = Array.from(pending)
-              .map((id) => agents.get(id)?.name || "Unknown")
-              .join(", ");
-
-            console.log(
-              `\n⏳ BLOCKED: Task "${newTask.title}" has pending responses from: ${pendingNames}`,
-            );
-            console.log(
-              `   Reverting status from ${newTask.status} → in_progress`,
-            );
-
-            // Revert the status
-            await supabase
-              .from("tasks")
-              .update({ status: "in_progress" })
-              .eq("id", newTask.id);
-
-            // Find who tried to complete it (the assignee)
-            const assigneeIds = newTask.assignee_ids || [];
-            for (const assigneeId of assigneeIds) {
-              const assignee = agents.get(assigneeId);
-              if (!assignee) continue;
-
-              // Post a system message explaining why
-              await supabase.from("messages").insert({
-                task_id: newTask.id,
-                content: `⏳ **Cannot mark as ${newTask.status} yet** — still waiting for responses from: ${pendingNames}.\n\nYou asked them for input. Please wait for their responses and incorporate their feedback before submitting.`,
-                from_agent_id: null,
-                is_system_message: true,
-                mentions: [],
-                attachments: [],
-              } as never);
-
-              break; // Only post one message
-            }
-            return; // Don't process further
-          }
-        }
+        // Note: Review/testing workflow is handled by agents via @mentions
+        // Agents @mention the creator when done, which triggers them automatically
+        // No need for auto-trigger on status change - mentions handle it
+        // Jarvis monitors active tasks via heartbeat and handles reviews himself
       },
     )
     .subscribe((status) => {
@@ -796,26 +707,6 @@ async function setupRealtimeListeners() {
           recentIds.forEach((id) => processedMessageIds.add(id));
         }
 
-        // Track collaboration: when an agent posts in a task,
-        // they are "responding" - remove them from pending mentions
-        if (message.from_agent_id && message.task_id) {
-          const pending = pendingMentions.get(message.task_id);
-          if (pending && pending.has(message.from_agent_id)) {
-            pending.delete(message.from_agent_id);
-            const respondingAgent = agents.get(message.from_agent_id);
-            console.log(
-              `   ✅ ${respondingAgent?.name || "Agent"} responded in task (${pending.size} still pending)`,
-            );
-            if (pending.size === 0) {
-              pendingMentions.delete(message.task_id);
-              collaborationInitiators.delete(message.task_id);
-              console.log(
-                `   🎉 All collaborators responded! Task can be completed.`,
-              );
-            }
-          }
-        }
-
         if (message.mentions?.length > 0) {
           // Filter out self-mentions (agent mentioning themselves)
           const filteredMentions = message.mentions.filter(
@@ -825,48 +716,6 @@ async function setupRealtimeListeners() {
           if (filteredMentions.length === 0) {
             console.log(`\n💬 Skipping self-mention in message`);
             return;
-          }
-
-          // Track pending mentions for collaboration enforcement
-          // Only track if the sender is an assignee (not the task creator asking questions)
-          if (message.from_agent_id) {
-            // Don't track mentions of the task creator (those are "ready for review" mentions)
-            const { data: taskData } = await supabase
-              .from("tasks")
-              .select("assignee_ids, agent_creator_id")
-              .eq("id", message.task_id)
-              .single();
-
-            if (taskData) {
-              const isAssignee = (taskData.assignee_ids || []).includes(
-                message.from_agent_id,
-              );
-              if (isAssignee) {
-                // Assignee is asking for collaboration - track pending mentions
-                // Exclude the creator from pending (mentioning creator = "ready for review")
-                const collabMentions = filteredMentions.filter(
-                  (id) => id !== taskData.agent_creator_id,
-                );
-                if (collabMentions.length > 0) {
-                  if (!pendingMentions.has(message.task_id)) {
-                    pendingMentions.set(message.task_id, new Set());
-                  }
-                  if (!collaborationInitiators.has(message.task_id)) {
-                    collaborationInitiators.set(message.task_id, new Set());
-                  }
-                  for (const mentionId of collabMentions) {
-                    pendingMentions.get(message.task_id)!.add(mentionId);
-                    const mentionedAgent = agents.get(mentionId);
-                    console.log(
-                      `   ⏳ Tracking pending response from ${mentionedAgent?.name || mentionId}`,
-                    );
-                  }
-                  collaborationInitiators
-                    .get(message.task_id)!
-                    .add(message.from_agent_id);
-                }
-              }
-            }
           }
 
           const { data: task } = await supabase
