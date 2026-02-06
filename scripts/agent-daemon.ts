@@ -371,12 +371,12 @@ Task: ${desc}
 mc agents --verbose
 \`\`\`
 
-**Ask yourself:**
+**Check the output and ask yourself:**
 - Does this task touch areas outside my expertise?
-- Would security review from @Fury be valuable?
-- Could @Vision's data analysis strengthen this?
-- Would @Shuri's technical insight help?
+- Would any teammate's specialty strengthen this work?
 - Is there ambiguity that another perspective could clarify?
+
+**Use the output to find the RIGHT collaborator - don't just guess!**
 
 **If YES to any — ask for input before doing the work:**
 \`\`\`

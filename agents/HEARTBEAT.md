@@ -153,12 +153,15 @@ mc task create --title "User request: <summary>" --description "<details>" --age
 **Needs collaboration** → Create task + subtasks
 
 ```bash
+# First, check who's best for each subtask
+mc agents --verbose
+
 # Create parent task
 mc task create --title "Research project X" --agent YOUR_NAME --assignee YOUR_NAME
 
-# Create subtasks for specialists
-mc task create --title "Data analysis for X" --parent <parent-id> --assignee vision --agent YOUR_NAME
-mc task create --title "Security review for X" --parent <parent-id> --assignee fury --agent YOUR_NAME
+# Create subtasks - assign based on mc agents --verbose output!
+mc task create --title "Data analysis for X" --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
+mc task create --title "Security review for X" --parent <parent-id> --assignee BEST_AGENT --agent YOUR_NAME
 ```
 
 **Needs specific expertise** → Create task + @mention
