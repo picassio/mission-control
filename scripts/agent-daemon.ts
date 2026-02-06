@@ -982,6 +982,8 @@ Collaborate, don't compete. Handoff before starting.`;
     sessionId,
   ];
 
+  console.log(`   📝 Spawning with session: ${sessionId}`);
+
   const proc = spawn("openclaw", args, {
     env: { ...process.env },
     stdio: ["ignore", "pipe", "pipe"],
@@ -1106,6 +1108,8 @@ The task stays active until the discussion is complete. Engage!`;
       runningAgents.delete(agentNameLower);
       continue;
     }
+
+    console.log(`   📝 Spawning with session: ${mentionSessionId}`);
 
     const agentProcess = spawn(
       "openclaw",
