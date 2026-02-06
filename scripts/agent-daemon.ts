@@ -59,7 +59,7 @@ const MAX_PROCESSED_IDS = 1000; // Limit memory usage
 // 2. Post a message on a task
 // 3. Are @mentioned in a task
 // When a new message is posted, all subscribers (except author) get triggered
-const taskSubscribers: Map<string, Set<string>> = new Map(); // taskId → Set of agentIds
+// NOTE: Subscriptions are stored in the DATABASE (subscriptions table), not in-memory
 
 // Track intervals for cleanup on shutdown
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
@@ -85,6 +85,12 @@ async function loadAgents() {
     agentsByName.set(agent.name.toLowerCase(), agent.id);
   }
   console.log(`📂 Loaded ${agents.size} agents`);
+
+  // Report existing subscriptions count
+  const { count } = await supabase
+    .from("subscriptions")
+    .select("*", { count: "exact", head: true });
+  console.log(`📬 Database has ${count || 0} active subscriptions`);
 }
 
 // Normalize agent identifier to UUID for consistent tracking
@@ -134,40 +140,67 @@ function markTriggered(taskId: string, agentId: string) {
 }
 
 // Subscribe an agent to a task (they'll be notified of updates)
-function subscribeToTask(taskId: string, agentId: string) {
+// Uses database for persistence across daemon restarts
+async function subscribeToTask(taskId: string, agentId: string): Promise<void> {
   const uuid = normalizeAgentId(agentId);
-  if (!taskSubscribers.has(taskId)) {
-    taskSubscribers.set(taskId, new Set());
-  }
-  const wasNew = !taskSubscribers.get(taskId)!.has(uuid);
-  taskSubscribers.get(taskId)!.add(uuid);
-  if (wasNew) {
-    const agent = agents.get(uuid);
-    console.log(`   📬 ${agent?.name || uuid} subscribed to task`);
+
+  // Check if already subscribed
+  const { data: existing } = await supabase
+    .from("subscriptions")
+    .select("id")
+    .eq("task_id", taskId)
+    .eq("agent_id", uuid)
+    .single();
+
+  if (!existing) {
+    const { error } = await supabase.from("subscriptions").insert({
+      task_id: taskId,
+      agent_id: uuid,
+    });
+    if (!error) {
+      const agent = agents.get(uuid);
+      console.log(`   📬 ${agent?.name || uuid} subscribed to task`);
+    }
   }
 }
 
 // Get all subscribers for a task (excluding a specific agent)
 // Returns array of UUIDs
-function getTaskSubscribers(taskId: string, excludeAgentId?: string): string[] {
-  const subscribers = taskSubscribers.get(taskId);
-  if (!subscribers) return [];
+async function getTaskSubscribers(
+  taskId: string,
+  excludeAgentId?: string,
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("subscriptions")
+    .select("agent_id")
+    .eq("task_id", taskId);
+
+  if (error || !data) return [];
 
   const excludeUuid = excludeAgentId ? normalizeAgentId(excludeAgentId) : null;
-  return Array.from(subscribers).filter((uuid) => uuid !== excludeUuid);
+
+  return data
+    .map((s) => s.agent_id)
+    .filter((uuid): uuid is string => uuid !== null && uuid !== excludeUuid);
 }
 
 // Clean up subscriptions for completed tasks
 async function cleanupCompletedTaskSubscriptions() {
-  const completedStatuses = ["done", "archived"];
-  for (const [taskId] of taskSubscribers) {
-    const { data } = await supabase
-      .from("tasks")
-      .select("status")
-      .eq("id", taskId)
-      .single();
-    if (data && completedStatuses.includes(data.status)) {
-      taskSubscribers.delete(taskId);
+  // Delete subscriptions for tasks that are done or archived
+  const { data: completedTasks } = await supabase
+    .from("tasks")
+    .select("id")
+    .in("status", ["done", "archived"]);
+
+  if (completedTasks && completedTasks.length > 0) {
+    const taskIds = completedTasks.map((t) => t.id);
+    const { count } = await supabase
+      .from("subscriptions")
+      .delete()
+      .in("task_id", taskIds);
+
+    if (count && count > 0) {
+      console.log(`🧹 Cleaned ${count} subscription(s) for completed tasks`);
     }
   }
 }
@@ -415,12 +448,12 @@ async function handleTaskAssigned(
 ) {
   // Subscribe all assignees to the task
   for (const agentId of assigneeIds) {
-    subscribeToTask(taskId, agentId);
+    await subscribeToTask(taskId, agentId);
   }
 
   // Also subscribe the creator if it's an agent
   if (agentCreatorId) {
-    subscribeToTask(taskId, agentCreatorId);
+    await subscribeToTask(taskId, agentCreatorId);
   }
 
   // Only trigger for 'assigned' status, not 'done' or 'in_progress'
@@ -901,20 +934,20 @@ async function setupRealtimeListeners() {
         // === SUBSCRIPTION SYSTEM ===
         // 1. Subscribe the author to this task (if they're an agent)
         if (message.from_agent_id) {
-          subscribeToTask(message.task_id, message.from_agent_id);
+          await subscribeToTask(message.task_id, message.from_agent_id);
         }
 
         // 2. Subscribe any mentioned agents to this task
         if (message.mentions?.length > 0) {
           for (const mentionId of message.mentions) {
             if (mentionId !== message.from_agent_id) {
-              subscribeToTask(message.task_id, mentionId);
+              await subscribeToTask(message.task_id, mentionId);
             }
           }
         }
 
         // 3. Notify all OTHER subscribers that there's a new message
-        const subscribers = getTaskSubscribers(
+        const subscribers = await getTaskSubscribers(
           message.task_id,
           message.from_agent_id || undefined,
         );
