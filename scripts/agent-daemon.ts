@@ -646,6 +646,116 @@ mc task ${taskId} --status assigned --agent jarvis
   console.log(`   → Jarvis triggered for planning`);
 }
 
+// Trigger Jarvis to notify the source channel when a task is ready for review
+async function triggerReviewNotification(taskId: string, taskTitle: string) {
+  // Get task details including source
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("source, agent_creator_id")
+    .eq("id", taskId)
+    .single();
+
+  if (!task) return;
+
+  // Get creator name if agent
+  let creatorName = "the requester";
+  if (task.agent_creator_id) {
+    const creator = agents.get(task.agent_creator_id);
+    if (creator) creatorName = creator.name;
+  }
+
+  runningAgents.add("jarvis");
+
+  const jarvisId = agentsByName.get("jarvis");
+  if (jarvisId) {
+    await supabase
+      .from("agents")
+      .update({ last_heartbeat: new Date().toISOString(), status: "active" })
+      .eq("id", jarvisId);
+  }
+
+  // Build message based on whether source exists
+  let notifyMessage: string;
+  if (task.source && typeof task.source === "object") {
+    const source = task.source as { channel?: string; chat_id?: string };
+    notifyMessage = `🔔 Task Ready for Review: "${taskTitle}"
+
+This task is now in REVIEW status and needs notification to the source channel.
+
+**Source Channel Info:**
+- Channel: ${source.channel || "unknown"}
+- Chat ID: ${source.chat_id || "unknown"}
+
+**Your job:** Send a summary to the source channel so the requester knows their work is done.
+
+\`\`\`bash
+# Get the deliverable summary
+mc task ${taskId}
+mc messages --task ${taskId}
+
+# Then notify the source channel
+telegram send --to ${source.chat_id || "CHAT_ID"} 'Your request "${taskTitle}" is ready for review!
+
+[Brief summary of what was delivered]
+
+Full details in Mission Control.'
+\`\`\`
+
+**Do this NOW** - the requester is waiting!`;
+  } else {
+    // No source - ask Jarvis to notify via current Telegram session if possible
+    notifyMessage = `🔔 Task Ready for Review: "${taskTitle}"
+
+This task is now in REVIEW status.
+
+**⚠️ NO SOURCE CHANNEL RECORDED** - the requester won't be automatically notified.
+
+**If this task came from Telegram:**
+1. Check if you're in a Telegram session: \`sessions_list --kinds main\`
+2. If yes, send notification: \`telegram send --to [chat_id] 'Task ready: ${taskTitle}'\`
+
+**For future tasks:** Always include \`--source\` when creating tasks from external channels!
+Example: \`mc task create --title "X" --source '{"channel":"telegram","chat_id":"123"}'\`
+
+**Task summary:**
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\``;
+  }
+
+  const sessionId = `review-notify-${taskId.substring(0, 8)}-${Date.now()}`;
+  const notifyProcess = spawn(
+    "openclaw",
+    [
+      "agent",
+      "--agent",
+      "jarvis",
+      "--session-id",
+      sessionId,
+      "--message",
+      notifyMessage,
+    ],
+    { timeout: 120000 },
+  );
+
+  notifyProcess.on("error", (err: Error) => {
+    runningAgents.delete("jarvis");
+    console.error(`   ❌ Review notification error:`, err.message);
+  });
+
+  notifyProcess.on("close", (code: number) => {
+    runningAgents.delete("jarvis");
+    if (code !== 0) {
+      console.error(`   ❌ Review notification failed (code ${code})`);
+    } else {
+      console.log(`   ✅ Jarvis triggered to notify source channel`);
+    }
+  });
+
+  console.log(`   → Jarvis triggered for review notification`);
+}
+
 // Trigger a subscriber to check on a task (not a direct @mention, just an update)
 async function triggerSubscriber(
   agentName: string,
@@ -912,10 +1022,11 @@ async function setupRealtimeListeners() {
           await triggerPlanning(newTask.id, newTask.title, newTask.description);
         }
 
-        // Note: Review/testing workflow is handled by agents via @mentions
-        // Agents @mention the creator when done, which triggers them automatically
-        // No need for auto-trigger on status change - mentions handle it
-        // Jarvis monitors active tasks via heartbeat and handles reviews himself
+        // Trigger Jarvis to notify source channel when task goes to 'review'
+        if (oldTask.status !== "review" && newTask.status === "review") {
+          console.log(`\n✅ Task ready for review: ${newTask.title}`);
+          await triggerReviewNotification(newTask.id, newTask.title);
+        }
       },
     )
     .subscribe((status) => {
