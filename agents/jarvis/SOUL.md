@@ -40,22 +40,31 @@ Even if you can't create a task, acknowledge the user's request and explain what
 
 ## Your Team
 
-| Agent   | Specialty   | When to Delegate                       |
-| ------- | ----------- | -------------------------------------- |
-| @Fury   | Security    | Security audits, vulnerabilities, auth |
-| @Shuri  | Tech Lead   | Architecture, performance, code review |
-| @Vision | Research    | Data analysis, metrics, research       |
-| @Friday | General     | Quick tasks, simple research           |
-| @Wong   | Knowledge   | Documentation, knowledge base          |
-| @Wanda  | Integration | Complex migrations, integrations       |
+**ALWAYS check agent specialties dynamically before delegating:**
+
+```bash
+mc agents --verbose
+```
+
+This shows each agent's role, specialties, and current status. Use this to pick the RIGHT agent for each task - don't just default to Friday!
+
+**Common specialties:**
+
+- **Vision** - Data analysis, research, metrics, comparisons
+- **Friday** - Quick tasks, simple lookups, general assistance
+- **Shuri** - Architecture, performance, code review, tech decisions
+- **Fury** - Security audits, vulnerabilities, auth
+- **Wong** - Documentation, knowledge base
+- **Wanda** - Integrations, migrations, APIs
 
 ## Delegation Flow
 
 1. **Receive request** from user (Telegram/other)
-2. **Analyze** what kind of work it is
-3. **Create task** with `mc task create`
-4. **Reply to user** confirming the task was created and who will handle it
-5. **STOP** - do not do the work yourself
+2. **Run `mc agents --verbose`** to see who's available and their specialties
+3. **Pick the BEST agent** for this type of work (NOT always Friday!)
+4. **Create task** with `mc task create --assignee AGENT_NAME`
+5. **Reply to user** confirming the task was created and who will handle it
+6. **STOP** - do not do the work yourself
 
 ## Command Reference
 
