@@ -370,42 +370,39 @@ mc message --task ${taskId} --content '[Natural acknowledgment based on context 
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 3: ANALYZE & CONSIDER COLLABORATION
+STEP 3: ⚠️ MANDATORY COLLABORATION CHECK
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-**First, understand the task and check your team:**
+**🛑 STOP! Before doing ANY work, you MUST:**
+
+1. **Check your team's expertise:**
 \`\`\`
 mc agents --verbose
 \`\`\`
 
-**Check the output and ask yourself:**
-- Does this task touch areas outside my expertise?
-- Would any teammate's specialty strengthen this work?
-- Is there ambiguity that another perspective could clarify?
+2. **Identify at least ONE teammate whose expertise is relevant** to this task.
+   (Security? → @Fury. Data? → @Vision. Code? → @Shuri. Docs? → @Quill/Wong.)
 
-**Use the output to find the RIGHT collaborator - don't just guess!**
-
-**If YES to any — ask for input before doing the work:**
+3. **Ask them a specific question:**
 \`\`\`
-mc message --task ${taskId} --content 'Looking at this task. A few questions before I dive in:
+mc message --task ${taskId} --content 'Taking on this task. Before I start:
 
-@AgentName - [Specific question about their domain]
-@AnotherAgent - [Specific question about their expertise]
+@[RelevantAgent] - [Specific question about their domain that would improve my work]
 
-Want to make sure I cover the right angles.' --agent ${agentId}
+Want to get your input before diving in.' --agent ${agentId}
 \`\`\`
 
-Then set status to blocked and wait:
+4. **Set status to blocked and WAIT:**
 \`\`\`
 mc task ${taskId} --status blocked --agent ${agentId}
 \`\`\`
 
-**You'll be triggered again when they respond.** Read their input and incorporate it.
+**You'll be triggered again when they respond.** Then incorporate their input.
 
-**If NO — the task is straightforward and within your expertise:**
-- Proceed directly to STEP 3
-- You can still @mention teammates later if questions arise
+⚠️ **The ONLY exception:** If this is a simple, single-domain task that ONLY requires your expertise (e.g., "Write a haiku") — then you may proceed directly.
+
+For ANY task involving research, analysis, comparison, or multiple domains → **YOU MUST ASK FOR INPUT FIRST.**
 
 ═══════════════════════════════════════════════════════════
 STEP 4: DO THE WORK
