@@ -922,10 +922,13 @@ async function triggerSubscriber(
   }
 
   const message = `📢 Task update: "${taskTitle}"
+**Task ID: ${taskId}**
+
+⚠️ **IMPORTANT: This is a NEW task notification. Ignore any previous task context from this session.**
 
 ${reason}
 
-**Read the latest messages FIRST:**
+**Read THIS task's messages FIRST:**
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
@@ -1058,6 +1061,9 @@ async function handleMention(
 
     // For other agents, give detailed instructions
     const message = `You were @mentioned in task "${taskTitle}".
+**Task ID: ${taskId}**
+
+⚠️ **IMPORTANT: This is about THIS specific task. Ignore any previous task context from this session.**
 
 ⚡ **FIRST: Acknowledge naturally (in YOUR voice, not robotic!):**
 \`\`\`
@@ -1066,7 +1072,7 @@ mc message --task ${taskId} --content '[Brief, natural response in your personal
 
 Now proceed:
 
-STEP 1: Read the task context
+STEP 1: Read THIS task's context
 \`\`\`
 mc messages --task ${taskId}
 \`\`\`
