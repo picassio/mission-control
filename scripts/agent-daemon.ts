@@ -897,10 +897,12 @@ async function triggerSubscriber(
       .eq("id", agentUuid);
   }
 
-  const message = `📢 Task update: "${taskTitle}"
+  const message = `📢 **Mission Control Task Update** - "${taskTitle}"
 **Task ID: ${taskId}**
 
-⚠️ **IMPORTANT: This is a NEW task notification. Ignore any previous task context from this session.**
+⚠️ **CRITICAL: This is a MISSION CONTROL notification, NOT Telegram.**
+- Use \`mc message\` to respond (NOT the message tool)
+- Ignore any Telegram context from this session
 
 ${reason}
 
@@ -908,6 +910,11 @@ ${reason}
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
+\`\`\`
+
+⚠️ **RESPOND VIA MC ONLY:**
+\`\`\`
+mc message --task ${taskId} --content 'Your response here'
 \`\`\`
 
 ⚠️ **STOP AND READ before doing anything!**
