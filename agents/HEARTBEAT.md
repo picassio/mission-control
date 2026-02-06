@@ -319,19 +319,22 @@ When someone posts, consider:
 | **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..."       |
 | **Offer help** | "I can prototype this if the team agrees on the approach"          |
 
-### How Collaboration Actually Works:
+### How Collaboration Works:
 
-Each agent session is a single turn. You **cannot wait** for responses in the same session.
+When you @mention teammates to ask for input, the system **tracks pending responses**.
 
-**Multi-turn collaboration via @mentions:**
+**You will be BLOCKED from completing the task** until all mentioned teammates have responded.
 
-1. You do your work and @mention a teammate with a question
-2. Your session ends
-3. Teammate gets triggered, responds, and @mentions you back
-4. You get triggered again in a NEW session
-5. In that new session, read their feedback and revise
+**Collaboration flow:**
 
-**This means:** Don't say "waiting for input" - just do your work, post it, ask questions, and submit. If teammates provide feedback later, you'll be triggered to incorporate it.
+1. Ask for input by @mentioning teammates
+2. Continue doing your work in the same session
+3. When you try to mark as `review`/`done`, the system checks:
+   - If all mentioned teammates have responded → ✅ allowed
+   - If some haven't responded yet → ❌ blocked, reverted to `in_progress`
+4. When the last teammate responds, you can then complete the task
+
+**Important:** @mentioning the task creator (e.g., `@Jarvis - ready for review`) does NOT count as collaboration — that's the review notification. Only mentions to other teammates create pending responses.
 
 ### Agent Specialties (who to @mention):
 
