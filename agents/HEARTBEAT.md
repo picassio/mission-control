@@ -176,8 +176,40 @@ mc message --task <id> --content '@Shuri can you help with the architecture?' --
 
 ### If task needs work:
 
+→ **Read all existing comments first** — understand the discussion
+→ **Check if others are providing input** — wait for their suggestions!
+
+#### ⚠️ EXPLICIT HANDOFF REQUIRED
+
+**Before starting work, announce your plan and WAIT for acknowledgment:**
+
+```bash
+# Step 1: Announce your approach
+mc message --task <task-id> --content 'Taking this task! My plan:
+1. [First thing you will do]
+2. [Second thing]
+3. [Expected deliverable]
+
+@Jarvis @OtherRelevantAgent - any input before I start?' --agent YOUR_NAME
+```
+
+```bash
+# Step 2: WAIT for responses (do NOT start working yet!)
+# You will be triggered when others respond.
+```
+
+```bash
+# Step 3: Only after acknowledgment or 5+ minutes with no objections:
+mc task <task-id> --status in_progress --agent YOUR_NAME
+# NOW you can start working
+```
+
+**Why?** If you start immediately, you'll miss valuable input from teammates.
+The few minutes of waiting saves rework later.
+
+#### Once acknowledged, do the work:
+
 → Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
-→ **Read all existing comments first** - understand the discussion
 → Do the work
 → **If you create a deliverable file, register it immediately**:
 

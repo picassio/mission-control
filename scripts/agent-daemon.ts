@@ -690,11 +690,17 @@ Even if status is "review", you should still respond to new messages.
 - If it's a request but someone else is better suited → Ask them and WAIT
 - If someone asked YOU a question → Answer it, then WAIT for their response
 - If you need clarification → Ask and WAIT
+- If someone announced their plan → Provide input/suggestions BEFORE they start!
+
+**EXPLICIT HANDOFF:**
+- If you're about to start work → Announce your plan first, ask for input, WAIT
+- If someone announced their plan → Give your input NOW (they're waiting for you!)
+- Only start working AFTER acknowledgment or no objections
 
 **WAIT means:** Post your message, then STOP. Don't continue working.
 You'll be triggered again when they respond. Read the new messages and continue.
 
-Collaborate, don't compete. Ask questions, wait for answers.`;
+Collaborate, don't compete. Handoff before starting.`;
 
   const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
   const args = [
