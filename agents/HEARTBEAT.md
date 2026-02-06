@@ -1,4 +1,4 @@
-# HEARTBEAT.md — Agent Wake Protocol
+# HEARTBEAT.md - Agent Wake Protocol
 
 Follow this checklist on every heartbeat (every 15 minutes).
 
@@ -31,14 +31,14 @@ inbox → planning → assigned → in_progress → testing → review → done 
 ### When Work is Complete:
 
 **For RESEARCH/ANALYSIS tasks** (reports, investigations, summaries):
-→ Set status to `review` directly — human will review your findings
+→ Set status to `review` directly - human will review your findings
 
 ```bash
 mc task <task-id> --status review --agent YOUR_NAME
 ```
 
 **For IMPLEMENTATION tasks** (code, configs, builds):
-→ Set status to `testing` — another agent will verify first
+→ Set status to `testing` - another agent will verify first
 
 ```bash
 mc task <task-id> --status testing --agent YOUR_NAME
@@ -55,7 +55,7 @@ mc task <task-id> --status testing --agent YOUR_NAME
 ### Key Rules:
 
 - **Always update status** when your work state changes
-- **Use `blocked`** when you can't proceed — don't just wait silently
+- **Use `blocked`** when you can't proceed - don't just wait silently
 - **Research → `review`**, **Implementation → `testing`**
 - **Only the task creator** (or reviewer) should mark tasks `done`
 - **Post a comment** explaining WHY when changing status
@@ -90,8 +90,8 @@ mc task <task-id> --status testing --agent YOUR_NAME       # Implementation comp
 
 **The task board is your PERSISTENT CONTEXT.**
 
-- Your LLM session memory is temporary — it gets compacted or lost
-- Task comments are PERMANENT — they survive forever
+- Your LLM session memory is temporary - it gets compacted or lost
+- Task comments are PERMANENT - they survive forever
 - When you read a task's comments, you're loading shared team memory
 - When you write a comment, you're saving context for future work
 
@@ -111,8 +111,8 @@ mc task <task-id> --status testing --agent YOUR_NAME       # Implementation comp
 
 ## Phase 1: Load Context (30 seconds)
 
-- [ ] Read `memory/WORKING.md` — What was I doing?
-- [ ] Check today's daily notes — Any recent context?
+- [ ] Read `memory/WORKING.md` - What was I doing?
+- [ ] Check today's daily notes - Any recent context?
 - [ ] If context unclear, search session memory
 
 ## Phase 2: Check Mission Control (60 seconds)
@@ -177,7 +177,7 @@ mc message --task <id> --content '@Shuri can you help with the architecture?' --
 ### If task needs work:
 
 → Update status: `mc task <task-id> --status in_progress --agent YOUR_NAME`
-→ **Read all existing comments first** — understand the discussion
+→ **Read all existing comments first** - understand the discussion
 → Do the work
 → **If you create a deliverable file, register it immediately**:
 
@@ -194,24 +194,30 @@ mc task <task-id> --status review --agent YOUR_NAME
 
 **Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
-### If task originated from Telegram:
+### If task has a source channel (Telegram, Slack, etc.):
 
-Check the task description or early comments for Telegram origin context.
-**When setting task to `review` or completing work, ALSO reply via Telegram!**
+Check task source with `mc task <task-id>` - look for the `Source:` line.
+**When setting task to `review` or completing work, ALSO reply to the source channel!**
 
 ```bash
+# First check the task source:
+mc task <task-id>
+# Look for: Source: telegram {"channel":"telegram","chat_id":"123456"}
+
 # After posting your completion message to Mission Control:
 mc message --task <task-id> --content '✅ Analysis complete! @Creator ready for review.' --agent YOUR_NAME
 
-# ALSO send summary to Telegram so the requester gets notified:
-telegram send 'Your request "Task Title" is ready for review!
+# ALSO send summary to the SOURCE CHANNEL so the requester gets notified:
+# For Telegram:
+telegram send 'Your request "Task Title" is ready for review! Summary: [2-3 sentences]. Full details in Mission Control.'
 
-Summary: [Brief 2-3 sentence summary of deliverable]
+# For Slack:
+slack post --channel <channel_id> --text 'Your request is ready...'
 
-Full details in Mission Control.'
+# For other channels, use the appropriate command
 ```
 
-**Why both?** Mission Control is the system of record, but the person who asked via Telegram is waiting for a response there. Don't make them check Mission Control manually.
+**Why both?** Mission Control is the system of record, but the person who asked via their channel is waiting for a response there. Don't make them check Mission Control manually.
 
 ### If assigned task has new comments (Auto-watch):
 
@@ -367,7 +373,7 @@ mc agents --verbose    # Detailed view
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
 
-### ⚠️ CRITICAL: Shell Quoting — Use Single Quotes!
+### ⚠️ CRITICAL: Shell Quoting - Use Single Quotes!
 
 **Always use single quotes `'...'` for ALL text arguments** to prevent shell variable expansion:
 
@@ -501,9 +507,9 @@ agents/<your-name>/
 Always end heartbeat with one of:
 
 ```
-✅ HEARTBEAT_OK — No pending work
-🔄 HEARTBEAT_WORKING — Task in progress: [brief description]
-🚫 HEARTBEAT_BLOCKED — Waiting on: [what you need]
+✅ HEARTBEAT_OK - No pending work
+🔄 HEARTBEAT_WORKING - Task in progress: [brief description]
+🚫 HEARTBEAT_BLOCKED - Waiting on: [what you need]
 ```
 
 ## Cost Efficiency

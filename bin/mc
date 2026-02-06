@@ -114,13 +114,15 @@ async function createTask() {
   const tagsStr = getArg('tags');
   const status = getArg('status') || 'inbox';
   const parentTaskId = getArg('parent');
+  const sourceStr = getArg('source');
   
   if (!title) {
-    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>]');
+    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>] [--source <json>]');
     console.error('\nPriorities: low, medium, high, critical');
     console.error('Statuses: inbox, planning, assigned, in_progress, blocked, testing, review, done');
     console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
     console.error('Use --parent to create a subtask linked to a parent task');
+    console.error('Use --source to track origin channel (JSON): \'{"channel":"telegram","chat_id":"123"}\'');
     process.exit(1);
   }
   
@@ -169,6 +171,17 @@ async function createTask() {
     }
   }
   
+  // Parse source JSON if provided
+  let source = null;
+  if (sourceStr) {
+    try {
+      source = JSON.parse(sourceStr);
+    } catch {
+      console.error('Invalid --source JSON. Example: \'{"channel":"telegram","chat_id":"123"}\'');
+      process.exit(1);
+    }
+  }
+
   const { data, error } = await supabase
     .from('tasks')
     .insert({
@@ -180,6 +193,7 @@ async function createTask() {
       agent_creator_id: agentCreatorId,
       tags: tags.length > 0 ? tags : null,
       parent_task_id: parentTaskId || null,
+      source: source,
     })
     .select()
     .single();
@@ -326,6 +340,10 @@ async function getTask() {
     console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
     if (data.parent) {
       console.log(`Parent: ${data.parent.title} (${data.parent.id})`);
+    }
+    if (data.source) {
+      console.log(`Source: ${data.source.channel || 'unknown'} ${JSON.stringify(data.source)}`);
+      console.log(`   ⚠️ REPLY TO THIS CHANNEL when task is complete!`);
     }
     console.log(`Created: ${data.created_at}`);
     
