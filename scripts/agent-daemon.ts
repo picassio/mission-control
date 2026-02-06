@@ -1215,7 +1215,7 @@ async function setupRealtimeListeners() {
         if (subscribers.length > 0) {
           const { data: task } = await supabase
             .from("tasks")
-            .select("title, status")
+            .select("title, status, assignee_id")
             .eq("id", message.task_id)
             .single();
 
@@ -1259,6 +1259,16 @@ async function setupRealtimeListeners() {
 1. Read the deliverable/summary
 2. Post your feedback or approval (e.g., "@${authorName} Great work! Approved.")
 3. If you're the task creator/requester, you can mark it as done`;
+                } else if (task.status === "blocked") {
+                  // If task is blocked and this agent is the assignee, they should continue
+                  const isAssignee = task.assignee_id === agentUuid;
+                  if (isAssignee) {
+                    reason = `You set this task to BLOCKED waiting for input. ${authorName} has now responded!
+ACTION REQUIRED: Read their input, acknowledge it, UNBLOCK the task, and CONTINUE WORKING.
+Set status to in_progress and complete the work.`;
+                  } else {
+                    reason = `${authorName} posted on a blocked task. Check if you can help unblock it.`;
+                  }
                 } else if (task.status === "in_progress") {
                   reason = `${authorName} posted an update. Check if you need to respond or collaborate.`;
                 } else {
