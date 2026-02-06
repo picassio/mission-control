@@ -387,11 +387,22 @@ async function getTask() {
 
 async function sendMessage() {
   const taskId = getArg('task');
-  const content = getArg('content');
+  let content = getArg('content');
   const agentName = getArg('agent');
+  const useStdin = args.includes('--stdin') || args.includes('-');
+  
+  // Read from stdin if --stdin flag or no content provided
+  if (useStdin || (!content && !process.stdin.isTTY)) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+    content = Buffer.concat(chunks).toString().trim();
+  }
   
   if (!taskId || !content) {
     console.error('Usage: mc message --task <task-id> --content <text> [--agent <name>]');
+    console.error('       echo "message" | mc message --task <id> --agent <name> --stdin');
     process.exit(1);
   }
   

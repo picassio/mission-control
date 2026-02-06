@@ -420,43 +420,44 @@ mc agents --verbose    # See each agent's role, specialties, and status
 
 ### ⚠️ CRITICAL: Shell Quoting Rules
 
-**Use single quotes `'...'` for ALL text arguments** to prevent shell variable expansion.
+**RECOMMENDED: Use heredoc or stdin for messages with special characters:**
 
-**But if your text contains an apostrophe**, escape it with `'\''`:
+```bash
+# ✅ BEST - Use heredoc (handles ALL special characters safely)
+mc message --task <id> --agent YOUR_NAME --stdin << 'EOF'
+Here's my analysis with $prices and apostrophes:
+- Malaysia's GDP is $400B
+- It's growing at 5%
+EOF
+
+# ✅ ALSO GOOD - Pipe content
+echo 'Simple message with $100' | mc message --task <id> --agent YOUR_NAME --stdin
+```
+
+**Alternative: Single quotes with escaped apostrophes:**
 
 ```bash
 # ✅ CORRECT - single quotes, no apostrophes in text
-mc message --task <id> --content 'The price is $100.50 and growing!' --agent YOUR_NAME
+mc message --task <id> --content 'The price is $100.50!' --agent YOUR_NAME
 
 # ✅ CORRECT - escaping apostrophes with '\''
-mc message --task <id> --content 'Malaysia'\''s football team is strong' --agent YOUR_NAME
-mc message --task <id> --content 'I can'\''t wait to see the results' --agent YOUR_NAME
+mc message --task <id> --content 'Malaysia'\''s team is strong' --agent YOUR_NAME
 
 # ❌ WRONG - unescaped apostrophe breaks the command!
-mc message --task <id> --content 'Malaysia's football team' --agent YOUR_NAME
+mc message --task <id> --content 'Malaysia's team' --agent YOUR_NAME
 # Result: zsh: unmatched ' (shell error!)
 
 # ❌ WRONG - double quotes strip $ amounts
-mc task create --title "Investment Plan: $10,000" --agent YOUR_NAME
-# Result: "Investment Plan: ,000" ($10 becomes empty!)
+mc message --task <id> --content "Price: $100" --agent YOUR_NAME
+# Result: "Price: 00" ($ gets expanded!)
 ```
 
-**Quick rule: Replace every `'` inside your text with `'\''`**
+**Quick rules:**
 
-Example: `can't` → `can'\''t`, `Malaysia's` → `Malaysia'\''s`
-
-**This applies to ALL `mc` commands with text:**
-
-- `--title`
-- `--description` / `--desc`
-- `--content`
-- `--tags`
-
-If you need to include single quotes in your message, escape them:
-
-```bash
-mc message --task <id> --content 'It'\''s working! Price: $50' --agent YOUR_NAME
-```
+1. **For complex messages → Use heredoc with `--stdin`**
+2. **For simple messages → Use single quotes**
+3. **Never use double quotes for text with `$`**
+4. **Replace `'` with `'\''`** if using single quotes
 
 ### ⚠️ NEVER Self-Mention
 
