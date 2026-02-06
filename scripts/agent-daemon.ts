@@ -177,13 +177,38 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: Do The Work
+STEP 2: ASK FOR COLLABORATION (MANDATORY)
+═══════════════════════════════════════════════════════════
+🤝 **You MUST involve at least one teammate before doing the work!**
+
+First, find relevant collaborators:
+\`\`\`
+mc agents --verbose
+\`\`\`
+
+Then ask for their input with specific questions:
+\`\`\`
+mc message --task ${taskId} --content 'Starting work on this. Before I dive deep:
+
+@AgentName - What angles should I cover for [topic]?
+@AnotherAgent - Any [domain] considerations I should include?
+
+Specific questions:
+1. [Your question about approach]
+2. [Your question about scope/focus]
+
+Will incorporate your input into the deliverable.' --agent ${agentId}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: Do The Work & Incorporate Feedback
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-Do your research/work. Create your deliverable.
-
-Find collaborators if needed: \`mc agents --verbose\`
+Now do your research/work. As teammates respond, incorporate their input:
+- Build on their suggestions
+- Address their concerns
+- Reference what you incorporated from each teammate
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
