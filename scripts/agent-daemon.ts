@@ -678,13 +678,19 @@ mc messages --task ${taskId}
 **IMPORTANT: The task is NOT done until status is "done".**
 Even if status is "review", you should still respond to new messages.
 
+**Before acting, check the conversation:**
+- Is another agent already handling this? → Let them do it
+- Is the original author better suited? → Defer to them or offer to help
+- Did someone just volunteer? → Don't jump in and do it yourself
+- Are you the best person for this? → Then proceed
+
 **Based on the LATEST message:**
 - If it's a question → Answer it
-- If it's a request for changes/updates → Do the work
+- If it's a request and you're the right person → Do the work
+- If it's a request but someone else offered → Support them, don't takeover
 - If it's feedback → Incorporate it
-- If it's just acknowledgment → Brief response or no action
 
-You participated in this task. Read the latest message and respond appropriately.`;
+You participated in this task. Collaborate, don't compete.`;
 
   const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
   const args = [
