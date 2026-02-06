@@ -15,4 +15,15 @@ else
   echo "  No old daemons"
 fi
 
+# Clean up bloated session files (> 1MB) to prevent slow responses
+# Context accumulates over time and slows down LLM calls
+LARGE_SESSIONS=$(find ~/.openclaw/agents/*/sessions/ -name "*.jsonl" -size +1M 2>/dev/null | wc -l)
+if [ "$LARGE_SESSIONS" -gt 0 ]; then
+  find ~/.openclaw/agents/*/sessions/ -name "*.jsonl" -size +1M -delete 2>/dev/null
+  find ~/.openclaw/agents/*/sessions/ -name "*.lock" -delete 2>/dev/null
+  echo "  Cleaned $LARGE_SESSIONS bloated session files (>1MB)"
+else
+  echo "  No bloated sessions"
+fi
+
 echo "Cleanup complete"
