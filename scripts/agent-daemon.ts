@@ -49,7 +49,9 @@ const activeSessions: Set<string> = new Set();
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
 // Don't re-trigger same task/agent for 10 minutes
 // Increased from 5 min to reduce lane congestion on Jarvis (shared with Telegram)
-const TRIGGER_COOLDOWN = 10 * 60 * 1000;
+// Reduced from 10 min to 5 min since session compaction is enabled
+// This allows faster response to mentions while still preventing floods
+const TRIGGER_COOLDOWN = 5 * 60 * 1000;
 
 // Store trigger timestamps
 const triggerTimestamps: Map<string, number> = new Map();
@@ -166,6 +168,12 @@ function shouldTrigger(taskId: string, agentId: string): boolean {
   const lastTrigger = triggerTimestamps.get(key);
 
   if (lastTrigger && Date.now() - lastTrigger < TRIGGER_COOLDOWN) {
+    const remainingSec = Math.ceil(
+      (TRIGGER_COOLDOWN - (Date.now() - lastTrigger)) / 1000,
+    );
+    console.log(
+      `   ⏳ Cooldown: ${normalizedId} for this task (${remainingSec}s remaining)`,
+    );
     return false; // Too soon, skip
   }
 
