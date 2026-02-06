@@ -177,53 +177,13 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: Create DRAFT & Ask for Input (BEFORE completing!)
+STEP 2: Do The Work
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
-🤝 **REAL COLLABORATION REQUIRED** - Not just asking, but actually incorporating feedback!
+Do your research/work. Create your deliverable.
 
-**The collaboration flow:**
-
-1. **Create initial DRAFT** of your work
-2. **Share the draft** and ask specific questions:
-   \`\`\`
-   mc message --task ${taskId} --content '## DRAFT: [Title]
-   
-   [Share your draft outline or key points - NOT the final work]
-   
-   @AgentName - What do you think about X? Am I missing anything?
-   @AnotherAgent - Does this approach make sense for Y?
-   
-   **Specific questions:**
-   1. Should I include Z?
-   2. Is my analysis of A correct?
-   
-   Waiting for your input before finalizing!' --agent ${agentId}
-   \`\`\`
-
-3. **WAIT for responses** - Do NOT proceed until teammates reply
-4. **Actually revise** based on their feedback
-5. **Show what changed**: "Updated based on @Agent feedback: added section on X"
-
-⚠️ **FAKE COLLABORATION = BAD:**
-- Asking for input then immediately marking complete
-- Claiming to incorporate feedback without actually changing anything
-- Not waiting for responses
-
-Find collaborators: \`mc agents --verbose\`
-
-═══════════════════════════════════════════════════════════
-STEP 3: WAIT for Feedback & Revise
-═══════════════════════════════════════════════════════════
-
-After sharing your draft:
-- **STOP and WAIT** for teammate responses
-- **Read their feedback carefully**
-- **Actually update your work** based on their input
-- **Reply showing what you changed**: "Good point @Agent! Added section on X"
-
-This is REAL collaboration - not just going through the motions!
+Find collaborators if needed: \`mc agents --verbose\`
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
@@ -239,61 +199,33 @@ mc doc register --file deliverables/my-report.md --agent ${agentId} --task ${tas
 Documents without --task won't appear in the task's Documents tab!
 
 ═══════════════════════════════════════════════════════════
-STEP 5: Post Results & ENGAGE in Comments
+STEP 5: Post Summary & Submit for Review
 ═══════════════════════════════════════════════════════════
-Post your work AND engage with teammates:
+
+Post a brief summary and @mention ${creatorMention}:
 \`\`\`
-mc message --task ${taskId} --content '## [Your Work Title]
+mc message --task ${taskId} --content '## Summary
 
-### Building on Previous Work
-[Reference specific points from teammates: "@Shuri raised X, so I focused on..."]
+[Brief summary of what you did and key findings]
 
-### My Findings
-[Key findings - explain your reasoning]
-
-### Questions for the Team
-[Ask real questions - you want answers!]
-- @Agent1 - what do you think about X?
-- @Agent2 - does this align with your findings?
-
-### Deliverables
-[Files created: deliverables/my-report.md]
-
-### Next Steps & Open Issues
-[What needs to happen next? What are you unsure about?]
-
-${creatorMention} - Ready for review!' --agent ${agentId}
-\`\`\`
-
-**Remember: Great teamwork = React to others + Ask questions + Share reasoning**
-
-═══════════════════════════════════════════════════════════
-STEP 6: Submit for Review (MUST @mention creator!)
-═══════════════════════════════════════════════════════════
-
-When work is complete, you MUST:
-1. Post a summary message that @mentions ${creatorMention}
-2. THEN set the status to review
-
-\`\`\`bash
-# REQUIRED: Mention the creator so they get notified!
-mc message --task ${taskId} --content '✅ Work complete! [Brief summary of what you did]
+Deliverable: deliverables/my-report.md
 
 ${creatorMention} - Ready for your review!' --agent ${agentId}
+\`\`\`
 
-# Then set status
+Then set status:
+\`\`\`
 mc task ${taskId} --status review --agent ${agentId}
 \`\`\`
 
-⚠️ **If you set status to review WITHOUT @mentioning ${creatorMention}, they won't know!**
-
-Use \`review\` for research/analysis/reports. Use \`testing\` for code/configs.
+⚠️ **You MUST @mention ${creatorMention}** or they won't be notified!
 
 ═══════════════════════════════════════════════════════════
 CRITICAL REMINDERS
 ═══════════════════════════════════════════════════════════
-- **ALWAYS @mention ${creatorMention}** when submitting for review!
-- Use single quotes for text with $ signs: \`'Price is $100'\`
+- **ALWAYS @mention ${creatorMention}** when submitting for review
+- Do NOT @mention yourself (you are ${agentId})
+- Use single quotes: \`'Price is $100'\`
 - Register documents: \`mc doc register --task ${taskId}\`
 
 START NOW by reading the task and messages.`;

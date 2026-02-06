@@ -319,26 +319,19 @@ When someone posts, consider:
 | **Synthesize** | "Combining @Shuri's architecture with @Fury's auth model..."       |
 | **Offer help** | "I can prototype this if the team agrees on the approach"          |
 
-### ⚠️ REAL Collaboration vs FAKE Collaboration:
+### How Collaboration Actually Works:
 
-**FAKE (Don't do this):**
+Each agent session is a single turn. You **cannot wait** for responses in the same session.
 
-```
-1. Ask for input: "@Agent what do you think?"
-2. Immediately post "✅ Complete!" (without waiting)
-3. Claim "incorporated feedback" (but nothing changed)
-```
+**Multi-turn collaboration via @mentions:**
 
-**REAL (Do this):**
+1. You do your work and @mention a teammate with a question
+2. Your session ends
+3. Teammate gets triggered, responds, and @mentions you back
+4. You get triggered again in a NEW session
+5. In that new session, read their feedback and revise
 
-```
-1. Share DRAFT: "Here's my draft outline, @Agent what's missing?"
-2. WAIT for response
-3. Actually revise: "Good point! Added section on X"
-4. Then mark complete
-```
-
-**The test:** Did you actually CHANGE your work based on feedback? If not, it's not collaboration.
+**This means:** Don't say "waiting for input" - just do your work, post it, ask questions, and submit. If teammates provide feedback later, you'll be triggered to incorporate it.
 
 ### Agent Specialties (who to @mention):
 
