@@ -669,20 +669,22 @@ async function triggerSubscriber(
 
 ${reason}
 
-**Check if you need to respond or take action:**
+**Read the latest messages and respond:**
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
 \`\`\`
 
-**Based on the messages:**
-- If someone asked YOU a question → Answer it
-- If someone responded to YOUR question → Incorporate their feedback
-- If discussion is complete → No action needed
-- If you can add value → Share your perspective
+**IMPORTANT: The task is NOT done until status is "done".**
+Even if status is "review", you should still respond to new messages.
 
-Remember: You're subscribed to this task because you participated earlier.
-Read the context and decide if your input is needed.`;
+**Based on the LATEST message:**
+- If it's a question → Answer it
+- If it's a request for changes/updates → Do the work
+- If it's feedback → Incorporate it
+- If it's just acknowledgment → Brief response or no action
+
+You participated in this task. Read the latest message and respond appropriately.`;
 
   const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
   const args = [
