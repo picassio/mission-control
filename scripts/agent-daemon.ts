@@ -691,7 +691,7 @@ Read the context and decide if your input is needed.`;
     agentNameLower,
     "--message",
     message,
-    "--session",
+    "--session-id",
     sessionId,
   ];
 
