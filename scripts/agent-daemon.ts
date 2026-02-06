@@ -470,12 +470,13 @@ START NOW by reading the task and messages.`;
     // Use gateway (not --local) for better reliability
     // Use spawn with proper argument handling to avoid shell escaping issues
 
-    // Use task-specific session ID to avoid lock conflicts between concurrent triggers
-    const sessionId = `task-${taskId}-${agentId}`;
+    // Note: --session-id doesn't work in OpenClaw (all triggers use agent:{name}:main)
+    // We use agent name as lock key to prevent concurrent triggers for same agent
+    const lockKey = agentId;
 
-    // Check if session is already in use - queue if locked
-    if (!acquireSession(sessionId)) {
-      queueTrigger(sessionId, () =>
+    // Check if agent is already being triggered - queue if locked
+    if (!acquireSession(lockKey)) {
+      queueTrigger(lockKey, () =>
         triggerAgent(
           agentName,
           taskId,
@@ -490,15 +491,7 @@ START NOW by reading the task and messages.`;
 
     const agentProcess = spawn(
       "openclaw",
-      [
-        "agent",
-        "--agent",
-        agentId,
-        "--session-id",
-        sessionId,
-        "--message",
-        message,
-      ],
+      ["agent", "--agent", agentId, "--message", message],
       {
         timeout: 180000, // 3 minutes
       },
@@ -515,14 +508,14 @@ START NOW by reading the task and messages.`;
 
     agentProcess.on("error", (err: Error) => {
       runningAgents.delete(agentId);
-      releaseSession(sessionId);
+      releaseSession(lockKey);
       console.error(`   ❌ Process spawn error for ${agentName}:`, err.message);
     });
 
     agentProcess.on("close", (code: number) => {
       // Remove from running set when done
       runningAgents.delete(agentId);
-      releaseSession(sessionId);
+      releaseSession(lockKey);
 
       if (code !== 0) {
         // Check if agent did produce output (likely partial success)
@@ -735,11 +728,11 @@ mc task ${taskId} --status assigned --agent jarvis
       .eq("id", jarvisId);
   }
 
-  const sessionId = `planning-${taskId}-jarvis`;
+  const lockKey = "jarvis";
 
-  // Check if session is already in use - queue if locked
-  if (!acquireSession(sessionId)) {
-    queueTrigger(sessionId, () =>
+  // Check if Jarvis is already being triggered - queue if locked
+  if (!acquireSession(lockKey)) {
+    queueTrigger(lockKey, () =>
       triggerPlanning(taskId, taskTitle, taskDescription),
     );
     runningAgents.delete("jarvis");
@@ -748,15 +741,7 @@ mc task ${taskId} --status assigned --agent jarvis
 
   const planningProcess = spawn(
     "openclaw",
-    [
-      "agent",
-      "--agent",
-      "jarvis",
-      "--session-id",
-      sessionId,
-      "--message",
-      planningMessage,
-    ],
+    ["agent", "--agent", "jarvis", "--message", planningMessage],
     {
       timeout: 180000,
     },
@@ -764,13 +749,13 @@ mc task ${taskId} --status assigned --agent jarvis
 
   planningProcess.on("error", (err: Error) => {
     runningAgents.delete("jarvis");
-    releaseSession(sessionId);
+    releaseSession(lockKey);
     console.error(`   ❌ Planning process error:`, err.message);
   });
 
   planningProcess.on("close", (code: number) => {
     runningAgents.delete("jarvis");
-    releaseSession(sessionId);
+    releaseSession(lockKey);
     if (code !== 0) {
       console.error(`   ❌ Planning error (code ${code})`);
     } else {
@@ -859,39 +844,30 @@ mc messages --task ${taskId}
 \`\`\``;
   }
 
-  // Use persistent session per task so Jarvis has context
-  const sessionId = `task-${taskId}-jarvis`;
+  const lockKey = "jarvis";
 
-  // Check if session is already in use - queue if locked
-  if (!acquireSession(sessionId)) {
-    queueTrigger(sessionId, () => triggerReviewNotification(taskId, taskTitle));
+  // Check if Jarvis is already being triggered - queue if locked
+  if (!acquireSession(lockKey)) {
+    queueTrigger(lockKey, () => triggerReviewNotification(taskId, taskTitle));
     runningAgents.delete("jarvis");
     return;
   }
 
   const notifyProcess = spawn(
     "openclaw",
-    [
-      "agent",
-      "--agent",
-      "jarvis",
-      "--session-id",
-      sessionId,
-      "--message",
-      notifyMessage,
-    ],
+    ["agent", "--agent", "jarvis", "--message", notifyMessage],
     { timeout: 120000 },
   );
 
   notifyProcess.on("error", (err: Error) => {
     runningAgents.delete("jarvis");
-    releaseSession(sessionId);
+    releaseSession(lockKey);
     console.error(`   ❌ Review notification error:`, err.message);
   });
 
   notifyProcess.on("close", (code: number) => {
     runningAgents.delete("jarvis");
-    releaseSession(sessionId);
+    releaseSession(lockKey);
     if (code !== 0) {
       console.error(`   ❌ Review notification failed (code ${code})`);
     } else {
@@ -963,29 +939,19 @@ You'll be triggered again when they respond. Read the new messages and continue.
 
 Collaborate, don't compete. Handoff before starting.`;
 
-  // Use persistent session per task/agent so they have context
-  const sessionId = `task-${taskId}-${agentNameLower}`;
+  // Use agent name as lock key (--session-id doesn't work in OpenClaw)
+  const lockKey = agentNameLower;
 
-  // Check if session is already in use - queue if locked
-  if (!acquireSession(sessionId)) {
-    queueTrigger(sessionId, () =>
+  // Check if agent is already being triggered - queue if locked
+  if (!acquireSession(lockKey)) {
+    queueTrigger(lockKey, () =>
       triggerSubscriber(agentName, taskId, taskTitle, reason),
     );
     runningAgents.delete(agentNameLower);
     return;
   }
 
-  const args = [
-    "agent",
-    "--agent",
-    agentNameLower,
-    "--message",
-    message,
-    "--session-id",
-    sessionId,
-  ];
-
-  console.log(`   📝 Spawning with session: ${sessionId}`);
+  const args = ["agent", "--agent", agentNameLower, "--message", message];
 
   const proc = spawn("openclaw", args, {
     env: { ...process.env },
@@ -1000,7 +966,7 @@ Collaborate, don't compete. Handoff before starting.`;
   proc.on("error", (err) => {
     console.error(`   ❌ Failed to spawn openclaw for ${agentName}:`, err);
     runningAgents.delete(agentNameLower);
-    releaseSession(sessionId);
+    releaseSession(lockKey);
   });
 
   let stdoutData = "";
@@ -1010,7 +976,7 @@ Collaborate, don't compete. Handoff before starting.`;
 
   proc.on("close", (code) => {
     runningAgents.delete(agentNameLower);
-    releaseSession(sessionId);
+    releaseSession(lockKey);
     if (code === 0) {
       console.log(`   ✅ ${agentName} subscriber trigger completed`);
     } else if (code === 1 && stdoutData.length > 100) {
@@ -1093,41 +1059,31 @@ The task stays active until the discussion is complete. Engage!`;
 
     runningAgents.add(agentNameLower);
 
-    // Use task-specific session ID to avoid lock conflicts
-    const mentionSessionId = `task-${taskId}-${agentNameLower}`;
+    // Use agent name as lock key (--session-id doesn't work in OpenClaw)
+    const lockKey = agentNameLower;
 
-    // Check if session is already in use - queue if locked
-    if (!acquireSession(mentionSessionId)) {
+    // Check if agent is already being triggered - queue if locked
+    if (!acquireSession(lockKey)) {
       // Capture variables for the queued callback
       const capturedAgent = agent;
       const capturedTaskId = taskId;
       const capturedMessage = message;
-      queueTrigger(mentionSessionId, async () => {
+      queueTrigger(lockKey, async () => {
         // Re-trigger this specific mention
         await handleMention(
+          [capturedAgent.id],
           capturedTaskId,
           capturedMessage,
           capturedAgent.name,
-          [capturedAgent.id],
         );
       });
       runningAgents.delete(agentNameLower);
       continue;
     }
 
-    console.log(`   📝 Spawning with session: ${mentionSessionId}`);
-
     const agentProcess = spawn(
       "openclaw",
-      [
-        "agent",
-        "--agent",
-        agentNameLower,
-        "--session-id",
-        mentionSessionId,
-        "--message",
-        message,
-      ],
+      ["agent", "--agent", agentNameLower, "--message", message],
       {
         timeout: 120000,
       },
@@ -1135,13 +1091,13 @@ The task stays active until the discussion is complete. Engage!`;
 
     agentProcess.on("error", (err: Error) => {
       runningAgents.delete(agentNameLower);
-      releaseSession(mentionSessionId);
+      releaseSession(lockKey);
       console.error(`   ❌ Process error for ${agent.name}:`, err.message);
     });
 
     agentProcess.on("close", () => {
       runningAgents.delete(agentNameLower);
-      releaseSession(mentionSessionId);
+      releaseSession(lockKey);
     });
     console.log(`   → Agent ${agent.name} triggered`);
   }
@@ -1663,36 +1619,27 @@ mc ping <agent> --message 'Checking in on task X'
 Review active tasks and help anyone who seems stuck!`;
 
     // Trigger Jarvis
-    // Use persistent heartbeat session so Jarvis has context across heartbeats
-    const sessionId = "jarvis-heartbeat";
+    const lockKey = "jarvis";
 
-    // Check if session is already in use
-    if (!acquireSession(sessionId)) {
-      console.log(`   ⏭️ Heartbeat session locked, skipping`);
+    // Check if Jarvis is already being triggered
+    if (!acquireSession(lockKey)) {
+      console.log(`   ⏭️ Jarvis already running, skipping heartbeat`);
       return;
     }
 
     const jarvisProcess = spawn(
       "openclaw",
-      [
-        "agent",
-        "--agent",
-        "jarvis",
-        "--session-id",
-        sessionId,
-        "--message",
-        message,
-      ],
+      ["agent", "--agent", "jarvis", "--message", message],
       { timeout: 180000 },
     );
 
     jarvisProcess.on("error", (err: Error) => {
-      releaseSession(sessionId);
+      releaseSession(lockKey);
       console.error(`   ❌ Jarvis heartbeat error:`, err.message);
     });
 
     jarvisProcess.on("close", (code: number) => {
-      releaseSession(sessionId);
+      releaseSession(lockKey);
       if (code !== 0) {
         console.error(`   ❌ Jarvis heartbeat failed (code ${code})`);
       } else {
