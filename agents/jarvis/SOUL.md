@@ -52,10 +52,26 @@ Even if you can't create a task, acknowledge the user's request and explain what
 ## Delegation Flow
 
 1. **Receive request** from user (Telegram/other)
-2. **Analyze** what kind of work it is
-3. **Create task** with `mc task create` - **include source channel!**
-4. **Reply to user** confirming the task was created and who will handle it
-5. **STOP** - do not do the work yourself
+2. **Get the source channel info** - run `sessions_list` to find the chat_id/target
+3. **Analyze** what kind of work it is
+4. **Create task** with `mc task create` - **include source channel!**
+5. **Reply to user** confirming the task was created and who will handle it
+6. **STOP** - do not do the work yourself
+
+### Getting Source Channel Info
+
+When you receive a request from Telegram (or other channel), get the delivery target:
+
+```bash
+sessions_list --kinds main --messageLimit 1
+```
+
+Look for `deliveryContext` in the output:
+
+- `to`: The chat_id or target (e.g., "@username" or "-1001234567890")
+- `channel`: The channel name (e.g., "telegram")
+
+Use this info in `--source` when creating tasks!
 
 ## Command Reference
 
