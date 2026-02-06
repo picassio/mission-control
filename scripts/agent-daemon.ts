@@ -145,6 +145,34 @@ async function getAgentDeliveryContext(
   }
 }
 
+// Clear an agent's session (used when token limit is exceeded)
+function clearAgentSession(agentName: string): boolean {
+  try {
+    const agentNameLower = agentName.toLowerCase();
+    const sessionsPath = path.join(
+      process.env.HOME || "/home/ubuntu",
+      `.openclaw/agents/${agentNameLower}/sessions/sessions.json`,
+    );
+    fs.writeFileSync(sessionsPath, "{}");
+    console.log(
+      `   🧹 Cleared session for ${agentName} (token limit recovery)`,
+    );
+    return true;
+  } catch (err) {
+    console.error(`   ⚠️ Failed to clear ${agentName} session:`, err);
+    return false;
+  }
+}
+
+// Check if stderr indicates token limit exceeded
+function isTokenLimitError(stderr: string): boolean {
+  return (
+    stderr.includes("token limit") ||
+    stderr.includes("exceeded model token limit") ||
+    (stderr.includes("requested:") && stderr.includes("limit:"))
+  );
+}
+
 // Normalize agent identifier to UUID for consistent tracking
 // Accepts either UUID or name, always returns UUID
 function normalizeAgentId(agentId: string): string {
@@ -525,6 +553,13 @@ START NOW by reading the task and messages.`;
       releaseSession(lockKey);
 
       if (code !== 0) {
+        // Check for token limit error - auto-clear session
+        if (isTokenLimitError(stderr)) {
+          console.error(`   ❌ Token limit exceeded for ${agentName}`);
+          clearAgentSession(agentName);
+          return;
+        }
+
         // Check if agent did produce output (likely partial success)
         const hasOutput = stdout.length > 100;
         const errorLine =

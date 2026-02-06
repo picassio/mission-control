@@ -1022,14 +1022,40 @@ mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
   proc.stdout?.on('data', (data) => { stdout += data.toString(); });
   proc.stderr?.on('data', (data) => { stderr += data.toString(); });
   
-  proc.on('close', (code) => {
+  proc.on('close', async (code) => {
     if (code === 0) {
       console.log(`✅ ${target.name} pinged successfully!`);
       if (taskId) console.log(`   Task: ${taskId}`);
       if (fromAgent) console.log(`   From: ${fromAgent}`);
     } else {
-      console.error(`❌ Ping failed (code ${code})`);
-      if (stderr) console.error(`   ${stderr.slice(0, 200)}`);
+      // Check for token limit error
+      if (stderr.includes('token limit') || stderr.includes('exceeded model token limit')) {
+        console.error(`❌ Token limit exceeded for ${target.name}`);
+        console.log(`   🧹 Auto-clearing session and retrying...`);
+        
+        // Clear the agent's session
+        const fs = await import('fs');
+        const path = await import('path');
+        const sessionFile = path.join(
+          process.env.HOME || '~',
+          '.openclaw',
+          'agents',
+          agentLower,
+          'sessions',
+          'sessions.json'
+        );
+        
+        try {
+          fs.writeFileSync(sessionFile, '{}');
+          console.log(`   ✅ Session cleared for ${target.name}`);
+          console.log(`   💡 Run the ping command again to retry`);
+        } catch (e) {
+          console.error(`   ❌ Failed to clear session: ${(e as Error).message}`);
+        }
+      } else {
+        console.error(`❌ Ping failed (code ${code})`);
+        if (stderr) console.error(`   ${stderr.slice(0, 200)}`);
+      }
     }
   });
   
