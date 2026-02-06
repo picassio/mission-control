@@ -152,32 +152,46 @@ async function triggerAgent(
       : taskTitle;
     const creatorMention = creatorName ? `@${creatorName}` : "the task creator";
 
-    const message = `TASK ASSIGNED: "${taskTitle}"
+    const message = `TASK: "${taskTitle}"
 
-⚡ **FIRST: Announce you're starting (be natural, not robotic!):**
-\`\`\`
-mc task ${taskId} --status in_progress --agent ${agentId}
-mc message --task ${taskId} --content '[Write a brief, natural acknowledgment in YOUR voice - e.g. "Taking this one!", "Interesting - diving in!", "On it, checking the context first..."]' --agent ${agentId}
-\`\`\`
-
-Now proceed with the task:
+⚠️ **YOU MAY HAVE WORKED ON THIS TASK BEFORE.** Your memory resets each session.
+The task history contains everything - READ IT FIRST!
 
 ═══════════════════════════════════════════════════════════
-STEP 1: READ FULL CONTEXT (Task + All Comments)
+STEP 1: READ EVERYTHING (Task + Messages + Documents)
 ═══════════════════════════════════════════════════════════
+
+**Run these commands NOW before doing anything else:**
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
+mc docs --task ${taskId}
 \`\`\`
 
-Read ALL messages carefully! Other agents may have:
-- Started work you should continue
-- Posted findings you should build on
-- Asked questions you should answer
-- Provided context that affects your approach
+**Read carefully and ask yourself:**
+- Have I worked on this before? What did I do?
+- Did someone ask me a question I need to answer?
+- Did someone give feedback I need to incorporate?
+- What's the current status? What's needed next?
+- Are there documents/deliverables I should review?
+
+**Based on what you read, decide your action:**
+- If someone asked you a question → ANSWER IT
+- If someone gave feedback → INCORPORATE IT and continue
+- If task is waiting on you → DO YOUR PART
+- If task needs new work → START FRESH (but build on existing work)
+- If task is done/not yours → Post a brief update and stop
 
 ═══════════════════════════════════════════════════════════
-STEP 2: ANALYZE & CONSIDER COLLABORATION
+STEP 2: ANNOUNCE YOUR PRESENCE (if starting/continuing work)
+═══════════════════════════════════════════════════════════
+\`\`\`
+mc task ${taskId} --status in_progress --agent ${agentId}
+mc message --task ${taskId} --content '[Natural acknowledgment based on context - e.g. "Picking this back up!", "Saw your feedback, incorporating now", "Answering your question..."]' --agent ${agentId}
+\`\`\`
+
+═══════════════════════════════════════════════════════════
+STEP 3: ANALYZE & CONSIDER COLLABORATION
 ═══════════════════════════════════════════════════════════
 Task: ${desc}
 
@@ -215,7 +229,7 @@ mc task ${taskId} --status blocked --agent ${agentId}
 - You can still @mention teammates later if questions arise
 
 ═══════════════════════════════════════════════════════════
-STEP 3: DO THE WORK
+STEP 4: DO THE WORK
 ═══════════════════════════════════════════════════════════
 
 Do your research/work. If you asked for collaboration:
@@ -230,7 +244,7 @@ mc task ${taskId} --status blocked --agent ${agentId}
 \`\`\`
 
 ═══════════════════════════════════════════════════════════
-STEP 4: Save Deliverables & Register Documents
+STEP 5: Save Deliverables & Register Documents
 ═══════════════════════════════════════════════════════════
 If you create any reports/deliverables, ALWAYS register them:
 \`\`\`
@@ -243,7 +257,7 @@ mc doc register --file deliverables/my-report.md --agent ${agentId} --task ${tas
 Documents without --task won't appear in the task's Documents tab!
 
 ═══════════════════════════════════════════════════════════
-STEP 5: Post Summary & Submit for Review
+STEP 6: Post Summary & Submit for Review
 ═══════════════════════════════════════════════════════════
 
 Post a brief summary and @mention ${creatorMention}:
