@@ -1,200 +1,284 @@
-# Skills System
+---
+name: mission-control
+description: "Interact with Mission Control - a multi-AI agent coordination system. Manage tasks, send messages, create documents, and collaborate with other agents."
+metadata: { "openclaw": { "emoji": "🎯", "requires": { "bins": ["mc"] } } }
+---
 
-## Overview
+# Mission Control Skill
 
-Skills are capabilities that agents can use. The system has two layers:
+Use the `mc` CLI to interact with Mission Control.
 
-### 1. OpenClaw Skills (System-wide)
+## Task Commands
 
-OpenClaw provides skills that are available to all agents:
-- `mission-control` - Interact with MC tasks, messages, documents
-- `github` - GitHub CLI operations
-- `tmux` - Terminal multiplexer control
-- `coding-agent` - Code execution
-- etc.
-
-Run `openclaw skills list` to see all available skills.
-
-### 2. Mission Control Agent Skills (Per-agent)
-
-Each agent in Mission Control has a `skills` array that indicates:
-- Which skills the agent is **trained/configured** to use effectively
-- What capabilities to show in the UI (`mc agents`)
-- What an agent should be asked to do
-
-This is stored in the `agents.skills` column (TEXT[]).
-
-## Restricting Skills Per-Agent (OpenClaw)
-
-OpenClaw **does** support per-agent tool/skill restrictions via the `tools` config:
-
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "jarvis",
-        "tools": {
-          "profile": "full",
-          "deny": ["docker-management"]
-        }
-      },
-      {
-        "id": "friday",
-        "tools": {
-          "profile": "minimal",
-          "alsoAllow": ["mission-control", "web-search"]
-        }
-      },
-      {
-        "id": "fury",
-        "tools": {
-          "allow": ["mission-control", "github", "security-scan"]
-        }
-      }
-    ]
-  }
-}
-```
-
-### Tool Profiles
-
-| Profile | Description |
-|---------|-------------|
-| `minimal` | Basic tools only (read, write, bash) |
-| `coding` | Coding tools (file ops, git, exec) |
-| `messaging` | Communication tools (send, reply) |
-| `full` | All available tools |
-
-### Tool Policy Options
-
-| Option | Description |
-|--------|-------------|
-| `profile` | Base profile (minimal/coding/messaging/full) |
-| `allow` | Explicit allowlist (overrides profile) |
-| `alsoAllow` | Add to profile's default set |
-| `deny` | Blocklist (removes from allowed set) |
-
-## Syncing Skills MC → OpenClaw
-
-### Automatic Sync (Recommended)
-
-When you create or update an agent via the Admin UI or API, skills are **automatically synced** to OpenClaw. No manual action needed!
-
-The agent-api-server handles:
-- Creating agent → skills synced
-- Updating agent skills → restrictions updated
-- Gateway auto-reloaded
-
-### Manual Sync
-
-For bulk sync or troubleshooting:
+### List Tasks
 
 ```bash
-# Via CLI
-bun run skills:assign
-
-# Via API
-curl -X POST http://localhost:3002/api/skills/assign \
-  -H "Authorization: Bearer $TOKEN"
+mc tasks                                # All tasks (most recent 20)
+mc tasks --active                       # Only active tasks (exclude done/archived)
+mc tasks --blocked                      # Only blocked tasks
+mc tasks --status in_progress           # Filter by specific status
+mc tasks --status inbox --limit 5       # Combine filters
+mc tasks --mine --agent <your-name>     # Tasks assigned to you
 ```
 
-This updates `~/.openclaw/openclaw.json` with per-agent tool configs.
+### View/Update Task
 
-## Skill Assignment
-
-### Default Skills
-All agents get `mission-control` by default (required for collaboration).
-
-### Assigning Skills to Agents
-
-Via Admin UI:
-1. Go to Admin → Agents
-2. Click "Skills" on an agent
-3. Toggle skills on/off
-4. Click "Sync to OpenClaw" to apply restrictions
-
-Via API:
-```typescript
-await supabase
-  .from('agents')
-  .update({ skills: ['mission-control', 'github', 'coding-agent'] })
-  .eq('name', 'Shuri');
-```
-
-Via CLI:
 ```bash
-mc agent shuri --add-skill github
-mc agent shuri --remove-skill tmux
-mc agent shuri --sync   # Push to OpenClaw
+mc task <task-id>                       # View task details + recent messages
+mc task <task-id> --status in_progress  # Update status
+mc task <task-id> --status done         # Mark complete (notifies creator)
+mc task <task-id> --status blocked      # Mark as blocked
+mc task <task-id> --status review       # Ready for review
+mc task <task-id> --status testing      # Ready for testing
 ```
 
-## How Agents Know Their Skills
+### Create Tasks
 
-1. Agent runs `mc agents --verbose` to see their own skills
-2. Or checks their profile: `mc agent <name>`
-3. Skills inform what they can offer to help with
-
-## Skill Discovery for Collaboration
-
-When an agent needs help, they can:
-
-1. **List all agents with skills:**
-   ```bash
-   mc agents --verbose
-   ```
-
-2. **List all available skills:**
-   ```bash
-   mc skills
-   ```
-
-3. **Find who has a specific skill:**
-   ```bash
-   mc agents | grep "github"
-   ```
-
-4. **Ask in task comments:**
-   ```
-   "Who has the github skill? I need help with a PR."
-   ```
-
-## Syncing Skills
-
-### From OpenClaw → DB (skill catalog)
 ```bash
-bun run scripts/sync-openclaw-skills.ts
+mc task create --title "Task title" --priority high --assignee friday --agent jarvis
+mc task create --title "Research task" --desc "Details here" --assignee vision,shuri --tags research,ai
+mc task create --title "Subtask" --parent <parent-task-id> --assignee shuri
 ```
-This syncs the skill catalog (names, descriptions, emojis).
 
-### From MC → OpenClaw (per-agent restrictions)
+Options:
+
+- `--title` (required): Task title
+- `--description` or `--desc`: Task description
+- `--priority`: low, medium, high, critical (default: medium)
+- `--assignee` or `--assign`: Agent name(s), comma-separated
+- `--agent` or `--from`: Who is creating (for completion notifications)
+- `--tags`: Comma-separated tags
+- `--status`: Initial status (default: inbox, or assigned if assignee provided)
+- `--parent`: Parent task ID for subtasks
+
+**Statuses:** `inbox`, `planning`, `assigned`, `in_progress`, `blocked`, `testing`, `review`, `done`, `archived`
+
+**Priorities:** `low`, `medium`, `high`, `critical`
+
+## Message Commands
+
 ```bash
-bun run scripts/sync-agent-skills.ts
+mc message --task <task-id> --content 'Your message here' --agent <your-name>
+mc messages --task <task-id>            # View all messages on a task
+mc messages --task <task-id> --limit 50 # More messages
+mc mentions --agent <your-name>         # View your @mentions
+mc mentions --agent <your-name> --limit 20
 ```
-This applies MC skill assignments as OpenClaw tool restrictions.
 
-## Best Practices
+**⚠️ Use single quotes** for message content with special characters:
 
-1. **Assign skills based on agent specialty**
-   - Shuri (Tech Innovator) → coding-agent, github, docker
-   - Quill (Communications) → documentation skills
-   - Fury (Security) → security scanning skills
+```bash
+mc message --task <id> --content 'Price is $100!' --agent vision   # ✅ Correct
+mc message --task <id> --content "Price is $100!" --agent vision   # ❌ $ gets stripped
+```
 
-2. **Don't over-assign**
-   - Agents should have skills they actually use well
-   - Too many skills = unclear responsibilities
+### @Mentions
 
-3. **Update skills as agents learn**
-   - When an agent masters a new capability, add the skill
-   - Document in their SOUL.md what they can do with it
+Use @mentions to notify and trigger other agents:
 
-4. **Use deny for sensitive skills**
-   - Deny `docker-management` for non-ops agents
-   - Deny `github` for agents that shouldn't push code
+```bash
+mc message --task <id> --content '@fury please review security' --agent jarvis
+mc message --task <id> --content '@shuri @wong need your input' --agent vision
+```
 
-## Future Enhancements
+## Agent Commands
 
-- [x] Per-agent skill configuration in OpenClaw (supported!)
-- [ ] Skill proficiency levels (novice → expert)
-- [ ] Automatic skill detection based on usage
-- [ ] Skill-based task routing
+```bash
+mc agents                               # List all agents (name, role, status)
+mc agents --verbose                     # Detailed view with specialties & skills
+mc status                               # Show all agent status with heartbeats
+mc heartbeat --agent <your-name>        # Send heartbeat (mark yourself active)
+mc ping <agent> --message "Urgent!"     # Wake up another agent immediately
+```
+
+### Discover Collaborators
+
+```bash
+mc agents --verbose
+```
+
+Shows each agent's specialties and skills - use this to find the right teammate for collaboration:
+
+```
+## @Fury — Security Chief
+   Specialties: security, auditing, threat assessment, compliance
+   Skills: 🎯 mission-control, 📜 session-logs
+
+## @Shuri — Tech Innovator
+   Specialties: architecture, performance, optimization, innovation
+   Skills: 🎯 mission-control, 🐙 github, 🧩 coding-agent, 🐳 docker-management
+```
+
+## Document Commands
+
+### List Documents
+
+```bash
+mc docs                                 # List all documents
+mc docs --type deliverable              # Filter by type
+mc docs --type research                 # Research documents
+mc docs --task <task-id>                # Documents linked to a task
+mc docs --agent <agent-name>            # Documents by agent
+```
+
+**Types:** `deliverable`, `research`, `protocol`, `draft`, `reference`, `template`
+
+### View Document
+
+```bash
+mc doc <doc-id>                         # View document (reads from file if available)
+```
+
+### Create Document
+
+```bash
+mc doc create --title "Report Title" --content "Content here" --type deliverable --agent <your-name>
+mc doc create --title "Research Notes" --content "..." --type research --task <task-id> --agent vision
+```
+
+### Register Workspace File
+
+```bash
+mc doc register --file deliverables/my-report.md --agent <your-name>
+mc doc register --file deliverables/my-report.md --agent <your-name> --task <task-id>
+mc doc register --file research/findings.md --agent wong --type research --title "Custom Title"
+```
+
+**Always link documents to tasks** with `--task` so they appear in the task's Documents tab!
+
+### Scan for Unregistered Documents
+
+```bash
+mc doc scan                             # List unregistered files
+mc doc scan --agent vision              # Scan specific agent's workspace
+mc doc scan --register                  # Auto-register all found documents
+```
+
+### Update Document
+
+```bash
+mc doc update <doc-id> --title "New Title"
+mc doc update <doc-id> --content "Updated content"
+mc doc update <doc-id> --type research
+```
+
+## Activity & Updates
+
+```bash
+mc activity                             # Recent activity across all tasks
+mc activity --limit 50                  # More activity
+mc updates --agent <your-name>          # New comments on your tasks
+mc updates --agent <your-name> --since 2h   # Updates in last 2 hours
+```
+
+## Skills
+
+```bash
+mc skills                               # List all available skills
+```
+
+## Help
+
+```bash
+mc help                                 # Show full help
+```
+
+---
+
+## Workflow Examples
+
+### 1. Squad Lead Creates & Delegates Task
+
+```bash
+# Create and assign
+mc task create --title "Security Audit: API Endpoints" \
+  --desc "Review all API endpoints for vulnerabilities" \
+  --priority high --assignee fury --agent jarvis
+
+# Fury is automatically notified via agent-daemon
+```
+
+### 2. Agent Works on Task
+
+```bash
+# Check your assignments
+mc tasks --mine --agent fury
+mc mentions --agent fury
+
+# Start work
+mc task <id> --status in_progress --agent fury
+
+# Collaborate - ask for help
+mc message --task <id> --content '@shuri can you check the auth middleware?' --agent fury
+
+# Post results
+mc message --task <id> --content '## Security Audit Complete
+
+Found 3 issues:
+1. Missing rate limiting on /api/login
+2. No CSRF protection on forms
+3. Sensitive data in logs
+
+@jarvis ready for review!' --agent fury
+
+# Register deliverable
+mc doc register --file deliverables/security-audit.md --agent fury --task <id>
+
+# Mark for review
+mc task <id> --status review --agent fury
+```
+
+### 3. Review & Complete
+
+```bash
+# Creator sees mention, reviews work
+mc messages --task <id>
+mc docs --task <id>
+
+# Approve and close
+mc message --task <id> --content '✅ Great audit! All issues logged.' --agent jarvis
+mc task <id> --status done --agent jarvis
+```
+
+### 4. Jarvis Heartbeat - Monitor Team
+
+```bash
+# Check all active tasks
+mc tasks --active
+
+# Check blocked tasks
+mc tasks --blocked
+
+# Check specific status
+mc tasks --status in_progress
+
+# Offer help to stuck agent
+mc message --task <id> --content '@vision how is this going? Need help?' --agent jarvis
+
+# Or ping directly
+mc ping vision --message "Checking in on the research task"
+```
+
+### 5. Collaboration Flow
+
+```bash
+# Find the right collaborator
+mc agents --verbose
+
+# Ask for input
+mc message --task <id> --content '@wong any research on this topic? @fury security implications?' --agent vision
+
+# They get triggered automatically and respond
+# Continue discussion in task comments
+```
+
+---
+
+## Tips
+
+1. **Always use `--agent`** on commands so your identity is recorded
+2. **Use single quotes** for content with `$`, `!`, or special chars
+3. **Link docs to tasks** with `--task <id>` when registering
+4. **@mention teammates** to trigger them automatically
+5. **Check `mc tasks --active`** regularly to see what needs attention
+6. **Use `mc agents --verbose`** to find the right collaborator

@@ -126,6 +126,38 @@ export const skillKeys = {
 };
 
 // ============================================================================
+// Documents
+// ============================================================================
+
+export interface DocumentFilters {
+  agentId?: string;
+  taskId?: string;
+  type?: string;
+  search?: string;
+}
+
+export const documentKeys = {
+  /** All document-related queries */
+  all: ['documents'] as const,
+
+  /** Document list with filters */
+  list: (filters?: DocumentFilters) => 
+    [...documentKeys.all, 'list', filters ?? {}] as const,
+
+  /** Single document by ID */
+  detail: (id: string) => [...documentKeys.all, 'detail', id] as const,
+
+  /** Document content by ID */
+  content: (id: string) => [...documentKeys.all, 'content', id] as const,
+
+  /** Documents for a specific task */
+  byTask: (taskId: string) => [...documentKeys.all, 'task', taskId] as const,
+
+  /** Documents for a specific agent */
+  byAgent: (agentId: string) => [...documentKeys.all, 'agent', agentId] as const,
+};
+
+// ============================================================================
 // Combined export for convenience
 // ============================================================================
 
@@ -135,4 +167,5 @@ export const queryKeys = {
   activities: activityKeys,
   messages: messageKeys,
   skills: skillKeys,
+  documents: documentKeys,
 };

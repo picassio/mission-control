@@ -156,9 +156,79 @@ else
   echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc (sudo)${NC}"
 fi
 
-# Step 5: Install mission-control skill
+# Step 5: Install qmd CLI and skill
 echo ""
-echo -e "${YELLOW}[5/8] Installing mission-control skill...${NC}"
+echo -e "${YELLOW}[5/9] Installing qmd CLI and skill...${NC}"
+
+# Install qmd CLI
+if command -v qmd &> /dev/null; then
+  echo -e "${GREEN}✓ qmd CLI already installed${NC}"
+else
+  echo -e "${YELLOW}→ Installing qmd CLI...${NC}"
+  npm install -g github:tobi/qmd 2>/dev/null || {
+    echo -e "${YELLOW}⚠ Failed to install qmd CLI (optional)${NC}"
+  }
+  if command -v qmd &> /dev/null; then
+    echo -e "${GREEN}✓ qmd CLI installed${NC}"
+  fi
+fi
+
+# Install clawhub for skill management
+if ! command -v clawhub &> /dev/null; then
+  echo -e "${YELLOW}→ Installing clawhub...${NC}"
+  npm install -g clawhub 2>/dev/null || true
+fi
+
+# Install qmd skill from clawhub
+if [[ ! -d "$OPENCLAW_DIR/skills/qmd" ]]; then
+  echo -e "${YELLOW}→ Installing qmd skill from clawhub...${NC}"
+  mkdir -p "$OPENCLAW_DIR/skills"
+  # Try clawhub first, then create manually
+  if command -v clawhub &> /dev/null; then
+    cd "$OPENCLAW_DIR/skills" && clawhub install qmd 2>/dev/null || true
+    cd - > /dev/null
+  fi
+  
+  # If clawhub failed, create skill manually
+  if [[ ! -d "$OPENCLAW_DIR/skills/qmd" ]]; then
+    mkdir -p "$OPENCLAW_DIR/skills/qmd"
+    cat > "$OPENCLAW_DIR/skills/qmd/SKILL.md" << 'QMD_SKILL_EOF'
+---
+name: qmd
+description: Local search/indexing CLI (BM25 + vectors + rerank) with MCP mode.
+homepage: https://tobi.lutke.com
+metadata: {"clawdbot":{"emoji":"📝","requires":{"bins":["qmd"]}}}
+---
+
+# qmd
+
+Use `qmd` to index local files and search them.
+
+## Indexing
+- Add collection: `qmd collection add /path --name docs --mask "**/*.md"`
+- Update index: `qmd update`
+- Status: `qmd status`
+
+## Search
+- BM25: `qmd search "query"`
+- Vector: `qmd vsearch "query"`
+- Hybrid: `qmd query "query"`
+- Get doc: `qmd get docs/path.md:10 -l 40`
+
+## Notes
+- Embeddings/rerank use Ollama at `OLLAMA_URL` (default `http://localhost:11434`).
+- Index lives under `~/.cache/qmd` by default.
+- MCP mode: `qmd mcp`.
+QMD_SKILL_EOF
+  fi
+  echo -e "${GREEN}✓ qmd skill installed${NC}"
+else
+  echo -e "${GREEN}✓ qmd skill already installed${NC}"
+fi
+
+# Step 6: Install mission-control skill
+echo ""
+echo -e "${YELLOW}[6/9] Installing mission-control skill...${NC}"
 
 mkdir -p "$OPENCLAW_DIR/skills/mission-control"
 cat > "$OPENCLAW_DIR/skills/mission-control/SKILL.md" << 'SKILL_EOF'
@@ -203,7 +273,7 @@ Statuses: `inbox`, `assigned`, `in_progress`, `review`, `done`, `blocked`
 ## Messages & Mentions
 
 ```bash
-mc message --task <task-id> --content "Your update" --agent <your-name>
+mc message --task <task-id> --content 'Your update' --agent <your-name>
 mc messages --task <task-id>           # View all messages on a task
 mc mentions --agent <your-name>        # View your @mentions
 ```
@@ -262,7 +332,7 @@ mc activity [--limit <n>]              # Show recent activity
 
 4. **Assignee posts results:**
    ```bash
-   mc message --task <id> --content "Here are my findings: ..." --agent vision
+   mc message --task <id> --content 'Here are my findings: ...' --agent vision
    ```
 
 5. **Assignee marks complete:**
@@ -286,15 +356,15 @@ Need another agent's help immediately?
 mc ping friday --message "Need urgent help with task X!"
 
 # Option 2: @mention them (they get triggered automatically)
-mc message --task <id> --content "@friday please help with this" --agent jarvis
+mc message --task <id> --content '@friday please help with this' --agent jarvis
 ```
 SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
 
-# Step 6: Create OpenClaw config
+# Step 7: Create OpenClaw config
 echo ""
-echo -e "${YELLOW}[6/8] Creating OpenClaw configuration...${NC}"
+echo -e "${YELLOW}[7/9] Creating OpenClaw configuration...${NC}"
 
 mkdir -p "$OPENCLAW_DIR"
 
@@ -333,7 +403,7 @@ if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
       "streamMode": "partial",
       "commands": {
         "native": true,
-        "nativeSkills": true
+        "nativeSkills": false
       },
       "actions": {
         "reactions": true,
@@ -344,11 +414,22 @@ if [[ -n "$TELEGRAM_BOT_TOKEN" ]]; then
   },'
 fi
 
+# Load Supabase config if available
+SUPABASE_URL=""
+SUPABASE_SERVICE_KEY=""
+if [ -f "${MISSION_CONTROL_DIR}/.env.supabase" ]; then
+  source "${MISSION_CONTROL_DIR}/.env.supabase"
+  SUPABASE_URL="${VITE_SUPABASE_URL:-}"
+  SUPABASE_SERVICE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-}"
+fi
+
 # Create main config with skills
 cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
 {
   "env": {
-    "KIMI_API_KEY": "${KIMI_API_KEY}"
+    "KIMI_API_KEY": "${KIMI_API_KEY}",
+    "SUPABASE_URL": "${SUPABASE_URL}",
+    "SUPABASE_SERVICE_ROLE_KEY": "${SUPABASE_SERVICE_KEY}"
   },
   ${CHANNELS_CONFIG}
   "skills": {
@@ -370,6 +451,22 @@ cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
         "every": "15m",
         "target": "none",
         "prompt": "Read HEARTBEAT.md and follow the protocol. Use the mc CLI to check for assigned tasks and work on them. Your agent name matches your id (e.g., friday, jarvis)."
+      },
+      "bootstrapMaxChars": 40000,
+      "maxConcurrent": 10,
+      "compaction": {
+        "mode": "safeguard",
+        "maxHistoryShare": 0.2,
+        "reserveTokensFloor": 80000,
+        "memoryFlush": {
+          "enabled": true
+        }
+      },
+      "memorySearch": {
+        "experimental": {
+          "sessionMemory": true
+        },
+        "sources": ["memory", "sessions"]
       }
     },
     "list": [
@@ -404,9 +501,9 @@ OCEOF
 chmod 600 "$OPENCLAW_DIR/openclaw.json"
 echo -e "${GREEN}✓ Configuration created${NC}"
 
-# Step 7: Setup agent workspaces
+# Step 8: Setup agent workspaces
 echo ""
-echo -e "${YELLOW}[7/8] Setting up agent workspaces...${NC}"
+echo -e "${YELLOW}[8/9] Setting up agent workspaces...${NC}"
 
 AGENTS=("jarvis" "shuri" "fury" "vision" "loki" "quill" "wanda" "pepper" "friday" "wong")
 
@@ -459,9 +556,9 @@ done
 
 echo -e "${GREEN}✓ Agent workspaces ready${NC}"
 
-# Step 8: Install and start gateway as systemd service
+# Step 9: Install and start gateway as systemd service
 echo ""
-echo -e "${YELLOW}[8/8] Installing and starting OpenClaw gateway...${NC}"
+echo -e "${YELLOW}[9/9] Installing and starting OpenClaw gateway...${NC}"
 
 # Stop any existing tmux gateway session (legacy)
 tmux kill-session -t openclaw-gateway 2>/dev/null || true
@@ -486,6 +583,40 @@ fi
 if command -v loginctl &> /dev/null; then
   sudo loginctl enable-linger "$(whoami)" 2>/dev/null || true
 fi
+
+# Create cleanup script for orphan processes
+cat > "${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh" << 'CLEANUP_EOF'
+#!/bin/bash
+# Cleanup orphan browser and daemon processes before gateway restart
+# This prevents memory leaks from accumulated chrome/agent-browser processes
+
+echo "Cleaning up orphan processes..."
+
+# Kill orphan chrome processes
+pkill -f "chrome-headless-shell" 2>/dev/null && echo "  Killed chrome processes" || echo "  No chrome processes"
+
+# Kill orphan agent-browser daemons (except newest)
+DAEMON_PIDS=$(pgrep -f "agent-browser.*daemon" | head -n -1)
+if [ -n "$DAEMON_PIDS" ]; then
+  echo "$DAEMON_PIDS" | xargs kill -9 2>/dev/null
+  echo "  Killed old agent-browser daemons"
+else
+  echo "  No old daemons"
+fi
+
+echo "Cleanup complete"
+CLEANUP_EOF
+chmod +x "${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh"
+
+# Add systemd drop-in to run cleanup before gateway starts
+mkdir -p ~/.config/systemd/user/openclaw-gateway.service.d
+cat > ~/.config/systemd/user/openclaw-gateway.service.d/cleanup.conf << DROPIN_EOF
+[Service]
+ExecStartPre=${MISSION_CONTROL_DIR}/scripts/cleanup-orphans.sh
+DROPIN_EOF
+systemctl --user daemon-reload 2>/dev/null || true
+
+echo -e "${GREEN}✓ Cleanup script installed (runs on gateway restart)${NC}"
 
 # Create helper scripts
 cat > "${MISSION_CONTROL_DIR}/scripts/openclaw-agent.sh" << 'HELPER_EOF'
@@ -516,7 +647,8 @@ echo "  • OpenClaw config:    ${OPENCLAW_DIR}/openclaw.json"
 echo "  • Gateway token:      ${OPENCLAW_DIR}/.gateway-token"
 echo "  • Gateway service:    systemd (openclaw-gateway.service)"
 echo "  • mc CLI:             /usr/local/bin/mc"
-echo "  • mission-control skill: ${OPENCLAW_DIR}/skills/mission-control/"
+echo "  • qmd CLI:            $(which qmd 2>/dev/null || echo 'not installed')"
+echo "  • Skills:             mission-control, qmd"
 echo ""
 echo -e "${BLUE}Background Services (run in tmux):${NC}"
 echo "  • agent-daemon:       Instant task/mention triggers"

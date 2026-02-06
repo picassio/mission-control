@@ -77,11 +77,13 @@ const statusConfig: Record<TaskStatus, {
   bgColor: string;
 }> = {
   inbox: { label: "Inbox", color: "#6b7280", bgColor: "rgba(107, 114, 128, 0.15)" },
+  planning: { label: "Planning", color: "#06b6d4", bgColor: "rgba(6, 182, 212, 0.15)" },
   assigned: { label: "Assigned", color: "#f59e0b", bgColor: "rgba(245, 158, 11, 0.15)" },
   in_progress: { label: "In Progress", color: "#3b82f6", bgColor: "rgba(59, 130, 246, 0.15)" },
+  blocked: { label: "Blocked", color: "#ef4444", bgColor: "rgba(239, 68, 68, 0.15)" },
+  testing: { label: "Testing", color: "#eab308", bgColor: "rgba(234, 179, 8, 0.15)" },
   review: { label: "Review", color: "#a855f7", bgColor: "rgba(168, 85, 247, 0.15)" },
   done: { label: "Done", color: "#10b981", bgColor: "rgba(16, 185, 129, 0.15)" },
-  blocked: { label: "Blocked", color: "#ef4444", bgColor: "rgba(239, 68, 68, 0.15)" },
   archived: { label: "Archived", color: "#64748b", bgColor: "rgba(100, 116, 139, 0.15)" },
 };
 
@@ -224,6 +226,21 @@ export const TaskCard = memo(function TaskCard({
         <p className="text-xs text-base-500 mt-2">
           {formatRelativeTime(task.created_at)}
         </p>
+
+        {/* Test attempts indicator (show when in testing or rework) */}
+        {(task.status === 'testing' || (task.test_attempts && task.test_attempts > 0)) && (
+          <div className="flex items-center gap-1.5 mt-2 text-xs">
+            <span className={cn(
+              "px-1.5 py-0.5 rounded",
+              task.test_attempts && task.test_attempts >= (task.max_test_attempts || 3)
+                ? "bg-red-500/20 text-red-400"
+                : "bg-yellow-500/20 text-yellow-400"
+            )}>
+              {task.status === 'testing' ? '🧪 Testing' : `🔄 Rework`}
+              {task.test_attempts ? ` (${task.test_attempts}/${task.max_test_attempts || 3})` : ''}
+            </span>
+          </div>
+        )}
 
         {/* Footer: Priority + Assignees */}
         <div className="flex items-center gap-2 mt-3 pt-3 border-t border-base-800/50">

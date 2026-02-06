@@ -169,7 +169,7 @@ mc status                        # Agent heartbeat status
 
 ### Messages (Task Comments)
 ```bash
-mc message --task <id> --content "Progress update..." --agent friday
+mc message --task <id> --content 'Progress update...' --agent friday
 mc messages --task <id>          # View task comments
 ```
 

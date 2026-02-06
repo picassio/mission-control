@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { X, Clock, CheckCircle2, Zap, Wifi, WifiOff, Target } from "lucide-react";
+import { X, Clock, CheckCircle2, Zap, Wifi, WifiOff, Target, FileText } from "lucide-react";
+import { useAgentDocuments } from "../hooks/useDocuments";
 import { cn } from "../lib/utils";
 import type { Agent, Task } from "../lib/database.types";
 import { formatRelativeTime } from "../lib/formatters";
@@ -75,6 +76,10 @@ export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
   const [recentTasks, setRecentTasks] = useState<Task[]>([]);
   const [taskStats, setTaskStats] = useState({ completed: 0, inProgress: 0, total: 0 });
   const [loadingTasks, setLoadingTasks] = useState(true);
+  
+  // Fetch agent's documents
+  const { data: documentsData, isLoading: loadingDocs } = useAgentDocuments(agent.id);
+  const agentDocuments = documentsData?.documents || [];
 
   // Determine agent status
   const getStatus = () => {
@@ -309,6 +314,60 @@ export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* Documents */}
+          <div>
+            <h3 className="text-sm font-medium text-base-400 uppercase tracking-wider mb-3">
+              Documents
+            </h3>
+            {loadingDocs ? (
+              <div className="space-y-2">
+                {[1, 2].map((i) => (
+                  <div key={i} className="h-12 bg-base-800 rounded-lg animate-pulse" />
+                ))}
+              </div>
+            ) : agentDocuments.length === 0 ? (
+              <div className="text-center py-6 text-base-500">
+                <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No documents yet</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {agentDocuments.slice(0, 5).map((doc) => (
+                  <a
+                    key={doc.id}
+                    href={`/documents?search=${encodeURIComponent(doc.title)}`}
+                    className="flex items-center gap-3 p-3 bg-base-800/50 rounded-lg hover:bg-base-800 transition-colors group"
+                  >
+                    <span className="text-lg flex-shrink-0">
+                      {doc.type === 'deliverable' ? '📦' : 
+                       doc.type === 'research' ? '🔬' : 
+                       doc.type === 'protocol' ? '📋' : '📄'}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-base-200 truncate group-hover:text-accent-400 transition-colors">
+                        {doc.title}
+                      </p>
+                      <p className="text-xs text-base-500 mt-0.5">
+                        {doc.type.charAt(0).toUpperCase() + doc.type.slice(1)}
+                      </p>
+                    </div>
+                    <span className="text-xs text-base-500 flex-shrink-0">
+                      {formatRelativeTime(doc.updated_at)}
+                    </span>
+                  </a>
+                ))}
+                {agentDocuments.length > 5 && (
+                  <a
+                    href={`/documents?agentId=${agent.id}`}
+                    className="block text-center py-2 text-xs text-accent-400 hover:text-accent-300 transition-colors"
+                  >
+                    View all {agentDocuments.length} documents →
+                  </a>
+                )}
               </div>
             )}
           </div>

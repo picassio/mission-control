@@ -52,6 +52,19 @@ const PRESET_COLORS = [
   { hex: "#1f2937", name: "Slate" },
 ];
 
+// Role presets for quick agent creation
+const ROLE_PRESETS = [
+  { role: "Squad Lead", emoji: "🎯", description: "Coordinates team, delegates tasks, synthesizes results" },
+  { role: "Tech Lead", emoji: "🧬", description: "Architecture, performance optimization, code quality" },
+  { role: "Security Chief", emoji: "🛡️", description: "Security audits, vulnerability assessment, auth" },
+  { role: "Data Analyst", emoji: "📊", description: "Metrics, analytics, evidence-based recommendations" },
+  { role: "Operations Manager", emoji: "📋", description: "Project coordination, scheduling, process management" },
+  { role: "Creative Director", emoji: "🎭", description: "Design, UX, creative solutions" },
+  { role: "Documentation Lead", emoji: "✍️", description: "Technical writing, knowledge management" },
+  { role: "Integration Specialist", emoji: "🔮", description: "APIs, migrations, system integrations" },
+  { role: "General Assistant", emoji: "🤖", description: "Research, implementation, general tasks" },
+];
+
 export function AgentFormModal({
   agent,
   isOpen,
@@ -180,6 +193,41 @@ export function AgentFormModal({
         {error && (
           <div className="toast toast-error">
             <span>{error}</span>
+          </div>
+        )}
+
+        {/* Role Presets - Only show in create mode */}
+        {!isEditMode && (
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-2">
+              Quick Start - Choose a Role
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {ROLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.role}
+                  type="button"
+                  onClick={() => {
+                    setRole(preset.role);
+                    setAvatarEmoji(preset.emoji);
+                    setDescription(preset.description);
+                  }}
+                  className={cn(
+                    "flex flex-col items-center gap-1 p-2 rounded-lg border text-xs transition-all",
+                    role === preset.role
+                      ? "border-accent-500 bg-accent-500/10 text-accent-400"
+                      : "border-border hover:border-border-hover hover:bg-bg-hover text-text-muted"
+                  )}
+                  disabled={loading}
+                >
+                  <span className="text-lg">{preset.emoji}</span>
+                  <span className="font-medium text-center leading-tight">{preset.role}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-text-muted mt-2">
+              Select a preset to auto-fill role, emoji, and description
+            </p>
           </div>
         )}
         
@@ -326,9 +374,9 @@ export function AgentFormModal({
           <div className="flex items-center gap-4">
             <input
               type="range"
-              min={5}
+              min={15}
               max={60}
-              step={5}
+              step={15}
               value={heartbeatInterval}
               onChange={(e) => setHeartbeatInterval(Number(e.target.value))}
               className="flex-1"
@@ -339,7 +387,7 @@ export function AgentFormModal({
             </span>
           </div>
           <p className="text-xs text-text-muted mt-1.5">
-            How often the agent checks for new tasks (instant triggers still work)
+            How often the agent checks for new tasks. Schedules are auto-staggered to prevent queue backup.
           </p>
         </div>
         

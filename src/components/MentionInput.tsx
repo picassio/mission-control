@@ -75,7 +75,6 @@ export function MentionInput({
 
     document.body.appendChild(mirror);
 
-    // const rect = textarea.getBoundingClientRect();
     const spanRect = span.getBoundingClientRect();
     const mirrorRect = mirror.getBoundingClientRect();
 
@@ -243,9 +242,7 @@ export function MentionInput({
               <span className="font-medium">{agent.name}</span>
               <span
                 className={`text-xs ${
-                  index === selectedIndex
-                    ? "text-white/70"
-                    : "text-base-500"
+                  index === selectedIndex ? "text-white/70" : "text-base-500"
                 }`}
               >
                 {agent.role}

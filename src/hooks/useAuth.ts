@@ -126,8 +126,13 @@ export function useAuth(): UseAuthResult {
       }
 
       if (user) {
-        const session = await authApi.getSession();
-        setState({ user, session, loading: false, error: null });
+        try {
+          const session = await authApi.getSession();
+          setState({ user, session, loading: false, error: null });
+        } catch {
+          // Session retrieval failed but user exists - set user without session
+          setState({ user, session: null, loading: false, error: null });
+        }
         return true;
       }
 
@@ -159,8 +164,13 @@ export function useAuth(): UseAuthResult {
       }
 
       if (user) {
-        const session = await authApi.getSession();
-        setState({ user, session, loading: false, error: null });
+        try {
+          const session = await authApi.getSession();
+          setState({ user, session, loading: false, error: null });
+        } catch {
+          // Session retrieval failed but user exists - set user without session
+          setState({ user, session: null, loading: false, error: null });
+        }
         return true;
       }
 
@@ -177,22 +187,36 @@ export function useAuth(): UseAuthResult {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const user = await authApi.getUser();
-    setState((prev) => ({ ...prev, user }));
+    try {
+      const user = await authApi.getUser();
+      setState((prev) => ({ ...prev, user }));
+    } catch (err) {
+      console.error("Failed to refresh user:", err);
+    }
   }, []);
 
   const updateProfile = useCallback(
     async (updates: { name?: string; avatar_url?: string }) => {
-      await authApi.updateProfile(updates);
-      await refreshUser();
+      try {
+        await authApi.updateProfile(updates);
+        await refreshUser();
+      } catch (err) {
+        console.error("Failed to update profile:", err);
+        throw err; // Re-throw so caller can handle
+      }
     },
     [refreshUser],
   );
 
   const updatePreferences = useCallback(
     async (updates: Record<string, unknown>) => {
-      await authApi.updatePreferences(updates);
-      await refreshUser();
+      try {
+        await authApi.updatePreferences(updates);
+        await refreshUser();
+      } catch (err) {
+        console.error("Failed to update preferences:", err);
+        throw err; // Re-throw so caller can handle
+      }
     },
     [refreshUser],
   );

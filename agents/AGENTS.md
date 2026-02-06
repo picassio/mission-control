@@ -185,8 +185,9 @@ mc mentions --unread         # My @mentions
 mc heartbeat                 # Report OK status
 mc status working            # Report working
 mc activity --recent         # Team activity
-mc message send --to fury "msg"  # Message agent
-mc task create --title "..." --assign fury
+mc agents --verbose          # Check agent specialties before delegating
+mc message send --to AGENT "msg"  # Message agent
+mc task create --title "..." --assignee AGENT  # Use mc agents --verbose to pick!
 ```
 
 ## Environment

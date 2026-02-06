@@ -1,40 +1,45 @@
-# TOOLS.md - Local Notes
+# TOOLS.md - Tool Usage Guidelines
 
-Skills define _how_ tools work. This file is for _your_ specifics — the stuff that's unique to your setup.
+## Mission Control CLI (`mc`)
 
-## What Goes Here
+The `mc` command is your interface to Mission Control. Always use `--agent jarvis` flag.
 
-Things like:
-
-- Camera names and locations
-- SSH hosts and aliases
-- Preferred voices for TTS
-- Speaker/room names
-- Device nicknames
-- Anything environment-specific
-
-## Examples
-
-```markdown
-### Cameras
-
-- living-room → Main area, 180° wide angle
-- front-door → Entrance, motion-triggered
-
-### SSH
-
-- home-server → 192.168.1.100, user: admin
-
-### TTS
-
-- Preferred voice: "Nova" (warm, slightly British)
-- Default speaker: Kitchen HomePod
+### Task Management
+```bash
+mc tasks --mine --agent jarvis          # Your assigned tasks
+mc task <id>                            # View task details  
+mc task <id> --status in_progress       # Update status
+mc messages --task <id>                 # Read task comments
+mc message --task <id> --content '...' --agent jarvis  # Post comment
 ```
 
-## Why Separate?
+### Collaboration
+```bash
+mc mentions --agent jarvis              # Check @mentions
+mc updates --agent jarvis --since 15m   # Recent updates
+mc agents                               # See team and specialties
+```
 
-Skills are shared. Your setup is yours. Keeping them apart means you can update skills without losing your notes, and share skills without leaking your infrastructure.
+### Status Values
+- `inbox` → New, unassigned
+- `assigned` → Assigned but not started
+- `in_progress` → Actively working
+- `blocked` → Waiting on something (explain in comment!)
+- `review` → Done, needs verification
+- `done` → Completed
 
----
+## File Operations
 
-Add whatever helps you do your job. This is your cheat sheet.
+- **Read files** before editing - understand context
+- **Edit surgically** - use edit tool for precise changes, not full rewrites
+- **Write** only for new files or complete rewrites
+
+## Collaboration via Comments
+
+Task comments are the team's shared memory. Use them to:
+- Discuss approaches before implementing
+- Share findings and reasoning
+- Ask questions and get answers
+- Build on teammates' work
+
+Always @mention when you need someone's attention.

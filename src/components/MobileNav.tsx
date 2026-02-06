@@ -5,7 +5,7 @@
 
 import { useLocation, useNavigate } from "react-router-dom";
 import { useIsAdmin } from "../stores/authStore";
-import { Home, ClipboardList, Users, Settings, User } from "lucide-react";
+import { Home, FileText, Settings, User } from "lucide-react";
 import { cn } from "../lib/utils";
 
 interface NavItem {
@@ -21,8 +21,7 @@ export function MobileNav() {
 
   const navItems: NavItem[] = [
     { path: "/", label: "Home", icon: Home },
-    { path: "/tasks", label: "Tasks", icon: ClipboardList },
-    { path: "/agents", label: "Agents", icon: Users },
+    { path: "/documents", label: "Docs", icon: FileText },
     ...(isAdmin ? [{ path: "/admin", label: "Admin", icon: Settings }] : []),
     { path: "/settings", label: "Settings", icon: User },
   ];

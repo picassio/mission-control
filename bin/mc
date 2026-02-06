@@ -54,15 +54,35 @@ async function getAgentByName(name: string) {
 async function listTasks() {
   const mine = hasFlag('mine');
   const agentName = getArg('agent');
+  const statusFilter = getArg('status');
+  const activeOnly = hasFlag('active');
+  const blockedOnly = hasFlag('blocked');
+  const limit = parseInt(getArg('limit') || '20', 10);
   
   let query = supabase.from('tasks').select('*').order('created_at', { ascending: false });
   
+  // Filter by assignee
   if (mine && agentName) {
     const agent = await getAgentByName(agentName);
     query = query.contains('assignee_ids', [agent.id]);
   }
   
-  const { data, error } = await query.limit(20);
+  // Filter by status
+  if (statusFilter) {
+    query = query.eq('status', statusFilter);
+  }
+  
+  // Active only (exclude done and archived)
+  if (activeOnly) {
+    query = query.not('status', 'in', '("done","archived")');
+  }
+  
+  // Blocked only
+  if (blockedOnly) {
+    query = query.eq('status', 'blocked');
+  }
+  
+  const { data, error } = await query.limit(limit);
   if (error) throw error;
   
   if (!data || data.length === 0) {
@@ -81,24 +101,44 @@ async function listTasks() {
     }
     console.log('');
   }
+  
+  console.log(`Showing ${data.length} task(s)`);
 }
 
 async function createTask() {
-  const title = getArg('title');
-  const description = getArg('description') || getArg('desc');
+  let title = getArg('title');
+  let description = getArg('description') || getArg('desc');
   const priority = getArg('priority') || 'medium';
   const assigneeName = getArg('assignee') || getArg('assign');
   const creatorAgentName = getArg('agent') || getArg('from');
   const tagsStr = getArg('tags');
   const status = getArg('status') || 'inbox';
   const parentTaskId = getArg('parent');
+  const sourceStr = getArg('source');
+  const useStdin = args.includes('--stdin') || args.includes('-');
+  
+  // Read from stdin if --stdin flag (format: first line = title, rest = description)
+  if (useStdin || (!title && !process.stdin.isTTY)) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+    const input = Buffer.concat(chunks).toString().trim();
+    const lines = input.split('\n');
+    title = title || lines[0]?.trim();
+    if (lines.length > 1 && !description) {
+      description = lines.slice(1).join('\n').trim();
+    }
+  }
   
   if (!title) {
-    console.error('Usage: mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>] [--agent <creator>] [--tags <tags>] [--status <status>] [--parent <task-id>]');
+    console.error('Usage: mc task create --title <title> [--description <text>] [options]');
+    console.error('       echo -e "Title\\nDescription" | mc task create --stdin [options]');
     console.error('\nPriorities: low, medium, high, critical');
-    console.error('Statuses: inbox, assigned, in_progress, review, done, blocked');
+    console.error('Statuses: inbox, planning, assigned, in_progress, blocked, testing, review, done');
     console.error('\nUse --agent to specify who is creating the task (for notifications when completed)');
     console.error('Use --parent to create a subtask linked to a parent task');
+    console.error('Use --source to track origin channel (JSON): \'{"channel":"telegram","chat_id":"123"}\'');
     process.exit(1);
   }
   
@@ -108,7 +148,7 @@ async function createTask() {
     process.exit(1);
   }
   
-  const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+  const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
   if (!validStatuses.includes(status)) {
     console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
     process.exit(1);
@@ -147,6 +187,17 @@ async function createTask() {
     }
   }
   
+  // Parse source JSON if provided
+  let source = null;
+  if (sourceStr) {
+    try {
+      source = JSON.parse(sourceStr);
+    } catch {
+      console.error('Invalid --source JSON. Example: \'{"channel":"telegram","chat_id":"123"}\'');
+      process.exit(1);
+    }
+  }
+
   const { data, error } = await supabase
     .from('tasks')
     .insert({
@@ -158,6 +209,7 @@ async function createTask() {
       agent_creator_id: agentCreatorId,
       tags: tags.length > 0 ? tags : null,
       parent_task_id: parentTaskId || null,
+      source: source,
     })
     .select()
     .single();
@@ -197,7 +249,7 @@ async function getTask() {
   }
   
   if (newStatus) {
-    const validStatuses = ['inbox', 'assigned', 'in_progress', 'review', 'done', 'blocked'];
+    const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
     if (!validStatuses.includes(newStatus)) {
       console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
       process.exit(1);
@@ -270,6 +322,16 @@ async function getTask() {
             from_agent_id: fromAgentId,
             mentions: [existingTask.agent_creator.id],
           });
+          
+          // Also create activity for task comments
+          await supabase.from('activities').insert({
+            type: 'comment',
+            task_id: taskId,
+            agent_id: fromAgentId,
+            message: notifyMessage,
+            metadata: { mentions: [existingTask.agent_creator.id] },
+          });
+          
           console.log(`   📢 Notified task creator: @${creatorName}`);
         } catch {
           // Notification failed, but task status was updated successfully
@@ -294,6 +356,10 @@ async function getTask() {
     console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
     if (data.parent) {
       console.log(`Parent: ${data.parent.title} (${data.parent.id})`);
+    }
+    if (data.source) {
+      console.log(`Source: ${data.source.channel || 'unknown'} ${JSON.stringify(data.source)}`);
+      console.log(`   ⚠️ REPLY TO THIS CHANNEL when task is complete!`);
     }
     console.log(`Created: ${data.created_at}`);
     
@@ -337,11 +403,22 @@ async function getTask() {
 
 async function sendMessage() {
   const taskId = getArg('task');
-  const content = getArg('content');
+  let content = getArg('content');
   const agentName = getArg('agent');
+  const useStdin = args.includes('--stdin') || args.includes('-');
+  
+  // Read from stdin if --stdin flag or no content provided
+  if (useStdin || (!content && !process.stdin.isTTY)) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+    content = Buffer.concat(chunks).toString().trim();
+  }
   
   if (!taskId || !content) {
     console.error('Usage: mc message --task <task-id> --content <text> [--agent <name>]');
+    console.error('       echo "message" | mc message --task <id> --agent <name> --stdin');
     process.exit(1);
   }
   
@@ -382,12 +459,22 @@ async function sendMessage() {
     });
   
   if (error) throw error;
+  
+  // Also create an activity so the message shows in task comments
+  await supabase.from('activities').insert({
+    type: 'comment',
+    task_id: taskId,
+    agent_id: fromAgentId,
+    message: content,
+    metadata: { mentions },
+  });
+  
   console.log(`✅ Message sent to task ${taskId}`);
 }
 
 async function listMessages() {
   const taskId = getArg('task');
-  const limit = parseInt(getArg('limit') || '10', 10);
+  const limit = parseInt(getArg('limit') || '100', 10);
   
   if (!taskId) {
     console.error('Usage: mc messages --task <task-id> [--limit <n>]');
@@ -473,11 +560,12 @@ async function listMentions() {
 async function listDocs() {
   const docType = getArg('type');
   const taskId = getArg('task');
+  const agentName = getArg('agent');
   
   let query = supabase
     .from('documents')
-    .select('*, agents(name)')
-    .order('created_at', { ascending: false });
+    .select('*, agents:agent_id(name)')
+    .order('updated_at', { ascending: false });
   
   if (docType) {
     query = query.eq('type', docType);
@@ -519,7 +607,7 @@ async function getDoc() {
   
   const { data, error } = await supabase
     .from('documents')
-    .select('*, agents(name), tasks(title)')
+    .select('*, agents:agent_id(name), author:author_id(name), tasks(title)')
     .eq('id', docId)
     .single();
   
@@ -529,13 +617,35 @@ async function getDoc() {
   console.log(`Title: ${data.title}`);
   console.log(`ID: ${data.id}`);
   console.log(`Type: ${data.type}`);
-  console.log(`Author: ${data.agents?.name || 'Unknown'}`);
+  console.log(`Agent: ${data.agents?.name || 'Unknown'}`);
   console.log(`Task: ${data.tasks?.title || 'None'}`);
+  if (data.file_path) {
+    console.log(`File: ${data.file_path}`);
+    if (data.file_size) {
+      const size = data.file_size < 1024 ? `${data.file_size} B` : 
+                   data.file_size < 1024*1024 ? `${(data.file_size/1024).toFixed(1)} KB` :
+                   `${(data.file_size/(1024*1024)).toFixed(1)} MB`;
+      console.log(`Size: ${size}`);
+    }
+  }
   console.log(`Version: ${data.version}`);
   console.log(`Tags: ${data.tags?.join(', ') || 'None'}`);
   console.log(`Created: ${new Date(data.created_at).toLocaleString()}`);
+  
+  // Read content from file if file_path exists
+  let content = data.content;
+  if (data.file_path && data.agents?.name) {
+    const fs = await import('fs');
+    const path = await import('path');
+    const agentsDir = path.join(process.cwd(), 'agents');
+    const filePath = path.join(agentsDir, data.agents.name.toLowerCase(), data.file_path);
+    if (fs.existsSync(filePath)) {
+      content = fs.readFileSync(filePath, 'utf-8');
+    }
+  }
+  
   console.log(`\n--- CONTENT ---\n`);
-  console.log(data.content);
+  console.log(content);
 }
 
 async function createDoc() {
@@ -633,6 +743,196 @@ async function updateDoc() {
   console.log(`   Version: ${data.version}`);
 }
 
+async function registerDoc() {
+  const title = getArg('title');
+  const filePath = getArg('file');
+  const agentName = getArg('agent');
+  const taskId = getArg('task');
+  const docType = getArg('type');
+  const tagsStr = getArg('tags');
+  
+  if (!filePath || !agentName) {
+    console.error('Usage: mc doc register --file <path> --agent <name> [--title <title>] [--task <id>] [--type <type>] [--tags <tags>]');
+    console.error('\nRegisters a workspace file as a document in Mission Control.');
+    console.error('\nExample:');
+    console.error('  mc doc register --file deliverables/report.md --agent jarvis --task abc-123');
+    process.exit(1);
+  }
+  
+  const fs = await import('fs');
+  const path = await import('path');
+  
+  // Get agent
+  const agent = await getAgentByName(agentName);
+  
+  // Verify file exists
+  const agentsDir = path.join(process.cwd(), 'agents');
+  const fullPath = path.join(agentsDir, agent.name.toLowerCase(), filePath);
+  
+  if (!fs.existsSync(fullPath)) {
+    console.error(`❌ File not found: ${fullPath}`);
+    process.exit(1);
+  }
+  
+  const stats = fs.statSync(fullPath);
+  const content = fs.readFileSync(fullPath, 'utf-8');
+  
+  // Auto-detect type from path if not specified
+  let detectedType = docType || 'deliverable';
+  if (!docType) {
+    if (filePath.includes('research')) detectedType = 'research';
+    else if (filePath.includes('report')) detectedType = 'protocol';
+    else if (filePath.includes('workspace')) detectedType = 'draft';
+  }
+  
+  // Auto-generate title from filename if not specified
+  const autoTitle = title || filePath.split('/').pop()?.replace('.md', '')
+    .split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Untitled';
+  
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()) : [];
+  
+  // Check if already registered
+  const { data: existing } = await supabase
+    .from('documents')
+    .select('id')
+    .eq('agent_id', agent.id)
+    .eq('file_path', filePath)
+    .single();
+  
+  if (existing) {
+    console.log(`⚠️  Document already registered: ${existing.id}`);
+    return;
+  }
+  
+  // Create document
+  const { data, error } = await supabase
+    .from('documents')
+    .insert({
+      title: autoTitle,
+      file_path: filePath,
+      agent_id: agent.id,
+      author_id: agent.id,
+      task_id: taskId || null,
+      type: detectedType,
+      tags,
+      file_size: stats.size,
+      mime_type: 'text/markdown',
+      content: content.substring(0, 500) + (content.length > 500 ? '...' : ''), // Summary
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  console.log(`✅ Document registered: ${data.title}`);
+  console.log(`   ID: ${data.id}`);
+  console.log(`   File: ${filePath}`);
+  console.log(`   Type: ${data.type}`);
+}
+
+async function scanDocs() {
+  const agentName = getArg('agent');
+  const autoRegister = hasFlag('register');
+  
+  const fs = await import('fs');
+  const path = await import('path');
+  
+  const agentsDir = path.join(process.cwd(), 'agents');
+  const scanDirs = ['deliverables', 'research', 'reports', 'workspace'];
+  
+  // Get agents to scan
+  let agents: Array<{id: string; name: string}> = [];
+  if (agentName) {
+    const agent = await getAgentByName(agentName);
+    agents = [agent];
+  } else {
+    const { data } = await supabase.from('agents').select('id, name');
+    agents = data || [];
+  }
+  
+  const results: Array<{agent: string; file: string; status: 'new' | 'existing'}> = [];
+  
+  for (const agent of agents) {
+    const agentDir = path.join(agentsDir, agent.name.toLowerCase());
+    
+    for (const dir of scanDirs) {
+      const dirPath = path.join(agentDir, dir);
+      if (!fs.existsSync(dirPath)) continue;
+      
+      const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.md'));
+      
+      for (const file of files) {
+        const filePath = `${dir}/${file}`;
+        
+        // Check if already registered
+        const { data: existing } = await supabase
+          .from('documents')
+          .select('id')
+          .eq('agent_id', agent.id)
+          .eq('file_path', filePath)
+          .maybeSingle();
+        
+        if (existing) {
+          results.push({ agent: agent.name, file: filePath, status: 'existing' });
+        } else {
+          results.push({ agent: agent.name, file: filePath, status: 'new' });
+          
+          // Auto-register if flag set
+          if (autoRegister) {
+            const fullPath = path.join(agentDir, filePath);
+            const stats = fs.statSync(fullPath);
+            const content = fs.readFileSync(fullPath, 'utf-8');
+            
+            // Auto-detect type
+            let docType = 'deliverable';
+            if (dir === 'research') docType = 'research';
+            else if (dir === 'reports') docType = 'protocol';
+            else if (dir === 'workspace') docType = 'draft';
+            
+            // Auto-generate title
+            const title = file.replace('.md', '')
+              .split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            
+            await supabase.from('documents').insert({
+              title,
+              file_path: filePath,
+              agent_id: agent.id,
+              author_id: agent.id,
+              type: docType,
+              file_size: stats.size,
+              mime_type: 'text/markdown',
+              content: content.substring(0, 500) + (content.length > 500 ? '...' : ''),
+            });
+          }
+        }
+      }
+    }
+  }
+  
+  // Print results
+  const newDocs = results.filter(r => r.status === 'new');
+  const existingDocs = results.filter(r => r.status === 'existing');
+  
+  console.log('\n📂 WORKSPACE SCAN\n');
+  console.log(`Total files: ${results.length}`);
+  console.log(`New (unregistered): ${newDocs.length}`);
+  console.log(`Already registered: ${existingDocs.length}`);
+  
+  if (newDocs.length > 0) {
+    console.log('\n📄 New documents:');
+    for (const doc of newDocs) {
+      const status = autoRegister ? '✅ Registered' : '⚠️  Unregistered';
+      console.log(`  ${status}: ${doc.agent}/${doc.file}`);
+    }
+    
+    if (!autoRegister) {
+      console.log('\nRun with --register to auto-register new documents:');
+      console.log('  mc doc scan --register');
+    }
+  } else {
+    console.log('\n✅ All workspace documents are registered!');
+  }
+}
+
 // === OTHER COMMANDS ===
 
 async function sendHeartbeat() {
@@ -659,35 +959,109 @@ async function sendHeartbeat() {
 
 async function pingAgent() {
   const targetName = getArg('target') || args[1];
-  const message = getArg('message') || 'You have been pinged. Check your tasks and mentions.';
+  const taskId = getArg('task');
+  const customMessage = getArg('message');
   const fromAgent = getArg('agent');
+  const timeout = parseInt(getArg('timeout') || '180000'); // 3 min default
   
   if (!targetName) {
-    console.error('Usage: mc ping <agent> [--message <text>] [--agent <from>]');
-    console.error('       mc ping --target <agent> --message "Check this out"');
+    console.error('Usage: mc ping <agent> [--task <id>] [--message <text>]');
+    console.error('       mc ping jarvis --task abc123');
+    console.error('       mc ping vision --message "Check your mentions"');
     process.exit(1);
   }
   
   const target = await getAgentByName(targetName);
+  const agentLower = target.name.toLowerCase();
   
-  // Use exec to trigger via openclaw
-  const { exec } = await import('child_process');
-  const { promisify } = await import('util');
-  const execAsync = promisify(exec);
+  // Build the message based on whether task ID is provided
+  let message: string;
+  if (taskId) {
+    // Task-specific ping - agent will read the task context
+    message = `📢 **Mission Control Notification**
+
+**Task ID: ${taskId}**
+
+${customMessage || 'You have activity on this task.'}
+
+**FIRST: Read the task context:**
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+**THEN: Decide your response:**
+- If someone asked you a question → Answer it
+- If you need clarification → Ask! (e.g., "@Jarvis what format do you want?")
+- If task needs expertise you lack → Ask a teammate (run \`mc agents --verbose\` to find the right one)
+- If you can handle it → Do the work
+
+**Respond via MC:**
+\`\`\`
+mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
+\`\`\`
+
+**Collaboration tip:** Don't work in isolation! If unsure, ask. If complex, get input first.`;
+  } else {
+    // General ping
+    message = customMessage || 'You have been pinged. Check your tasks and mentions.';
+  }
+  
+  // Use spawn for better argument handling
+  const { spawn } = await import('child_process');
   
   console.log(`🔔 Pinging ${target.name}...`);
   
-  try {
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${target.name.toLowerCase()} --message "${message.replace(/"/g, '\\"')}" --local`;
-    await execAsync(cmd, { timeout: 10000, shell: '/bin/bash' });
-    console.log(`✅ ${target.name} has been pinged!`);
-    if (fromAgent) {
-      console.log(`   From: ${fromAgent}`);
+  const proc = spawn('openclaw', ['agent', '--agent', agentLower, '--message', message], {
+    timeout,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  
+  let stdout = '';
+  let stderr = '';
+  proc.stdout?.on('data', (data) => { stdout += data.toString(); });
+  proc.stderr?.on('data', (data) => { stderr += data.toString(); });
+  
+  proc.on('close', async (code) => {
+    if (code === 0) {
+      console.log(`✅ ${target.name} pinged successfully!`);
+      if (taskId) console.log(`   Task: ${taskId}`);
+      if (fromAgent) console.log(`   From: ${fromAgent}`);
+    } else {
+      // Check for token limit error
+      if (stderr.includes('token limit') || stderr.includes('exceeded model token limit')) {
+        console.error(`❌ Token limit exceeded for ${target.name}`);
+        console.log(`   🧹 Auto-clearing session and retrying...`);
+        
+        // Clear the agent's session
+        const fs = await import('fs');
+        const path = await import('path');
+        const sessionFile = path.join(
+          process.env.HOME || '~',
+          '.openclaw',
+          'agents',
+          agentLower,
+          'sessions',
+          'sessions.json'
+        );
+        
+        try {
+          fs.writeFileSync(sessionFile, '{}');
+          console.log(`   ✅ Session cleared for ${target.name}`);
+          console.log(`   💡 Run the ping command again to retry`);
+        } catch (e) {
+          console.error(`   ❌ Failed to clear session: ${(e as Error).message}`);
+        }
+      } else {
+        console.error(`❌ Ping failed (code ${code})`);
+        if (stderr) console.error(`   ${stderr.slice(0, 200)}`);
+      }
     }
-    console.log(`   Message: ${message}`);
-  } catch (err) {
-    console.error(`❌ Failed to ping ${target.name}: ${(err as Error).message}`);
-  }
+  });
+  
+  proc.on('error', (err) => {
+    console.error(`❌ Failed to ping ${target.name}: ${err.message}`);
+  });
 }
 
 async function showStatus() {
@@ -892,7 +1266,12 @@ function showHelp() {
 Mission Control CLI (mc)
 
 TASK COMMANDS:
-  mc tasks [--mine] [--agent <name>]      List tasks
+  mc tasks [options]                      List tasks with filters:
+    --mine --agent <name>                   Tasks assigned to you
+    --status <status>                       Filter by status (inbox, in_progress, blocked, etc)
+    --active                                Only active tasks (exclude done/archived)
+    --blocked                               Only blocked tasks
+    --limit <n>                             Number of results (default: 20)
   mc task <id> [--status <status>]        Get or update a task
   mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>] [--parent <id>]
                                           Create a new task (or subtask with --parent)
@@ -906,9 +1285,13 @@ MESSAGE COMMANDS:
 
 DOCUMENT COMMANDS:
   mc docs [--type <type>] [--task <id>]   List documents
-  mc doc <id>                             View a document
+  mc doc <id>                             View a document (reads from workspace file if available)
   mc doc create --title <t> --content <c> [--type <type>] [--task <id>] [--agent <name>] [--tags <tags>]
-                                          Create a document
+                                          Create a document (stores in database)
+  mc doc register --file <path> --agent <name> [--title <t>] [--task <id>] [--type <type>]
+                                          Register a workspace file as a document
+  mc doc scan [--agent <name>] [--register]
+                                          Scan workspaces for unregistered documents
   mc doc update <id> [--title <t>] [--content <c>] [--type <type>]
                                           Update a document
 
@@ -923,7 +1306,7 @@ OTHER COMMANDS:
   mc help                                 Show this help
 
 TASK STATUSES:
-  inbox, assigned, in_progress, review, done, blocked
+  inbox, planning, assigned, in_progress, blocked, testing, review, done
 
 DOCUMENT TYPES:
   deliverable, research, protocol, draft, reference, template
@@ -932,7 +1315,10 @@ TASK PRIORITIES:
   low, medium, high, critical
 
 EXAMPLES:
-  mc tasks --mine --agent friday
+  mc tasks --active                       # All non-done tasks
+  mc tasks --status blocked               # Only blocked tasks
+  mc tasks --status in_progress --limit 5 # In-progress tasks, max 5
+  mc tasks --mine --agent friday          # Tasks assigned to Friday
   mc task create --title "Fix login bug" --priority high --assignee friday --agent jarvis
   mc task create --title "Research AI trends" --desc "Find latest papers" --assignee vision,shuri --tags research,ai
   mc task abc-123 --status in_progress
@@ -978,6 +1364,10 @@ async function main() {
           await createDoc();
         } else if (args[1] === 'update') {
           await updateDoc();
+        } else if (args[1] === 'register') {
+          await registerDoc();
+        } else if (args[1] === 'scan') {
+          await scanDocs();
         } else {
           await getDoc();
         }

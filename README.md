@@ -143,6 +143,63 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-key
 
 All agents have the `mission-control` skill for collaboration.
 
+### Task Workflow: Planning → Testing → Review
+
+Mission Control supports a sophisticated 9-stage workflow:
+
+```
+inbox → planning → assigned → in_progress → testing → review → done → archived
+                                   ↓            │
+                                blocked         │ (rework if fails)
+                                   ↓            ↓
+                              in_progress ← assigned (max 3 attempts)
+```
+
+**Planning Phase** (optional):
+- Check "Start with Planning" when creating a task
+- Jarvis asks 3-5 clarifying questions to define scope
+- Results in a locked Planning Spec with success criteria
+- Automatically assigns to recommended agent
+
+**Testing Phase**:
+- Workers set status to `testing` (not `review`) when done
+- A tester agent is auto-assigned based on task type:
+  - **Fury**: Security review
+  - **Vision**: Data accuracy
+  - **Shuri**: Code quality
+  - **Wong**: Documentation
+- Tester verifies work and either passes → `review` or fails → `assigned` (rework)
+
+**Rework Loop**:
+- Failed tests trigger rework with feedback
+- Max 3 attempts before escalation to human
+- Task card shows test attempt counter
+
+**Skip Testing** (optional):
+- Check "Skip Testing" for simple/urgent tasks
+- Workers set status directly to `review`
+
+### Agent Behavior & Instructions
+
+Agents receive instructions through several mechanisms:
+
+| File | Purpose | When Loaded |
+|------|---------|-------------|
+| `SOUL.md` | Agent personality, role, expertise | On every invocation |
+| `TOOLS.md` | CLI commands, shell quoting rules | On every invocation |
+| `HEARTBEAT.md` | Wake-up protocol, workflow guidelines | On scheduled heartbeat |
+| **Trigger Message** | Task-specific instructions | When assigned a task |
+
+**Key Design Insight**: Agents follow instructions more reliably when they're included in the **trigger message** (the prompt sent when a task is assigned) rather than relying solely on bootstrap files.
+
+The trigger message in `scripts/agent-daemon.ts` includes:
+- Step-by-step workflow (read → work → post → review)
+- **Collaboration guidelines** (build on others, ask questions, @mention)
+- Document registration reminders
+- Comment templates with sections for teamwork
+
+If agents aren't following certain behaviors, **add explicit instructions to the trigger message** - this is more effective than updating SOUL.md or HEARTBEAT.md alone.
+
 ### Agent CLI Commands
 
 ```bash

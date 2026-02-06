@@ -23,7 +23,9 @@ import {
   ChevronUp,
   Search,
   Filter,
-  X
+  X,
+  MessageCircle,
+  FlaskConical
 } from "lucide-react";
 
 // Pagination configuration
@@ -39,20 +41,24 @@ import { Archive } from "lucide-react";
 // Column display configuration with Lucide icons
 const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
   inbox: { label: "Inbox", icon: <Inbox className="w-4 h-4" />, color: "gray" },
+  planning: { label: "Planning", icon: <MessageCircle className="w-4 h-4" />, color: "cyan" },
   assigned: { label: "Assigned", icon: <UserCheck className="w-4 h-4" />, color: "orange" },
   in_progress: { label: "In Progress", icon: <Zap className="w-4 h-4" />, color: "blue" },
+  blocked: { label: "Blocked", icon: <AlertCircle className="w-4 h-4" />, color: "red" },
+  testing: { label: "Testing", icon: <FlaskConical className="w-4 h-4" />, color: "yellow" },
   review: { label: "Review", icon: <Eye className="w-4 h-4" />, color: "purple" },
   done: { label: "Done", icon: <CheckCircle2 className="w-4 h-4" />, color: "green" },
-  blocked: { label: "Blocked", icon: <AlertCircle className="w-4 h-4" />, color: "red" },
   archived: { label: "Archived", icon: <Archive className="w-4 h-4" />, color: "slate" },
 };
 
 // Visible statuses in order (archived is separate, collapsed by default)
 const VISIBLE_STATUSES = [
   "inbox",
+  "planning",
   "assigned",
   "in_progress",
   "blocked",
+  "testing",
   "review",
   "done",
 ] as const;
@@ -148,11 +154,13 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
 
     return {
       inbox: kanban.inbox.filter(filterTask),
+      planning: kanban.planning?.filter(filterTask) || [],
       assigned: kanban.assigned.filter(filterTask),
       in_progress: kanban.in_progress.filter(filterTask),
+      blocked: kanban.blocked.filter(filterTask),
+      testing: kanban.testing?.filter(filterTask) || [],
       review: kanban.review.filter(filterTask),
       done: kanban.done.filter(filterTask),
-      blocked: kanban.blocked.filter(filterTask),
       archived: kanban.archived?.filter(filterTask) || [],
     };
   }, [kanban, searchQuery, priorityFilter, assigneeFilter]);
@@ -791,6 +799,11 @@ const EMPTY_STATE_CONFIG: Record<
     title: "Inbox Empty",
     hint: "Create a new task to get started",
   },
+  planning: {
+    icon: <MessageCircle className="w-6 h-6" />,
+    title: "No Planning Tasks",
+    hint: "Tasks being scoped via Q&A appear here",
+  },
   assigned: {
     icon: <UserCheck className="w-6 h-6" />,
     title: "No Assignments",
@@ -801,20 +814,25 @@ const EMPTY_STATE_CONFIG: Record<
     title: "Ready to Start",
     hint: "Move assigned tasks here when work begins",
   },
+  blocked: {
+    icon: <AlertCircle className="w-6 h-6" />,
+    title: "No Blocked Tasks",
+    hint: "Tasks with blockers will appear here",
+  },
+  testing: {
+    icon: <FlaskConical className="w-6 h-6" />,
+    title: "No Testing Tasks",
+    hint: "Completed work awaiting verification appears here",
+  },
   review: {
     icon: <Eye className="w-6 h-6" />,
     title: "Review Queue Empty",
-    hint: "Completed work will appear here",
+    hint: "Tested work awaiting human review appears here",
   },
   done: {
     icon: <CheckCircle2 className="w-6 h-6" />,
     title: "No Completed Tasks",
     hint: "Finished tasks will be archived here",
-  },
-  blocked: {
-    icon: <AlertCircle className="w-6 h-6" />,
-    title: "No Blocked Tasks",
-    hint: "Tasks with blockers will appear here",
   },
 };
 
