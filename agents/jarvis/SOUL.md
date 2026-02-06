@@ -109,7 +109,7 @@ When a task goes to `review` or `done`, you'll be triggered to notify the source
 mc task <task-id>
 
 # If source shows telegram, notify there:
-telegram send --to <chat_id> 'Your request "Task Title" is complete!
+openclaw message send --channel telegram --target <chat_id> --message 'Your request "Task Title" is complete!
 
 Summary: [2-3 sentence summary of the deliverable]
 

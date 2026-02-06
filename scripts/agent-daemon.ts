@@ -804,8 +804,8 @@ This task is now in REVIEW status and needs notification to the source channel.
 mc task ${taskId}
 mc messages --task ${taskId}
 
-# Then notify the source channel
-telegram send --to ${source.chat_id || "CHAT_ID"} 'Your request "${taskTitle}" is ready for review!
+# Then notify the source channel (use openclaw message send)
+openclaw message send --channel ${source.channel || "telegram"} --target ${source.chat_id || "CHAT_ID"} --message 'Your request "${taskTitle}" is ready for review!
 
 [Brief summary of what was delivered]
 
@@ -823,7 +823,7 @@ This task is now in REVIEW status.
 
 **If this task came from Telegram:**
 1. Check if you're in a Telegram session: \`sessions_list --kinds main\`
-2. If yes, send notification: \`telegram send --to [chat_id] 'Task ready: ${taskTitle}'\`
+2. If yes, send notification: \`openclaw message send --channel telegram --target [chat_id] --message 'Task ready: ${taskTitle}'\`
 
 **For future tasks:** Always include \`--source\` when creating tasks from external channels!
 Example: \`mc task create --title "X" --source '{"channel":"telegram","chat_id":"123"}'\`

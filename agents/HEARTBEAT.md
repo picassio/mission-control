@@ -241,12 +241,12 @@ mc message --task <task-id> --content '✅ Analysis complete! @Creator ready for
 
 # ALSO send summary to the SOURCE CHANNEL so the requester gets notified:
 # For Telegram:
-telegram send 'Your request "Task Title" is ready for review! Summary: [2-3 sentences]. Full details in Mission Control.'
+openclaw message send --channel telegram --target <chat_id> --message 'Your request "Task Title" is ready for review! Summary: [2-3 sentences]. Full details in Mission Control.'
 
 # For Slack:
-slack post --channel <channel_id> --text 'Your request is ready...'
+openclaw message send --channel slack --target <channel_id> --message 'Your request is ready...'
 
-# For other channels, use the appropriate command
+# For other channels, use openclaw message send with appropriate channel
 ```
 
 **Why both?** Mission Control is the system of record, but the person who asked via their channel is waiting for a response there. Don't make them check Mission Control manually.
