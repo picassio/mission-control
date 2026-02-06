@@ -120,9 +120,14 @@ async function getAgentDeliveryContext(
 
     const ctx = mainSession.deliveryContext;
     if (ctx.channel && ctx.to) {
+      // Strip channel prefix from chat_id if present (e.g., "telegram:433638384" -> "433638384")
+      let chatId = ctx.to;
+      if (chatId.startsWith(`${ctx.channel}:`)) {
+        chatId = chatId.substring(ctx.channel.length + 1);
+      }
       return {
         channel: ctx.channel,
-        chat_id: ctx.to,
+        chat_id: chatId,
       };
     }
 
