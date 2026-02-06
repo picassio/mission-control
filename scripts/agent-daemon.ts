@@ -466,8 +466,10 @@ mc task ${taskId} --status review --agent ${agentId}
 CRITICAL REMINDERS
 ═══════════════════════════════════════════════════════════
 - **ALWAYS @mention ${creatorMention}** when submitting for review
+- **Acknowledge ALL contributors** who gave input (don't skip anyone!)
+- If someone offers to review your work, **accept their help**
 - Do NOT @mention yourself (you are ${agentId})
-- Use single quotes: \`'Price is $100'\`
+- Use heredoc for messages: \`mc message --task <id> --agent ${agentId} --stdin << 'EOF'\`
 - Register documents: \`mc doc register --task ${taskId}\`
 
 START NOW by reading the task and messages.`;

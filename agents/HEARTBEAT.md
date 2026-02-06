@@ -428,6 +428,19 @@ mc agents --verbose    # See each agent's role, specialties, and status
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
 
+### ⚠️ CRITICAL: Acknowledge ALL Contributors
+
+When teammates respond to your request for input:
+
+1. **Thank ALL of them by name** - Don't skip anyone who contributed
+2. **Reference their specific suggestions** - "As @Quill suggested, I'll use tables for comparison"
+3. **If someone offers more help, respond** - "Yes @Quill, please review the draft!"
+
+**BAD:** Asked @Quill and @Friday for input, only thanked @Friday
+**GOOD:** "Thanks @Quill for the structure tips and @Friday for the data sources!"
+
+**If someone offers to review your work - accept it!** More eyes = better quality.
+
 ### ⚠️ CRITICAL: Shell Quoting Rules
 
 **RECOMMENDED: Use heredoc or stdin for messages with special characters:**
