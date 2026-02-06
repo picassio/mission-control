@@ -78,7 +78,8 @@ let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 // The Jarvis main session is shared with Telegram, so daemon triggers compete
 // with user messages. Disabling heartbeat prioritizes Telegram responsiveness.
 // Set to 0 to disable, or a positive value (ms) to enable
-const JARVIS_HEARTBEAT_INTERVAL = 0; // Disabled
+// Jarvis heartbeat interval - check every 15 minutes for stuck/blocked tasks
+const JARVIS_HEARTBEAT_INTERVAL = 15 * 60 * 1000; // 15 minutes
 
 async function loadAgents() {
   const { data, error } = await supabase
@@ -1552,16 +1553,48 @@ async function jarvisHeartbeat() {
       return;
     }
 
-    // Use mc ping for simple heartbeat
+    // Build a detailed scrum master prompt for Jarvis
+    const scrumMasterPrompt = `🎯 SCRUM MASTER HEARTBEAT
+
+You are the team lead. Time for your regular check-in!
+
+**YOUR DUTIES:**
+
+1. **Check ALL active tasks:**
+   \`mc tasks --active\`
+
+2. **For each BLOCKED task:**
+   - Read the messages: \`mc messages --task <id>\`
+   - Identify what's blocking it
+   - @mention the right person to help unblock
+   - Or provide clarification yourself
+
+3. **For each IN_PROGRESS task with no recent activity:**
+   - Check if the assignee needs help
+   - Ping them: \`mc ping <agent> --task <id> --message "Status update?"\`
+
+4. **For ASSIGNED tasks sitting too long:**
+   - Remind the assignee to start working
+   - Or reassign if they're overloaded
+
+5. **Look for collaboration opportunities:**
+   - Can Vision's data help Quill's writing?
+   - Does Fury need to review Shuri's code?
+   - Should Friday research something for an ongoing task?
+
+**LEADERSHIP ACTIONS:**
+- Unblock stuck agents with guidance
+- Connect teammates who should collaborate  
+- Escalate if something needs human attention
+- Keep the team moving forward!
+
+Do NOT just report status - TAKE ACTION to help the team.`;
+
+    // Use mc ping for heartbeat with detailed instructions
     const proc = spawn(
       "mc",
-      [
-        "ping",
-        "jarvis",
-        "--message",
-        "HEARTBEAT: Check on the team! Run `mc tasks --active` and help anyone stuck.",
-      ],
-      { timeout: 180000 },
+      ["ping", "jarvis", "--message", scrumMasterPrompt],
+      { timeout: 300000 }, // 5 min timeout for thorough review
     );
 
     proc.on("error", (err: Error) => {
@@ -1590,6 +1623,11 @@ function startJarvisHeartbeat() {
     );
     return;
   }
+
+  const intervalMins = Math.round(JARVIS_HEARTBEAT_INTERVAL / 60000);
+  console.log(
+    `💓 Jarvis scrum master heartbeat enabled (every ${intervalMins} min)`,
+  );
 
   // Run after initial delay
   setTimeout(() => {
