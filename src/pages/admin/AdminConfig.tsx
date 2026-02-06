@@ -18,6 +18,9 @@ import {
   Bell,
   Archive,
   Check,
+  Trash2,
+  Bot,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AdminLayout } from "./AdminLayout";
@@ -36,6 +39,7 @@ export function AdminConfig() {
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [clearingSession, setClearingSession] = useState(false);
   const toast = useToast();
 
   // Form state
@@ -135,6 +139,43 @@ export function AdminConfig() {
   const handleChange = () => {
     setHasChanges(true);
     setSaveSuccess(false);
+  };
+
+  const handleClearSessions = async () => {
+    if (
+      !confirm(
+        "Clear all agent sessions? This will reset their conversation context and may help fix agents responding to wrong tasks.",
+      )
+    ) {
+      return;
+    }
+
+    setClearingSession(true);
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_AGENT_API_URL || "http://localhost:3002"}/api/agents/clear-sessions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
+          },
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to clear sessions");
+      }
+
+      toast.success(result.message || "Sessions cleared successfully");
+    } catch (error) {
+      console.error("Failed to clear sessions:", error);
+      toast.error(`Failed to clear sessions: ${(error as Error).message}`);
+    } finally {
+      setClearingSession(false);
+    }
   };
 
   return (
@@ -257,6 +298,59 @@ export function AdminConfig() {
                     handleChange();
                   }}
                 />
+              </div>
+            </div>
+
+            {/* Agent Maintenance */}
+            <div className="bg-base-900 rounded-xl border border-base-800 p-6">
+              <div className="flex items-center gap-2 mb-6">
+                <Bot className="w-5 h-5 text-accent-500" />
+                <h2 className="text-lg font-semibold text-base-100">
+                  Agent Maintenance
+                </h2>
+              </div>
+
+              <div className="space-y-4">
+                <div className="p-4 bg-base-800/50 rounded-lg border border-base-700">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Trash2 className="w-4 h-4 text-amber-500" />
+                        <p className="text-sm font-medium text-base-200">
+                          Clear Agent Sessions
+                        </p>
+                      </div>
+                      <p className="text-xs text-base-500">
+                        Reset all agent conversation contexts. Use this if
+                        agents are responding to wrong tasks or seem confused
+                        about their current work.
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-2 text-xs text-amber-500/80">
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>
+                          Agents will lose memory of previous conversations
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleClearSessions}
+                      disabled={clearingSession}
+                      className="flex items-center gap-2 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-lg text-sm transition-colors disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {clearingSession ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          Clearing...
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 className="w-4 h-4" />
+                          Clear Sessions
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 

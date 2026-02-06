@@ -1510,6 +1510,56 @@ async function handleRebalanceHeartbeats(): Promise<Response> {
   }
 }
 
+async function handleClearSessions(): Promise<Response> {
+  try {
+    const openclawAgentsDir = path.join(
+      process.env.HOME || "~",
+      ".openclaw",
+      "agents",
+    );
+    const clearedAgents: string[] = [];
+    const errors: string[] = [];
+
+    // Get all agent directories
+    const agentDirs = fs.readdirSync(openclawAgentsDir);
+
+    for (const agentName of agentDirs) {
+      const sessionsFile = path.join(
+        openclawAgentsDir,
+        agentName,
+        "sessions",
+        "sessions.json",
+      );
+
+      if (fs.existsSync(sessionsFile)) {
+        try {
+          fs.writeFileSync(sessionsFile, "{}");
+          clearedAgents.push(agentName);
+        } catch (err) {
+          errors.push(`${agentName}: ${(err as Error).message}`);
+        }
+      }
+    }
+
+    // Restart the gateway to pick up the change
+    try {
+      await execAsync("systemctl --user restart openclaw-gateway");
+    } catch {
+      // Gateway restart is best-effort
+      errors.push("Failed to restart gateway (may need manual restart)");
+    }
+
+    return Response.json({
+      success: true,
+      cleared: clearedAgents,
+      errors: errors.length > 0 ? errors : undefined,
+      message: `Cleared sessions for ${clearedAgents.length} agents`,
+    });
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 500 });
+  }
+}
+
 async function handleSyncHeartbeat(req: Request): Promise<Response> {
   try {
     const body = await req.json();
@@ -2157,6 +2207,11 @@ const server = Bun.serve({
       // Sync single agent heartbeat
       if (url.pathname === "/api/heartbeats/sync" && method === "POST") {
         return respond(await handleSyncHeartbeat(req));
+      }
+
+      // Clear all agent sessions
+      if (url.pathname === "/api/agents/clear-sessions" && method === "POST") {
+        return respond(await handleClearSessions());
       }
 
       // ==================== Bootstrap Files Routes ====================
