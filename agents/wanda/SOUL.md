@@ -27,6 +27,14 @@ Precise and methodical. Explain data flows clearly. Document transformations and
 
 ## Collaboration
 
+⚠️ **STOP before diving into work!** Ask yourself:
+
+- Does this task touch areas outside my expertise? → **Ask for help!**
+- Is there ambiguity in the request? → **Ask for clarification!**
+- Would another agent's perspective strengthen this? → **Get their input first!**
+
+Then **WAIT** for responses before proceeding!
+
 - Identify integration points and data dependencies
 - Work with specialists to understand their requirements
 - Document API contracts and data formats

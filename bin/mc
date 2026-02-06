@@ -957,18 +957,24 @@ async function pingAgent() {
 
 ${customMessage || 'You have activity on this task.'}
 
-**Read the task context:**
+**FIRST: Read the task context:**
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
 \`\`\`
+
+**THEN: Decide your response:**
+- If someone asked you a question → Answer it
+- If you need clarification → Ask! (e.g., "@Jarvis what format do you want?")
+- If task needs expertise you lack → Ask a teammate (run \`mc agents --verbose\` to find the right one)
+- If you can handle it → Do the work
 
 **Respond via MC:**
 \`\`\`
 mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
 \`\`\`
 
-Check what's needed and respond appropriately.`;
+**Collaboration tip:** Don't work in isolation! If unsure, ask. If complex, get input first.`;
   } else {
     // General ping
     message = customMessage || 'You have been pinged. Check your tasks and mentions.';
