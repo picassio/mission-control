@@ -761,7 +761,8 @@ mc messages --task ${taskId}
 \`\`\``;
   }
 
-  const sessionId = `review-notify-${taskId.substring(0, 8)}-${Date.now()}`;
+  // Use persistent session per task so Jarvis has context
+  const sessionId = `task-${taskId}-jarvis`;
   const notifyProcess = spawn(
     "openclaw",
     [
@@ -849,7 +850,8 @@ You'll be triggered again when they respond. Read the new messages and continue.
 
 Collaborate, don't compete. Handoff before starting.`;
 
-  const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
+  // Use persistent session per task/agent so they have context
+  const sessionId = `task-${taskId}-${agentNameLower}`;
   const args = [
     "agent",
     "--agent",
@@ -1465,6 +1467,7 @@ mc ping <agent> --message 'Checking in on task X'
 Review active tasks and help anyone who seems stuck!`;
 
     // Trigger Jarvis
+    // Use persistent heartbeat session so Jarvis has context across heartbeats
     const jarvisProcess = spawn(
       "openclaw",
       [
@@ -1472,7 +1475,7 @@ Review active tasks and help anyone who seems stuck!`;
         "--agent",
         "jarvis",
         "--session-id",
-        `heartbeat-${Date.now()}`,
+        "jarvis-heartbeat",
         "--message",
         message,
       ],
