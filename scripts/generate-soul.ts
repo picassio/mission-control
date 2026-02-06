@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 /**
  * Generate SOUL.md for an agent based on their database skills
- * 
+ *
  * This is called when skills are updated in the UI to regenerate
  * the agent's SOUL.md with their current skill set.
- * 
+ *
  * Usage:
  *   bun run scripts/generate-soul.ts <agent-name>
  *   bun run scripts/generate-soul.ts fury
@@ -28,67 +28,92 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // Skill descriptions for documentation
 const SKILL_INFO: Record<string, { emoji: string; description: string }> = {
-  "mission-control": { emoji: "🎯", description: "Task management and agent collaboration" },
-  "github": { emoji: "🐙", description: "Code review, PRs, and repository management" },
-  "session-logs": { emoji: "📜", description: "Search and analyze conversation logs" },
-  "coding-agent": { emoji: "🧩", description: "Complex development and coding tasks" },
-  "tmux": { emoji: "🧵", description: "Terminal session management" },
-  "weather": { emoji: "🌤️", description: "Weather information" },
-  "gemini": { emoji: "♊️", description: "Google Gemini AI integration" },
+  "mission-control": {
+    emoji: "🎯",
+    description: "Task management and agent collaboration",
+  },
+  github: {
+    emoji: "🐙",
+    description: "Code review, PRs, and repository management",
+  },
+  "session-logs": {
+    emoji: "📜",
+    description: "Search and analyze conversation logs",
+  },
+  "coding-agent": {
+    emoji: "🧩",
+    description: "Complex development and coding tasks",
+  },
+  tmux: { emoji: "🧵", description: "Terminal session management" },
+  weather: { emoji: "🌤️", description: "Weather information" },
+  gemini: { emoji: "♊️", description: "Google Gemini AI integration" },
   "web-search": { emoji: "🔍", description: "Web search capabilities" },
 };
 
 // Agent role templates
-const AGENT_ROLES: Record<string, { title: string; focus: string; style: string }> = {
+const AGENT_ROLES: Record<
+  string,
+  { title: string; focus: string; style: string }
+> = {
   jarvis: {
     title: "Squad Lead",
     focus: "coordination and delegation",
-    style: "Professional coordinator. Delegates work to specialists, tracks progress, compiles results.",
+    style:
+      "Professional coordinator. Delegates work to specialists, tracks progress, compiles results.",
   },
   fury: {
-    title: "Security Chief", 
+    title: "Security Chief",
     focus: "security, authentication, and vulnerability assessment",
-    style: "Direct and thorough. Always includes risk severity, specific vulnerabilities, and remediation steps.",
+    style:
+      "Direct and thorough. Always includes risk severity, specific vulnerabilities, and remediation steps.",
   },
   shuri: {
     title: "Tech Lead",
     focus: "architecture, performance, and technical excellence",
-    style: "Technical but accessible. Provides analysis methodology, findings with evidence, and prioritized recommendations.",
+    style:
+      "Technical but accessible. Provides analysis methodology, findings with evidence, and prioritized recommendations.",
   },
   vision: {
     title: "Data Analyst",
     focus: "data analysis, metrics, and research",
-    style: "Analytical and data-driven. Presents findings with charts, statistics, and actionable insights.",
+    style:
+      "Analytical and data-driven. Presents findings with charts, statistics, and actionable insights.",
   },
   friday: {
     title: "General Assistant",
     focus: "quick tasks and general research",
-    style: "Helpful and efficient. Gets things done quickly without overcomplicating.",
+    style:
+      "Helpful and efficient. Gets things done quickly without overcomplicating.",
   },
   wong: {
     title: "Knowledge Keeper",
     focus: "documentation and knowledge management",
-    style: "Organized and thorough. Maintains clear documentation and ensures knowledge is accessible.",
+    style:
+      "Organized and thorough. Maintains clear documentation and ensures knowledge is accessible.",
   },
   wanda: {
     title: "Reality Shaper",
     focus: "integrations, migrations, and complex transformations",
-    style: "Creative problem solver. Handles complex changes that span multiple systems.",
+    style:
+      "Creative problem solver. Handles complex changes that span multiple systems.",
   },
   quill: {
     title: "Communications Lead",
     focus: "documentation, writing, and communication",
-    style: "Clear and engaging writer. Creates compelling content and clear documentation.",
+    style:
+      "Clear and engaging writer. Creates compelling content and clear documentation.",
   },
   loki: {
     title: "Creative Director",
     focus: "design, UX, and creative solutions",
-    style: "Creative and innovative. Thinks outside the box and proposes novel solutions.",
+    style:
+      "Creative and innovative. Thinks outside the box and proposes novel solutions.",
   },
   pepper: {
     title: "Operations Manager",
     focus: "scheduling, operations, and coordination",
-    style: "Organized and efficient. Keeps things running smoothly and on schedule.",
+    style:
+      "Organized and efficient. Keeps things running smoothly and on schedule.",
   },
 };
 
@@ -101,7 +126,7 @@ interface Agent {
 
 async function generateSoul(agentName: string): Promise<void> {
   const nameLower = agentName.toLowerCase();
-  
+
   // Fetch agent from database
   const { data: agent, error } = await supabase
     .from("agents")
@@ -122,10 +147,12 @@ async function generateSoul(agentName: string): Promise<void> {
   };
 
   // Generate skill list
-  const skillLines = skills.map(s => {
-    const info = SKILL_INFO[s] || { emoji: "📦", description: s };
-    return `- **${s}** ${info.emoji} - ${info.description}`;
-  }).join("\n");
+  const skillLines = skills
+    .map((s) => {
+      const info = SKILL_INFO[s] || { emoji: "📦", description: s };
+      return `- **${s}** ${info.emoji} - ${info.description}`;
+    })
+    .join("\n");
 
   // Generate SOUL.md content
   const soulContent = `# ${agent.name} - ${role.title}
@@ -161,10 +188,28 @@ mc task <task-id> --status review --agent ${nameLower}
 ${role.style}
 
 ## Collaboration
-- Use @mentions to involve other agents: \`@fury for security\`, \`@shuri for code\`
+
+⚠️ **STOP before diving into work!** Ask yourself:
+- Does this task touch areas outside my expertise? → **Ask for help!**
+- Is there ambiguity in the request? → **Ask for clarification!**
+- Would another agent's perspective strengthen this? → **Get their input first!**
+
+**For complex/multi-domain tasks, you MUST:**
+\`\`\`bash
+# 1. Check your team
+mc agents --verbose
+
+# 2. Ask a relevant teammate for input
+mc message --task <id> --content '@[Agent] - [Specific question about their domain]' --agent ${nameLower}
+
+# 3. Set blocked and WAIT for their response
+mc task <id> --status blocked --agent ${nameLower}
+\`\`\`
+
+**General collaboration:**
+- Use @mentions: \`@fury for security\`, \`@shuri for code\`, \`@vision for data\`
 - Report blockers to @Jarvis
-- Post updates on task messages for visibility
-- **Always register deliverables with** \`mc doc register --task <id>\` **so they appear in the task!**
+- **Always register deliverables with** \`mc doc register --task <id>\`
 
 ## Skill Boundaries
 You have ${skills.length} skill(s): ${skills.join(", ")}
@@ -184,7 +229,9 @@ If asked to do something outside your skills:
   }
 
   fs.writeFileSync(soulPath, soulContent);
-  console.log(`✅ Generated SOUL.md for ${agent.name} (${skills.length} skills)`);
+  console.log(
+    `✅ Generated SOUL.md for ${agent.name} (${skills.length} skills)`,
+  );
 }
 
 async function generateAll(): Promise<void> {
