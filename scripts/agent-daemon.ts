@@ -976,6 +976,11 @@ Collaborate, don't compete. Handoff before starting.`;
     stdio: ["ignore", "pipe", "pipe"],
   });
 
+  let stderrData = "";
+  proc.stderr?.on("data", (data) => {
+    stderrData += data.toString();
+  });
+
   proc.on("error", (err) => {
     console.error(`   ❌ Failed to spawn openclaw for ${agentName}:`, err);
     runningAgents.delete(agentNameLower);
@@ -985,10 +990,15 @@ Collaborate, don't compete. Handoff before starting.`;
   proc.on("close", (code) => {
     runningAgents.delete(agentNameLower);
     releaseSession(sessionId);
-    if (code !== 0) {
+    if (code === 0) {
+      console.log(`   ✅ ${agentName} subscriber trigger completed`);
+    } else {
       console.error(
         `   ❌ ${agentName} subscriber trigger failed (code ${code})`,
       );
+      if (stderrData) {
+        console.error(`      stderr: ${stderrData.slice(0, 200)}`);
+      }
     }
   });
 
