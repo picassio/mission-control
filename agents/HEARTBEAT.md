@@ -392,10 +392,20 @@ Each agent session is a single turn. You **cannot wait** for responses in the sa
 
 ### Agent Specialties (who to @mention):
 
+**ALWAYS check before delegating or asking for help:**
+
 ```bash
-mc agents              # Quick overview with skills
-mc agents --verbose    # Detailed view
+mc agents --verbose    # See each agent's role, specialties, and status
 ```
+
+**Don't assume!** Check the output to find the RIGHT agent for the job:
+
+- Research/analysis tasks → Check who has "research" or "data" specialty
+- Security tasks → Check who has "security" specialty
+- Documentation → Check who has "knowledge" or "docs" specialty
+- etc.
+
+**Common mistake:** Defaulting to the same agent every time. Use `mc agents --verbose` to pick the best fit!
 
 ### Comment Etiquette:
 
