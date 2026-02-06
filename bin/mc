@@ -429,7 +429,7 @@ async function sendMessage() {
 
 async function listMessages() {
   const taskId = getArg('task');
-  const limit = parseInt(getArg('limit') || '10', 10);
+  const limit = parseInt(getArg('limit') || '50', 10);
   
   if (!taskId) {
     console.error('Usage: mc messages --task <task-id> [--limit <n>]');
