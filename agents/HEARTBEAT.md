@@ -418,22 +418,32 @@ mc agents --verbose    # See each agent's role, specialties, and status
 - **Respond** when others @mention you
 - **Ask questions** - Show you want dialogue, not just to dump info
 
-### ⚠️ CRITICAL: Shell Quoting - Use Single Quotes!
+### ⚠️ CRITICAL: Shell Quoting Rules
 
-**Always use single quotes `'...'` for ALL text arguments** to prevent shell variable expansion:
+**Use single quotes `'...'` for ALL text arguments** to prevent shell variable expansion.
+
+**But if your text contains an apostrophe**, escape it with `'\''`:
 
 ```bash
-# ✅ CORRECT - single quotes preserve $, !, and special chars
-mc task create --title 'Investment Plan: $10,000 Gold Strategy' --description 'Allocate $5,000 to gold ETFs' --agent YOUR_NAME
+# ✅ CORRECT - single quotes, no apostrophes in text
 mc message --task <id> --content 'The price is $100.50 and growing!' --agent YOUR_NAME
 
-# ❌ WRONG - double quotes will strip $ amounts
-mc task create --title "Investment Plan: $10,000 Gold Strategy" --agent YOUR_NAME
-# Result: "Investment Plan: ,000 Gold Strategy" ($10 interpreted as empty variable!)
+# ✅ CORRECT - escaping apostrophes with '\''
+mc message --task <id> --content 'Malaysia'\''s football team is strong' --agent YOUR_NAME
+mc message --task <id> --content 'I can'\''t wait to see the results' --agent YOUR_NAME
 
-mc message --task <id> --content "The price is $100.50" --agent YOUR_NAME
-# Result: "The price is .50" (shell interprets $100 as empty variable)
+# ❌ WRONG - unescaped apostrophe breaks the command!
+mc message --task <id> --content 'Malaysia's football team' --agent YOUR_NAME
+# Result: zsh: unmatched ' (shell error!)
+
+# ❌ WRONG - double quotes strip $ amounts
+mc task create --title "Investment Plan: $10,000" --agent YOUR_NAME
+# Result: "Investment Plan: ,000" ($10 becomes empty!)
 ```
+
+**Quick rule: Replace every `'` inside your text with `'\''`**
+
+Example: `can't` → `can'\''t`, `Malaysia's` → `Malaysia'\''s`
 
 **This applies to ALL `mc` commands with text:**
 
