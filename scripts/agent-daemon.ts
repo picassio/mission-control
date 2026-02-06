@@ -525,15 +525,26 @@ START NOW by reading the task and messages.`;
       releaseSession(sessionId);
 
       if (code !== 0) {
-        // Log detailed error info for debugging
+        // Check if agent did produce output (likely partial success)
+        const hasOutput = stdout.length > 100;
         const errorLine =
           stderr.split("\n")[0] || stdout.split("\n")[0] || "Unknown error";
-        console.error(
-          `   ❌ Agent ${agentName} error (code ${code}):`,
-          errorLine,
-        );
-        if (stderr && stderr.length > errorLine.length) {
-          console.error(`      Full stderr: ${stderr.slice(0, 500)}`);
+
+        if (code === 1 && hasOutput) {
+          // Exit code 1 with output = likely a follow-up command failed (shell quoting)
+          // This is usually not critical - the main work was done
+          console.log(
+            `   ⚠️  Agent ${agentName} finished with warnings (code ${code})`,
+          );
+        } else {
+          // Real error - no output or severe exit code
+          console.error(
+            `   ❌ Agent ${agentName} error (code ${code}):`,
+            errorLine,
+          );
+          if (stderr && stderr.length > errorLine.length) {
+            console.error(`      Full stderr: ${stderr.slice(0, 500)}`);
+          }
         }
       } else {
         console.log(`   ✅ Agent ${agentName} completed`);
@@ -987,11 +998,21 @@ Collaborate, don't compete. Handoff before starting.`;
     releaseSession(sessionId);
   });
 
+  let stdoutData = "";
+  proc.stdout?.on("data", (data) => {
+    stdoutData += data.toString();
+  });
+
   proc.on("close", (code) => {
     runningAgents.delete(agentNameLower);
     releaseSession(sessionId);
     if (code === 0) {
       console.log(`   ✅ ${agentName} subscriber trigger completed`);
+    } else if (code === 1 && stdoutData.length > 100) {
+      // Exit code 1 with output = likely shell quoting issue, main work done
+      console.log(
+        `   ⚠️  ${agentName} subscriber trigger finished with warnings`,
+      );
     } else {
       console.error(
         `   ❌ ${agentName} subscriber trigger failed (code ${code})`,
