@@ -1299,11 +1299,25 @@ async function setupRealtimeListeners() {
               if (shouldTrigger(message.task_id, agentUuid)) {
                 markTriggered(message.task_id, agentUuid);
                 console.log(`   🔔 Triggering ${agent.name} for task update`);
+
+                // Build context-aware reason message
+                let reason = `New message from ${authorName}.`;
+                if (task.status === "review") {
+                  reason = `${authorName} has completed their work and set the task to REVIEW. As a subscriber, please:
+1. Read the deliverable/summary
+2. Post your feedback or approval (e.g., "@${authorName} Great work! Approved.")
+3. If you're the task creator/requester, you can mark it as done`;
+                } else if (task.status === "in_progress") {
+                  reason = `${authorName} posted an update. Check if you need to respond or collaborate.`;
+                } else {
+                  reason = `New message from ${authorName}. Check if you need to respond or take action.`;
+                }
+
                 await triggerSubscriber(
                   agent.name,
                   message.task_id,
                   task.title,
-                  `New message from ${authorName}. Check if you need to respond or take action.`,
+                  reason,
                 );
               }
             }
