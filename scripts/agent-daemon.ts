@@ -685,12 +685,16 @@ Even if status is "review", you should still respond to new messages.
 - Are you the best person for this? → Then proceed
 
 **Based on the LATEST message:**
-- If it's a question → Answer it
+- If it's a question to YOU → Answer it
 - If it's a request and you're the right person → Do the work
-- If it's a request but someone else offered → Support them, don't takeover
-- If it's feedback → Incorporate it
+- If it's a request but someone else is better suited → Ask them and WAIT
+- If someone asked YOU a question → Answer it, then WAIT for their response
+- If you need clarification → Ask and WAIT
 
-You participated in this task. Collaborate, don't compete.`;
+**WAIT means:** Post your message, then STOP. Don't continue working.
+You'll be triggered again when they respond. Read the new messages and continue.
+
+Collaborate, don't compete. Ask questions, wait for answers.`;
 
   const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
   const args = [
