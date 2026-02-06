@@ -156,9 +156,79 @@ else
   echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc (sudo)${NC}"
 fi
 
-# Step 5: Install mission-control skill
+# Step 5: Install qmd CLI and skill
 echo ""
-echo -e "${YELLOW}[5/8] Installing mission-control skill...${NC}"
+echo -e "${YELLOW}[5/9] Installing qmd CLI and skill...${NC}"
+
+# Install qmd CLI
+if command -v qmd &> /dev/null; then
+  echo -e "${GREEN}✓ qmd CLI already installed${NC}"
+else
+  echo -e "${YELLOW}→ Installing qmd CLI...${NC}"
+  npm install -g github:tobi/qmd 2>/dev/null || {
+    echo -e "${YELLOW}⚠ Failed to install qmd CLI (optional)${NC}"
+  }
+  if command -v qmd &> /dev/null; then
+    echo -e "${GREEN}✓ qmd CLI installed${NC}"
+  fi
+fi
+
+# Install clawhub for skill management
+if ! command -v clawhub &> /dev/null; then
+  echo -e "${YELLOW}→ Installing clawhub...${NC}"
+  npm install -g clawhub 2>/dev/null || true
+fi
+
+# Install qmd skill from clawhub
+if [[ ! -d "$OPENCLAW_DIR/skills/qmd" ]]; then
+  echo -e "${YELLOW}→ Installing qmd skill from clawhub...${NC}"
+  mkdir -p "$OPENCLAW_DIR/skills"
+  # Try clawhub first, then create manually
+  if command -v clawhub &> /dev/null; then
+    cd "$OPENCLAW_DIR/skills" && clawhub install qmd 2>/dev/null || true
+    cd - > /dev/null
+  fi
+  
+  # If clawhub failed, create skill manually
+  if [[ ! -d "$OPENCLAW_DIR/skills/qmd" ]]; then
+    mkdir -p "$OPENCLAW_DIR/skills/qmd"
+    cat > "$OPENCLAW_DIR/skills/qmd/SKILL.md" << 'QMD_SKILL_EOF'
+---
+name: qmd
+description: Local search/indexing CLI (BM25 + vectors + rerank) with MCP mode.
+homepage: https://tobi.lutke.com
+metadata: {"clawdbot":{"emoji":"📝","requires":{"bins":["qmd"]}}}
+---
+
+# qmd
+
+Use `qmd` to index local files and search them.
+
+## Indexing
+- Add collection: `qmd collection add /path --name docs --mask "**/*.md"`
+- Update index: `qmd update`
+- Status: `qmd status`
+
+## Search
+- BM25: `qmd search "query"`
+- Vector: `qmd vsearch "query"`
+- Hybrid: `qmd query "query"`
+- Get doc: `qmd get docs/path.md:10 -l 40`
+
+## Notes
+- Embeddings/rerank use Ollama at `OLLAMA_URL` (default `http://localhost:11434`).
+- Index lives under `~/.cache/qmd` by default.
+- MCP mode: `qmd mcp`.
+QMD_SKILL_EOF
+  fi
+  echo -e "${GREEN}✓ qmd skill installed${NC}"
+else
+  echo -e "${GREEN}✓ qmd skill already installed${NC}"
+fi
+
+# Step 6: Install mission-control skill
+echo ""
+echo -e "${YELLOW}[6/9] Installing mission-control skill...${NC}"
 
 mkdir -p "$OPENCLAW_DIR/skills/mission-control"
 cat > "$OPENCLAW_DIR/skills/mission-control/SKILL.md" << 'SKILL_EOF'
@@ -292,9 +362,9 @@ SKILL_EOF
 
 echo -e "${GREEN}✓ mission-control skill installed${NC}"
 
-# Step 6: Create OpenClaw config
+# Step 7: Create OpenClaw config
 echo ""
-echo -e "${YELLOW}[6/8] Creating OpenClaw configuration...${NC}"
+echo -e "${YELLOW}[7/9] Creating OpenClaw configuration...${NC}"
 
 mkdir -p "$OPENCLAW_DIR"
 
@@ -386,8 +456,17 @@ cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
       "maxConcurrent": 10,
       "compaction": {
         "mode": "safeguard",
-        "maxHistoryShare": 0.3,
-        "reserveTokensFloor": 50000
+        "maxHistoryShare": 0.2,
+        "reserveTokensFloor": 80000,
+        "memoryFlush": {
+          "enabled": true
+        }
+      },
+      "memorySearch": {
+        "experimental": {
+          "sessionMemory": true
+        },
+        "sources": ["memory", "sessions"]
       }
     },
     "list": [
@@ -422,9 +501,9 @@ OCEOF
 chmod 600 "$OPENCLAW_DIR/openclaw.json"
 echo -e "${GREEN}✓ Configuration created${NC}"
 
-# Step 7: Setup agent workspaces
+# Step 8: Setup agent workspaces
 echo ""
-echo -e "${YELLOW}[7/8] Setting up agent workspaces...${NC}"
+echo -e "${YELLOW}[8/9] Setting up agent workspaces...${NC}"
 
 AGENTS=("jarvis" "shuri" "fury" "vision" "loki" "quill" "wanda" "pepper" "friday" "wong")
 
@@ -477,9 +556,9 @@ done
 
 echo -e "${GREEN}✓ Agent workspaces ready${NC}"
 
-# Step 8: Install and start gateway as systemd service
+# Step 9: Install and start gateway as systemd service
 echo ""
-echo -e "${YELLOW}[8/8] Installing and starting OpenClaw gateway...${NC}"
+echo -e "${YELLOW}[9/9] Installing and starting OpenClaw gateway...${NC}"
 
 # Stop any existing tmux gateway session (legacy)
 tmux kill-session -t openclaw-gateway 2>/dev/null || true
@@ -568,7 +647,8 @@ echo "  • OpenClaw config:    ${OPENCLAW_DIR}/openclaw.json"
 echo "  • Gateway token:      ${OPENCLAW_DIR}/.gateway-token"
 echo "  • Gateway service:    systemd (openclaw-gateway.service)"
 echo "  • mc CLI:             /usr/local/bin/mc"
-echo "  • mission-control skill: ${OPENCLAW_DIR}/skills/mission-control/"
+echo "  • qmd CLI:            $(which qmd 2>/dev/null || echo 'not installed')"
+echo "  • Skills:             mission-control, qmd"
 echo ""
 echo -e "${BLUE}Background Services (run in tmux):${NC}"
 echo "  • agent-daemon:       Instant task/mention triggers"
