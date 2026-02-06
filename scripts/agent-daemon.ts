@@ -901,20 +901,22 @@ async function triggerSubscriber(
 
 ${reason}
 
-**Read the latest messages and respond:**
+**Read the latest messages FIRST:**
 \`\`\`
 mc task ${taskId}
 mc messages --task ${taskId}
 \`\`\`
 
-**IMPORTANT: The task is NOT done until status is "done".**
-Even if status is "review", you should still respond to new messages.
+⚠️ **STOP AND READ before doing anything!**
+- If you ALREADY completed this task → Just acknowledge ("Task already done!")
+- If someone praised your work → Say thanks, nothing more needed
+- If task is in "review" and YOUR work was approved → You're done, no action needed
 
-**Before acting, check the conversation:**
+**Check the conversation before acting:**
+- Did YOU already complete this work? → Don't redo it!
 - Is another agent already handling this? → Let them do it
-- Is the original author better suited? → Defer to them or offer to help
-- Did someone just volunteer? → Don't jump in and do it yourself
-- Are you the best person for this? → Then proceed
+- Is someone thanking you? → Just acknowledge, don't restart work
+- Is the original author better suited? → Defer to them
 
 **Based on the LATEST message:**
 - If it's a question to YOU → Answer it
@@ -1276,9 +1278,18 @@ async function setupRealtimeListeners() {
             );
             console.log(`   Notifying subscribers: ${subscriberNames}`);
 
+            // Build set of mentioned agents - they'll get mention triggers instead
+            const mentionedAgents = new Set(message.mentions || []);
+
             for (const agentUuid of subscribers) {
               const agent = agents.get(agentUuid);
               if (!agent) continue;
+
+              // Skip if this agent was @mentioned - they'll get a mention trigger
+              if (mentionedAgents.has(agentUuid)) {
+                console.log(`   ⏭️ Skipping ${agent.name} (was @mentioned)`);
+                continue;
+              }
 
               if (shouldTrigger(message.task_id, agentUuid)) {
                 markTriggered(message.task_id, agentUuid);
