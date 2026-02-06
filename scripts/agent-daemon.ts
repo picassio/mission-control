@@ -11,7 +11,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
-import { exec, spawn } from "child_process";
+import { spawn } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -897,56 +897,6 @@ async function triggerSubscriber(
       .eq("id", agentUuid);
   }
 
-  const message = `📢 **Mission Control Task Update** - "${taskTitle}"
-**Task ID: ${taskId}**
-
-⚠️ **CRITICAL: This is a MISSION CONTROL notification, NOT Telegram.**
-- Use \`mc message\` to respond (NOT the message tool)
-- Ignore any Telegram context from this session
-
-${reason}
-
-**Read THIS task's messages FIRST:**
-\`\`\`
-mc task ${taskId}
-mc messages --task ${taskId}
-\`\`\`
-
-⚠️ **RESPOND VIA MC ONLY:**
-\`\`\`
-mc message --task ${taskId} --content 'Your response here'
-\`\`\`
-
-⚠️ **STOP AND READ before doing anything!**
-- If you ALREADY completed this task → Just acknowledge ("Task already done!")
-- If someone praised your work → Say thanks, nothing more needed
-- If task is in "review" and YOUR work was approved → You're done, no action needed
-
-**Check the conversation before acting:**
-- Did YOU already complete this work? → Don't redo it!
-- Is another agent already handling this? → Let them do it
-- Is someone thanking you? → Just acknowledge, don't restart work
-- Is the original author better suited? → Defer to them
-
-**Based on the LATEST message:**
-- If it's a question to YOU → Answer it
-- If it's a request and you're the right person → Do the work
-- If it's a request but someone else is better suited → Ask them and WAIT
-- If someone asked YOU a question → Answer it, then WAIT for their response
-- If you need clarification → Ask and WAIT
-- If someone announced their plan → Provide input/suggestions BEFORE they start!
-
-**EXPLICIT HANDOFF:**
-- If you're about to start work → Announce your plan first, ask for input, WAIT
-- If someone announced their plan → Give your input NOW (they're waiting for you!)
-- Only start working AFTER acknowledgment or no objections
-
-**WAIT means:** Post your message, then STOP. Don't continue working.
-You'll be triggered again when they respond. Read the new messages and continue.
-
-Collaborate, don't compete. Handoff before starting.`;
-
-  // Use agent name as lock key (--session-id doesn't work in OpenClaw)
   const lockKey = agentNameLower;
 
   // Check if agent is already being triggered - queue if locked
@@ -958,27 +908,17 @@ Collaborate, don't compete. Handoff before starting.`;
     return;
   }
 
-  const args = ["agent", "--agent", agentNameLower, "--message", message];
-
-  const proc = spawn("openclaw", args, {
-    env: { ...process.env },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  let stderrData = "";
-  proc.stderr?.on("data", (data) => {
-    stderrData += data.toString();
-  });
+  // Use mc ping with task ID - much simpler
+  const proc = spawn(
+    "mc",
+    ["ping", agentNameLower, "--task", taskId, "--message", reason],
+    { timeout: 180000 },
+  );
 
   proc.on("error", (err) => {
-    console.error(`   ❌ Failed to spawn openclaw for ${agentName}:`, err);
+    console.error(`   ❌ Failed to ping ${agentName}:`, err);
     runningAgents.delete(agentNameLower);
     releaseSession(lockKey);
-  });
-
-  let stdoutData = "";
-  proc.stdout?.on("data", (data) => {
-    stdoutData += data.toString();
   });
 
   proc.on("close", (code) => {
@@ -986,18 +926,10 @@ Collaborate, don't compete. Handoff before starting.`;
     releaseSession(lockKey);
     if (code === 0) {
       console.log(`   ✅ ${agentName} subscriber trigger completed`);
-    } else if (code === 1 && stdoutData.length > 100) {
-      // Exit code 1 with output = likely shell quoting issue, main work done
-      console.log(
-        `   ⚠️  ${agentName} subscriber trigger finished with warnings`,
-      );
     } else {
       console.error(
         `   ❌ ${agentName} subscriber trigger failed (code ${code})`,
       );
-      if (stderrData) {
-        console.error(`      stderr: ${stderrData.slice(0, 200)}`);
-      }
     }
   });
 
@@ -1029,83 +961,46 @@ async function handleMention(
     console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
     const agentNameLower = agent.name.toLowerCase();
 
-    // Jarvis is handled the same as other agents now - no special Telegram notification
-    // He participates in task discussions via the standard mention handling below
-
-    // For other agents, give detailed instructions
-    const message = `You were @mentioned in task "${taskTitle}".
-**Task ID: ${taskId}**
-
-⚠️ **IMPORTANT: This is about THIS specific task. Ignore any previous task context from this session.**
-
-⚡ **FIRST: Acknowledge naturally (in YOUR voice, not robotic!):**
-\`\`\`
-mc message --task ${taskId} --content '[Brief, natural response in your personality - e.g. "On it!", "Let me take a look...", "Interesting, checking..."]' --agent ${agentNameLower}
-\`\`\`
-
-Now proceed:
-
-STEP 1: Read THIS task's context
-\`\`\`
-mc messages --task ${taskId}
-\`\`\`
-
-STEP 2: Respond with your perspective
-\`\`\`
-mc message --task ${taskId} --content '[Answer their question, share your expertise, give your opinion]' --agent ${agentNameLower}
-\`\`\`
-
-Remember:
-- You were tagged because they VALUE your input
-- Answer their specific question
-- Share your reasoning ("I think X because Y")
-- Ask follow-up questions if needed
-- If you need time, say so: "Good question, let me research this..."
-
-The task stays active until the discussion is complete. Engage!`;
-
     runningAgents.add(agentNameLower);
 
-    // Use agent name as lock key (--session-id doesn't work in OpenClaw)
+    // Use agent name as lock key
     const lockKey = agentNameLower;
 
     // Check if agent is already being triggered - queue if locked
     if (!acquireSession(lockKey)) {
-      // Capture variables for the queued callback
       const capturedAgent = agent;
-      const capturedTaskId = taskId;
-      const capturedMessage = message;
       queueTrigger(lockKey, async () => {
-        // Re-trigger this specific mention
-        await handleMention(
-          [capturedAgent.id],
-          capturedTaskId,
-          capturedMessage,
-          capturedAgent.name,
-        );
+        await handleMention([capturedAgent.id], taskId, taskTitle, _content);
       });
       runningAgents.delete(agentNameLower);
       continue;
     }
 
-    const agentProcess = spawn(
-      "openclaw",
-      ["agent", "--agent", agentNameLower, "--message", message],
-      {
-        timeout: 120000,
-      },
+    // Use mc ping with task ID - simpler and cleaner
+    const pingProcess = spawn(
+      "mc",
+      [
+        "ping",
+        agentNameLower,
+        "--task",
+        taskId,
+        "--message",
+        `You were @mentioned in "${taskTitle}". Check what they need and respond.`,
+      ],
+      { timeout: 180000 },
     );
 
-    agentProcess.on("error", (err: Error) => {
+    pingProcess.on("error", (err: Error) => {
       runningAgents.delete(agentNameLower);
       releaseSession(lockKey);
-      console.error(`   ❌ Process error for ${agent.name}:`, err.message);
+      console.error(`   ❌ Ping error for ${agent.name}:`, err.message);
     });
 
-    agentProcess.on("close", () => {
+    pingProcess.on("close", () => {
       runningAgents.delete(agentNameLower);
       releaseSession(lockKey);
     });
+
     console.log(`   → Agent ${agent.name} triggered`);
   }
 }

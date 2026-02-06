@@ -932,35 +932,77 @@ async function sendHeartbeat() {
 
 async function pingAgent() {
   const targetName = getArg('target') || args[1];
-  const message = getArg('message') || 'You have been pinged. Check your tasks and mentions.';
+  const taskId = getArg('task');
+  const customMessage = getArg('message');
   const fromAgent = getArg('agent');
+  const timeout = parseInt(getArg('timeout') || '180000'); // 3 min default
   
   if (!targetName) {
-    console.error('Usage: mc ping <agent> [--message <text>] [--agent <from>]');
-    console.error('       mc ping --target <agent> --message "Check this out"');
+    console.error('Usage: mc ping <agent> [--task <id>] [--message <text>]');
+    console.error('       mc ping jarvis --task abc123');
+    console.error('       mc ping vision --message "Check your mentions"');
     process.exit(1);
   }
   
   const target = await getAgentByName(targetName);
+  const agentLower = target.name.toLowerCase();
   
-  // Use exec to trigger via openclaw
-  const { exec } = await import('child_process');
-  const { promisify } = await import('util');
-  const execAsync = promisify(exec);
+  // Build the message based on whether task ID is provided
+  let message: string;
+  if (taskId) {
+    // Task-specific ping - agent will read the task context
+    message = `📢 **Mission Control Notification**
+
+**Task ID: ${taskId}**
+
+${customMessage || 'You have activity on this task.'}
+
+**Read the task context:**
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+**Respond via MC:**
+\`\`\`
+mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
+\`\`\`
+
+Check what's needed and respond appropriately.`;
+  } else {
+    // General ping
+    message = customMessage || 'You have been pinged. Check your tasks and mentions.';
+  }
+  
+  // Use spawn for better argument handling
+  const { spawn } = await import('child_process');
   
   console.log(`🔔 Pinging ${target.name}...`);
   
-  try {
-    const cmd = `source ~/.openclaw/.gateway-token && export OPENCLAW_GATEWAY_TOKEN && openclaw agent --agent ${target.name.toLowerCase()} --message "${message.replace(/"/g, '\\"')}" --local`;
-    await execAsync(cmd, { timeout: 10000, shell: '/bin/bash' });
-    console.log(`✅ ${target.name} has been pinged!`);
-    if (fromAgent) {
-      console.log(`   From: ${fromAgent}`);
+  const proc = spawn('openclaw', ['agent', '--agent', agentLower, '--message', message], {
+    timeout,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  
+  let stdout = '';
+  let stderr = '';
+  proc.stdout?.on('data', (data) => { stdout += data.toString(); });
+  proc.stderr?.on('data', (data) => { stderr += data.toString(); });
+  
+  proc.on('close', (code) => {
+    if (code === 0) {
+      console.log(`✅ ${target.name} pinged successfully!`);
+      if (taskId) console.log(`   Task: ${taskId}`);
+      if (fromAgent) console.log(`   From: ${fromAgent}`);
+    } else {
+      console.error(`❌ Ping failed (code ${code})`);
+      if (stderr) console.error(`   ${stderr.slice(0, 200)}`);
     }
-    console.log(`   Message: ${message}`);
-  } catch (err) {
-    console.error(`❌ Failed to ping ${target.name}: ${(err as Error).message}`);
-  }
+  });
+  
+  proc.on('error', (err) => {
+    console.error(`❌ Failed to ping ${target.name}: ${err.message}`);
+  });
 }
 
 async function showStatus() {
