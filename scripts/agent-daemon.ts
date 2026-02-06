@@ -53,6 +53,14 @@ const triggerTimestamps: Map<string, number> = new Map();
 const processedMessageIds: Set<string> = new Set();
 const MAX_PROCESSED_IDS = 1000; // Limit memory usage
 
+// Task subscription system: track who has participated in each task
+// Agents get auto-subscribed when they:
+// 1. Are assigned to a task
+// 2. Post a message on a task
+// 3. Are @mentioned in a task
+// When a new message is posted, all subscribers (except author) get triggered
+const taskSubscribers: Map<string, Set<string>> = new Map(); // taskId → Set of agentIds
+
 // Track intervals for cleanup on shutdown
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
 let statusInterval: ReturnType<typeof setInterval> | null = null;
@@ -118,6 +126,46 @@ function markTriggered(taskId: string, agentId: string) {
     triggeredTasks.set(taskId, new Set());
   }
   triggeredTasks.get(taskId)!.add(normalizedId);
+}
+
+// Subscribe an agent to a task (they'll be notified of updates)
+function subscribeToTask(taskId: string, agentId: string) {
+  const normalizedId = normalizeAgentId(agentId);
+  if (!taskSubscribers.has(taskId)) {
+    taskSubscribers.set(taskId, new Set());
+  }
+  const wasNew = !taskSubscribers.get(taskId)!.has(normalizedId);
+  taskSubscribers.get(taskId)!.add(normalizedId);
+  if (wasNew) {
+    const agent = agents.get(agentId) || { name: normalizedId };
+    console.log(`   📬 ${agent.name} subscribed to task`);
+  }
+}
+
+// Get all subscribers for a task (excluding a specific agent)
+function getTaskSubscribers(taskId: string, excludeAgentId?: string): string[] {
+  const subscribers = taskSubscribers.get(taskId);
+  if (!subscribers) return [];
+
+  const excludeNormalized = excludeAgentId
+    ? normalizeAgentId(excludeAgentId)
+    : null;
+  return Array.from(subscribers).filter((id) => id !== excludeNormalized);
+}
+
+// Clean up subscriptions for completed tasks
+async function cleanupCompletedTaskSubscriptions() {
+  const completedStatuses = ["done", "archived"];
+  for (const [taskId] of taskSubscribers) {
+    const { data } = await supabase
+      .from("tasks")
+      .select("status")
+      .eq("id", taskId)
+      .single();
+    if (data && completedStatuses.includes(data.status)) {
+      taskSubscribers.delete(taskId);
+    }
+  }
 }
 
 // Trigger specific agent with a direct message
@@ -361,6 +409,16 @@ async function handleTaskAssigned(
   taskDescription?: string,
   agentCreatorId?: string,
 ) {
+  // Subscribe all assignees to the task
+  for (const agentId of assigneeIds) {
+    subscribeToTask(taskId, agentId);
+  }
+
+  // Also subscribe the creator if it's an agent
+  if (agentCreatorId) {
+    subscribeToTask(taskId, agentCreatorId);
+  }
+
   // Only trigger for 'assigned' status, not 'done' or 'in_progress'
   if (taskStatus !== "assigned" && taskStatus !== "inbox") {
     console.log(`   ⏭️ Task status is '${taskStatus}', skipping trigger`);
@@ -549,6 +607,77 @@ mc task ${taskId} --status assigned --agent jarvis
   });
 
   console.log(`   → Jarvis triggered for planning`);
+}
+
+// Trigger a subscriber to check on a task (not a direct @mention, just an update)
+async function triggerSubscriber(
+  agentName: string,
+  taskId: string,
+  taskTitle: string,
+  reason: string,
+) {
+  const agentNameLower = agentName.toLowerCase();
+  runningAgents.add(agentNameLower);
+
+  // Send heartbeat
+  const agentUuid = agentsByName.get(agentNameLower);
+  if (agentUuid) {
+    await supabase
+      .from("agents")
+      .update({ last_heartbeat: new Date().toISOString(), status: "active" })
+      .eq("id", agentUuid);
+  }
+
+  const message = `📢 Task update: "${taskTitle}"
+
+${reason}
+
+**Check if you need to respond or take action:**
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+**Based on the messages:**
+- If someone asked YOU a question → Answer it
+- If someone responded to YOUR question → Incorporate their feedback
+- If discussion is complete → No action needed
+- If you can add value → Share your perspective
+
+Remember: You're subscribed to this task because you participated earlier.
+Read the context and decide if your input is needed.`;
+
+  const sessionId = `task-${taskId.substring(0, 8)}-${Date.now()}`;
+  const args = [
+    "agent",
+    "--agent",
+    agentNameLower,
+    "--message",
+    message,
+    "--session",
+    sessionId,
+  ];
+
+  const proc = spawn("openclaw", args, {
+    env: { ...process.env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  proc.on("error", (err) => {
+    console.error(`   ❌ Failed to spawn openclaw for ${agentName}:`, err);
+    runningAgents.delete(agentNameLower);
+  });
+
+  proc.on("close", (code) => {
+    runningAgents.delete(agentNameLower);
+    if (code !== 0) {
+      console.error(
+        `   ❌ ${agentName} subscriber trigger failed (code ${code})`,
+      );
+    }
+  });
+
+  console.log(`   → ${agentName} notified of task update`);
 }
 
 async function handleMention(
@@ -765,6 +894,68 @@ async function setupRealtimeListeners() {
           recentIds.forEach((id) => processedMessageIds.add(id));
         }
 
+        // === SUBSCRIPTION SYSTEM ===
+        // 1. Subscribe the author to this task (if they're an agent)
+        if (message.from_agent_id) {
+          subscribeToTask(message.task_id, message.from_agent_id);
+        }
+
+        // 2. Subscribe any mentioned agents to this task
+        if (message.mentions?.length > 0) {
+          for (const mentionId of message.mentions) {
+            if (mentionId !== message.from_agent_id) {
+              subscribeToTask(message.task_id, mentionId);
+            }
+          }
+        }
+
+        // 3. Notify all OTHER subscribers that there's a new message
+        const subscribers = getTaskSubscribers(
+          message.task_id,
+          message.from_agent_id || undefined,
+        );
+        if (subscribers.length > 0) {
+          const { data: task } = await supabase
+            .from("tasks")
+            .select("title, status")
+            .eq("id", message.task_id)
+            .single();
+
+          // Only notify if task is still active (not done/archived)
+          if (task && !["done", "archived"].includes(task.status)) {
+            const authorAgent = message.from_agent_id
+              ? agents.get(message.from_agent_id)
+              : null;
+            const authorName = authorAgent?.name || "Someone";
+
+            console.log(
+              `\n📢 New message in "${task.title}" from ${authorName}`,
+            );
+            console.log(`   Notifying subscribers: ${subscribers.join(", ")}`);
+
+            for (const subscriberId of subscribers) {
+              // Find the agent's UUID from their normalized name
+              const agentUuid = agentsByName.get(subscriberId);
+              if (!agentUuid) continue;
+
+              const agent = agents.get(agentUuid);
+              if (!agent) continue;
+
+              if (shouldTrigger(message.task_id, agentUuid)) {
+                markTriggered(message.task_id, agentUuid);
+                console.log(`   🔔 Triggering ${agent.name} for task update`);
+                await triggerSubscriber(
+                  agent.name,
+                  message.task_id,
+                  task.title,
+                  `New message from ${authorName}. Check if you need to respond or take action.`,
+                );
+              }
+            }
+          }
+        }
+
+        // === DIRECT @MENTION HANDLING ===
         if (message.mentions?.length > 0) {
           // Filter out self-mentions (agent mentioning themselves)
           const filteredMentions = message.mentions.filter(
@@ -825,6 +1016,9 @@ function startCleanup() {
         `🧹 Cleaned ${cleaned} stale trigger record(s), ${triggerTimestamps.size} remaining`,
       );
     }
+
+    // Also cleanup subscriptions for completed tasks
+    cleanupCompletedTaskSubscriptions();
   }, CLEANUP_INTERVAL);
 }
 
