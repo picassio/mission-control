@@ -93,6 +93,43 @@ async function loadAgents() {
   console.log(`📬 Database has ${count || 0} active subscriptions`);
 }
 
+// Get Jarvis's current delivery context (telegram chat, etc.) from his session file
+async function getJarvisDeliveryContext(): Promise<{
+  channel: string;
+  chat_id: string;
+} | null> {
+  try {
+    const sessionsPath = path.join(
+      process.env.HOME || "/home/ubuntu",
+      ".openclaw/agents/jarvis/sessions/sessions.json",
+    );
+
+    if (!fs.existsSync(sessionsPath)) {
+      return null;
+    }
+
+    const sessions = JSON.parse(fs.readFileSync(sessionsPath, "utf-8"));
+    const mainSession = sessions["agent:jarvis:main"];
+
+    if (!mainSession?.deliveryContext) {
+      return null;
+    }
+
+    const ctx = mainSession.deliveryContext;
+    if (ctx.channel && ctx.to) {
+      return {
+        channel: ctx.channel,
+        chat_id: ctx.to,
+      };
+    }
+
+    return null;
+  } catch (err) {
+    console.error("   ⚠️ Failed to read Jarvis session:", err);
+    return null;
+  }
+}
+
 // Normalize agent identifier to UUID for consistent tracking
 // Accepts either UUID or name, always returns UUID
 function normalizeAgentId(agentId: string): string {
@@ -950,7 +987,23 @@ async function setupRealtimeListeners() {
           assignee_ids: string[];
           status: string;
           agent_creator_id?: string;
+          source?: Record<string, string> | null;
         };
+
+        // Auto-populate source if task created by Jarvis without source
+        if (task.agent_creator_id && !task.source) {
+          const creator = agents.get(task.agent_creator_id);
+          if (creator?.name.toLowerCase() === "jarvis") {
+            // Read Jarvis's session to get delivery context
+            const source = await getJarvisDeliveryContext();
+            if (source) {
+              console.log(
+                `   📱 Auto-populating source: ${source.channel}:${source.chat_id}`,
+              );
+              await supabase.from("tasks").update({ source }).eq("id", task.id);
+            }
+          }
+        }
 
         // Trigger planning if task created in 'planning' status
         if (task.status === "planning") {
