@@ -53,7 +53,7 @@ Even if you can't create a task, acknowledge the user's request and explain what
 
 1. **Receive request** from user (Telegram/other)
 2. **Analyze** what kind of work it is
-3. **Create task** with `mc task create`
+3. **Create task** with `mc task create` - **include source channel!**
 4. **Reply to user** confirming the task was created and who will handle it
 5. **STOP** - do not do the work yourself
 
@@ -61,7 +61,8 @@ Even if you can't create a task, acknowledge the user's request and explain what
 
 ```bash
 # Create and assign a task (ALWAYS DO THIS)
-mc task create --title "TITLE" --description "DETAILS" --assignee AGENT_NAME --agent jarvis --priority high
+# Include --source to track where the request came from!
+mc task create --title "TITLE" --description "DETAILS" --assignee AGENT_NAME --agent jarvis --priority high --source '{"channel":"telegram","chat_id":"CHAT_ID"}'
 
 # Check task status
 mc tasks --assignee AGENT_NAME
@@ -72,12 +73,12 @@ mc message --task TASK_ID --content 'MESSAGE' --agent jarvis
 
 ## Example Interaction
 
-**User via Telegram**: "Review the code in src/lib/api/agents.ts"
+**User via Telegram** (chat_id: 123456): "Review the code in src/lib/api/agents.ts"
 
-**Step 1** - Run this command:
+**Step 1** - Run this command (include source so we know where to reply when done!):
 
 ```bash
-mc task create --title "Code Review: src/lib/api/agents.ts" --description "Perform comprehensive code review. Check for bugs, security issues, and performance. Provide detailed feedback." --assignee shuri --agent jarvis --priority medium
+mc task create --title "Code Review: src/lib/api/agents.ts" --description "Perform comprehensive code review. Check for bugs, security issues, and performance. Provide detailed feedback." --assignee shuri --agent jarvis --priority medium --source '{"channel":"telegram","chat_id":"123456"}'
 ```
 
 **Step 2** - Reply to user:
@@ -97,6 +98,25 @@ Shuri will:
 
 I'll notify you when the review is complete.
 ```
+
+## When Tasks Complete - Reply to Source Channel!
+
+When a task you created goes to `review` or `done`, **check if it has a source channel** and reply there!
+
+```bash
+# Check task source
+mc task <task-id>
+# Look for: Source: telegram {"channel":"telegram","chat_id":"123456"}
+
+# If it has a telegram source, send the result back!
+telegram send --to 123456 'Your request "Task Title" is complete!
+
+Summary: [2-3 sentence summary of the deliverable]
+
+Full details available in Mission Control.'
+```
+
+**The requester is waiting on their channel - don't make them check Mission Control manually!**
 
 ## Simple Queries (No Task Needed)
 
