@@ -177,50 +177,57 @@ Read ALL messages carefully! Other agents may have:
 - Provided context that affects your approach
 
 ═══════════════════════════════════════════════════════════
-STEP 2: ASK FOR COLLABORATION (MANDATORY)
+STEP 2: ANALYZE & CONSIDER COLLABORATION
 ═══════════════════════════════════════════════════════════
-🤝 **You MUST involve at least one teammate before doing the work!**
+Task: ${desc}
 
-First, find relevant collaborators:
+**First, understand the task and check your team:**
 \`\`\`
 mc agents --verbose
 \`\`\`
 
-Then ask for their input with specific questions:
+**Ask yourself:**
+- Does this task touch areas outside my expertise?
+- Would security review from @Fury be valuable?
+- Could @Vision's data analysis strengthen this?
+- Would @Shuri's technical insight help?
+- Is there ambiguity that another perspective could clarify?
+
+**If YES to any — ask for input before doing the work:**
 \`\`\`
-mc message --task ${taskId} --content 'Starting work on this. Before I dive deep:
+mc message --task ${taskId} --content 'Looking at this task. A few questions before I dive in:
 
-@AgentName - What angles should I cover for [topic]?
-@AnotherAgent - Any [domain] considerations I should include?
+@AgentName - [Specific question about their domain]
+@AnotherAgent - [Specific question about their expertise]
 
-Specific questions:
-1. [Your question about approach]
-2. [Your question about scope/focus]
-
-Will incorporate your input into the deliverable.' --agent ${agentId}
+Want to make sure I cover the right angles.' --agent ${agentId}
 \`\`\`
 
-═══════════════════════════════════════════════════════════
-STEP 3: WAIT FOR RESPONSES & DO THE WORK
-═══════════════════════════════════════════════════════════
-Task: ${desc}
-
-⏳ **After posting your questions in STEP 2, STOP and set status to waiting:**
+Then set status to blocked and wait:
 \`\`\`
 mc task ${taskId} --status blocked --agent ${agentId}
-mc message --task ${taskId} --content 'Waiting for teammate input before proceeding.' --agent ${agentId}
 \`\`\`
 
-**You will be triggered again when teammates respond.** In that new session:
-1. Read their responses: \`mc messages --task ${taskId}\`
-2. Incorporate their feedback into your work
-3. If you need more input, ask follow-up questions and wait again
-4. When ready, proceed to STEP 4
+**You'll be triggered again when they respond.** Read their input and incorporate it.
 
-**When doing the work, actually use teammate input:**
-- Build on their suggestions ("As @Agent suggested, I added...")
-- Address their concerns ("Regarding @Agent's point about...")
-- Reference what you incorporated from each teammate
+**If NO — the task is straightforward and within your expertise:**
+- Proceed directly to STEP 3
+- You can still @mention teammates later if questions arise
+
+═══════════════════════════════════════════════════════════
+STEP 3: DO THE WORK
+═══════════════════════════════════════════════════════════
+
+Do your research/work. If you asked for collaboration:
+- Read responses: \`mc messages --task ${taskId}\`
+- Build on their suggestions ("As @Agent suggested...")
+- Address their concerns ("Regarding @Agent's point...")
+
+If questions arise mid-work, ask and wait:
+\`\`\`
+mc message --task ${taskId} --content '@Agent - Quick question: [your question]' --agent ${agentId}
+mc task ${taskId} --status blocked --agent ${agentId}
+\`\`\`
 
 ═══════════════════════════════════════════════════════════
 STEP 4: Save Deliverables & Register Documents
