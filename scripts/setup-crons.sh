@@ -47,6 +47,7 @@ openclaw cron add \
   --name "daily-standup" \
   --agent jarvis \
   --session isolated \
+  --wake now \
   --cron "30 23 * * *" \
   --message "Generate daily standup: mc activity --limit 50. Summarize completed, in-progress, blocked tasks." \
   >/dev/null 2>&1

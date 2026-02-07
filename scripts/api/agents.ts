@@ -67,7 +67,7 @@ async function syncAgentCron(agentName: string, cron: CronConfig | null): Promis
   } else {
     try {
       await execAsync(
-        `openclaw cron add --name "${cronName}" --agent "${agentName.toLowerCase()}" --session isolated --cron "${cron.schedule}" --message "${safeMsg}"`,
+        `openclaw cron add --name "${cronName}" --agent "${agentName.toLowerCase()}" --session isolated --wake now --cron "${cron.schedule}" --message "${safeMsg}"`,
         { timeout: 10000 },
       );
       return { synced: true, action: "created" };
