@@ -74,32 +74,6 @@ let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
 let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
-// Clear an agent's OpenClaw session to force fresh context
-// Used when agent needs to see new messages (e.g., blocked task got a response)
-function clearAgentSession(agentName: string): void {
-  const sessionsDir = path.join(
-    process.env.HOME || "",
-    ".openclaw",
-    "sessions",
-  );
-  const agentLower = agentName.toLowerCase();
-
-  try {
-    if (fs.existsSync(sessionsDir)) {
-      const files = fs.readdirSync(sessionsDir);
-      for (const file of files) {
-        if (file.startsWith(agentLower)) {
-          const filePath = path.join(sessionsDir, file);
-          fs.rmSync(filePath, { recursive: true, force: true });
-          console.log(`   🧹 Cleared session: ${file}`);
-        }
-      }
-    }
-  } catch (err) {
-    console.error(`   ⚠️ Failed to clear session for ${agentName}:`, err);
-  }
-}
-
 // Jarvis heartbeat interval - DISABLED to prevent blocking Telegram messages
 // The Jarvis main session is shared with Telegram, so daemon triggers compete
 // with user messages. Disabling heartbeat prioritizes Telegram responsiveness.
@@ -1229,14 +1203,8 @@ async function handleMention(
 
     const isAssignee = task?.assignee_ids?.includes(agentId);
 
-    // Only clear session for blocked task responses (assignee needs fresh context)
-    // Don't clear for regular mentions - agent should remember their previous responses
-    if (isBlockedTask && isAssignee) {
-      console.log(
-        `   🧹 Clearing ${agent.name}'s session (blocked task response)`,
-      );
-      clearAgentSession(agent.name);
-    }
+    // Don't clear sessions - agents need context to avoid repeating old mistakes
+    // Session clearing only happens for token limit recovery (automatic)
 
     // @mentions bypass cooldown - they're explicit requests for attention
     // Only check if agent is currently running (not cooldown)
@@ -1607,12 +1575,8 @@ If changes are needed, set status to 'in_progress' first.`;
                   // If task is blocked and this agent is the assignee, they should continue
                   const isAssignee = task.assignee_ids?.includes(agentUuid);
                   if (isAssignee) {
-                    // CRITICAL: Clear session so agent sees the new response!
-                    // The old session might have cached "waiting for response" context
-                    console.log(
-                      `   🧹 Clearing ${agent.name}'s session for blocked task response`,
-                    );
-                    clearAgentSession(agent.name);
+                    // Don't clear session - agent needs context to avoid repeating old mistakes
+                    // The trigger message includes the new content, so agent will see it
 
                     // Clear cooldown - this is an important response they need to see
                     const key = `${message.task_id}:${agentUuid}`;
