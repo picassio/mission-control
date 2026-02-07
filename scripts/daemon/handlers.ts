@@ -169,6 +169,15 @@ export async function handleTaskUpdated(
     await triggerPlanning(newTask.id, newTask.title, newTask.description);
   }
 
+  // Changed to 'blocked' - notify user that agent needs input
+  if (oldTask.status !== "blocked" && newTask.status === "blocked") {
+    console.log(`\n🚫 Task blocked: ${newTask.title}`);
+    await notifySourceChannel(
+      newTask.id,
+      `🚫 "${newTask.title}" is blocked — the agent needs your input. Check Mission Control for details.`,
+    );
+  }
+
   // Changed to 'review' - notify Jarvis + user via Telegram
   if (oldTask.status !== "review" && newTask.status === "review") {
     console.log(`\n✅ Task ready for review: ${newTask.title}`);
@@ -209,12 +218,17 @@ export async function handleMessageCreated(message: {
     }
   }
 
-  // Load task context
+  // Load task context — skip if task was deleted
   const { data: task } = await supabase
     .from("tasks")
     .select("title, status, assignee_ids")
     .eq("id", message.task_id)
     .single();
+
+  if (!task) {
+    console.log(`   ⚠️ Task ${message.task_id} not found (deleted?), skipping message`);
+    return;
+  }
 
   const isUserMessage = !message.from_agent_id;
   const authorName = message.from_agent_id
@@ -469,8 +483,12 @@ async function handleMentions(
     .eq("id", taskId)
     .single();
 
-  // Skip mentions on archived tasks entirely
-  if (task?.status === "archived") {
+  // Skip if task deleted or archived
+  if (!task) {
+    console.log(`   ⚠️ Task ${taskId} not found (deleted?), skipping mentions`);
+    return;
+  }
+  if (task.status === "archived") {
     console.log(`   ⏭️ Skipping mentions on archived task`);
     return;
   }

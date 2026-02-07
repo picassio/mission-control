@@ -120,6 +120,7 @@ mc events mark <event-id> --status completed --result "Reopened task, pinged shu
 
 | Situation | Result text |
 |-----------|-------------|
+| `agent_ping` — informational log of daemon triggers | Already completed, skip |
 | `mention` event — daemon handles these directly | "Handled by daemon" |
 | `task_assigned` — daemon handles | "Handled by daemon" |
 | `message` event (non-actionable status update) | "Info only, no action needed" |
