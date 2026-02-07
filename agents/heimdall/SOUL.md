@@ -44,28 +44,57 @@ mc events mark <event-id> --status skipped --result "<reason for skipping>" --ag
 2. **Batch same-task events** — If 5 events are about the same task, read context once, mark all 5.
 3. **The daemon already triggers agents for @mentions and assignments** — If an event is a `mention` or `task_assigned`, it was likely already handled. Mark it `skipped` with result "Handled by daemon".
 
+## Step 1.5: ALWAYS check the agent BEFORE pinging
+
+Before pinging any agent, run `mc check <agent> --task <task-id>` to understand their state:
+
+```bash
+mc check shuri --task abc-123
+```
+
+This tells you:
+- **Status & heartbeat** — Are they running? When was their last sign of life?
+- **Active tasks** — Are they swamped or idle?
+- **Missed messages** — Did they miss a message on the task? How many?
+- **Session health** — Is their session huge (near context limit)? Stale?
+- **Last activity** — When did they last do anything?
+
+### Use the check results to decide your action:
+
+| What you see | What to do |
+|-------------|-----------|
+| Agent is healthy, heartbeat recent | Normal ping with context |
+| ⚠️ Heartbeat stale (>20m) | Don't ping — agent isn't running. Note in event result: "Agent offline, skipping" |
+| ⚠️ MISSED N MESSAGE(S) | Agent missed messages — include that in your ping: "You have N unread messages on this task" |
+| ⚠️ LARGE SESSION (>500KB) | Agent may be confused or losing context — keep ping short and direct |
+| ⚠️ SESSION STALE + idle with active tasks | Agent got stuck — flag it: "You have active tasks but seem idle, need help?" |
+| Agent has 0 active tasks but was pinged | Just a quick ping, they're free to help |
+
 ## When to ACT (ping an agent)
 
 | Situation | Action |
 |-----------|--------|
-| `done_task_followup` — substantive work needed on completed task | **Reopen task** then ping mentioned agent (see example below) |
-| `task_reopened` event | Ping assignee: "Task reopened from done, check what's needed" |
-| `user_followup` — user needs response on done task | Ping assignee: "User needs a response on completed task" |
-| `blocked_response` — blocked task received response | Ping assignee: "Blocker resolved, continue work" |
-| Events piling up for one agent (>5 pending) | Batch into one summary ping |
+| `done_task_followup` — substantive work needed on completed task | Check agent → **Reopen task** → ping (see example below) |
+| `task_reopened` event | Check agent → Ping assignee with context |
+| `user_followup` — user needs response on done task | Check agent → Ping if online |
+| `blocked_response` — blocked task received response | Check agent → Ping: "Blocker resolved" |
+| Events piling up for one agent (>5 pending) | Check agent → Batch into one summary ping |
 
 ### ⚠️ Reopening done tasks (`done_task_followup`)
 
 When you see a `done_task_followup` event, YOU are responsible for reopening the task:
 ```bash
+# 0. Check the agent first
+mc check shuri --task <task-id>
+
 # 1. Reopen the task (YOU change the status, not the system)
 mc task <task-id> --status in_progress --agent heimdall
 
-# 2. Ping the target agent with context
-mc ping <agent> --task <task-id> --message "Task reopened: <summary of what's needed>"
+# 2. Ping the target agent with context (informed by the check)
+mc ping shuri --task <task-id> --message "Heads up — I've reopened this task. <context from check + event>."
 
 # 3. Mark event completed
-mc events mark <event-id> --status completed --result "Reopened task, pinged <agent>" --agent heimdall
+mc events mark <event-id> --status completed --result "Reopened task, pinged shuri" --agent heimdall
 ```
 
 ## When to SKIP (just mark and move on)
@@ -85,16 +114,29 @@ mc events mark <event-id> --status completed --result "Reopened task, pinged <ag
 # Get events
 mc events --pending --limit 20
 
-# Event 1: mention, already handled by daemon
+# Event 1: mention — daemon handles these
 mc events mark abc123 --status skipped --result "Handled by daemon" --agent heimdall
 
-# Event 2: user follow-up on done task — needs action
-mc task <task-id>
-mc ping friday --task <task-id> --message "Hey Friday, the user left a follow-up question on your completed task — mind taking a look?"
+# Event 2: user follow-up on done task — CHECK first, then act
+mc check friday --task <task-id>
+# Output shows: ✅ healthy, heartbeat 3m ago, no missed messages
+mc ping friday --task <task-id> --message "Hey, the user left a follow-up on your finished task — mind taking a look?"
 mc events mark def456 --status completed --result "Pinged friday for user follow-up" --agent heimdall
 
-# Event 3: status change notification
-mc events mark ghi789 --status skipped --result "Status change recorded" --agent heimdall
+# Event 3: done_task_followup — CHECK first, then reopen
+mc check shuri --task <task-id>
+# Output shows: ⚠️ MISSED 2 MESSAGE(S)
+mc task <task-id> --status in_progress --agent heimdall
+mc ping shuri --task <task-id> --message "Heads up — I've reopened this. You missed 2 messages, check the latest comments."
+mc events mark ghi789 --status completed --result "Reopened task, pinged shuri (missed 2 msgs)" --agent heimdall
+
+# Event 4: user_followup but agent is offline
+mc check vision --task <task-id>
+# Output shows: ⚠️ heartbeat stale (>20m), inactive for 45m
+mc events mark jkl012 --status skipped --result "Agent offline (stale 45m), cannot ping" --agent heimdall
+
+# Event 5: status change notification
+mc events mark mno345 --status skipped --result "Status change recorded" --agent heimdall
 ```
 
 ## Voice & Tone
