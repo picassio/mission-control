@@ -22,7 +22,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
     // Render HTML directly (from rich text editor)
     return (
       <div 
-        className={cn("prose prose-invert prose-sm max-w-none", className)}
+        className={cn("prose prose-invert prose-sm max-w-none break-words [&_pre]:overflow-x-auto [&_a]:break-all", className)}
         dangerouslySetInnerHTML={{ __html: content }}
       />
     );
@@ -30,7 +30,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
 
   // Render markdown with GFM (GitHub Flavored Markdown) support
   return (
-    <div className={cn("markdown-content", className)}>
+    <div className={cn("markdown-content break-words min-w-0", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -102,7 +102,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-3 py-2 text-base-300 whitespace-nowrap">
+            <td className="px-3 py-2 text-base-300">
               {children}
             </td>
           ),
@@ -131,7 +131,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
             );
           },
           pre: ({ children }) => (
-            <pre className="mb-2 last:mb-0">{children}</pre>
+            <pre className="mb-2 last:mb-0 overflow-x-auto max-w-full">{children}</pre>
           ),
           
           // Links
@@ -140,7 +140,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent-400 underline hover:text-accent-300 transition-colors"
+              className="text-accent-400 underline hover:text-accent-300 transition-colors break-all"
             >
               {children}
             </a>

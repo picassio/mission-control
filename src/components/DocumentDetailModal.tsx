@@ -161,7 +161,7 @@ export function DocumentDetailModal({
         )}
 
         {/* Content */}
-        <div className="bg-bg-main rounded-lg border border-border p-6 max-h-[60vh] overflow-y-auto">
+        <div className="bg-bg-main rounded-lg border border-border p-6 max-h-[60vh] overflow-y-auto overflow-x-hidden min-w-0">
           {isLoading ? (
             <div className="animate-pulse space-y-4">
               <div className="h-6 bg-bg-hover rounded w-3/4" />

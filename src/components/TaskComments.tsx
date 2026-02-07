@@ -141,7 +141,7 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
             {formatRelativeTime(message.created_at)}
           </span>
         </div>
-        <div className="text-sm text-base-300 overflow-x-auto break-words [&_pre]:max-w-full [&_code]:break-all [&_a]:break-all">
+        <div className="text-sm text-base-300 overflow-hidden">
           <LazyMarkdownViewer content={message.content} />
         </div>
       </div>
