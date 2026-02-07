@@ -235,13 +235,64 @@ export function KanbanColumn({
 // ============================================
 
 // Static color configs for Tailwind purge safety
-const COLLAPSIBLE_COLORS = {
+const COLLAPSIBLE_COLORS: Record<string, {
+  bg: string; text: string; border: string; glow: string; fill: string;
+}> = {
+  gray: {
+    bg: "bg-base-700/50",
+    text: "text-base-300",
+    border: "border-base-600",
+    glow: "rgba(107, 114, 128, 0.3)",
+    fill: "from-base-700/50",
+  },
+  cyan: {
+    bg: "bg-cyan-500/10",
+    text: "text-cyan-400",
+    border: "border-cyan-500/30",
+    glow: "rgba(6, 182, 212, 0.3)",
+    fill: "from-cyan-900/30",
+  },
+  orange: {
+    bg: "bg-warning-500/10",
+    text: "text-warning-400",
+    border: "border-warning-500/30",
+    glow: "rgba(245, 158, 11, 0.3)",
+    fill: "from-amber-900/30",
+  },
+  blue: {
+    bg: "bg-info-500/10",
+    text: "text-info-400",
+    border: "border-info-500/30",
+    glow: "rgba(59, 130, 246, 0.3)",
+    fill: "from-blue-900/30",
+  },
+  yellow: {
+    bg: "bg-yellow-500/10",
+    text: "text-yellow-400",
+    border: "border-yellow-500/30",
+    glow: "rgba(234, 179, 8, 0.3)",
+    fill: "from-yellow-900/30",
+  },
+  purple: {
+    bg: "bg-secondary-500/10",
+    text: "text-secondary-400",
+    border: "border-secondary-500/30",
+    glow: "rgba(168, 85, 247, 0.3)",
+    fill: "from-purple-900/30",
+  },
   green: {
     bg: "bg-success-500/10",
     text: "text-success-400",
     border: "border-success-500/30",
     glow: "rgba(16, 185, 129, 0.3)",
     fill: "from-emerald-900/30",
+  },
+  red: {
+    bg: "bg-error-500/10",
+    text: "text-error-400",
+    border: "border-error-500/30",
+    glow: "rgba(239, 68, 68, 0.3)",
+    fill: "from-red-900/30",
   },
   slate: {
     bg: "bg-base-700/50",
@@ -250,7 +301,7 @@ const COLLAPSIBLE_COLORS = {
     glow: "rgba(107, 114, 128, 0.3)",
     fill: "from-base-700/50",
   },
-} as const;
+};
 
 interface CollapsibleColumnProps {
   tasks: Task[];
@@ -259,10 +310,12 @@ interface CollapsibleColumnProps {
   isLoading?: boolean;
   label?: string;
   icon?: React.ReactNode;
-  color?: keyof typeof COLLAPSIBLE_COLORS;
+  color?: string;
   defaultExpanded?: boolean;
   selectedTaskIds?: Set<string>;
   onToggleSelection?: (taskId: string, event: React.MouseEvent) => void;
+  status?: string;
+  hideWhenEmpty?: boolean;
 }
 
 export function CollapsibleColumn({
@@ -276,13 +329,15 @@ export function CollapsibleColumn({
   defaultExpanded = false,
   selectedTaskIds = new Set(),
   onToggleSelection,
+  status,
+  hideWhenEmpty = false,
 }: CollapsibleColumnProps) {
   const [isOpen, setIsOpen] = useState(defaultExpanded);
   const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
 
   const colors = COLLAPSIBLE_COLORS[color] || COLLAPSIBLE_COLORS.slate;
 
-  if (!isLoading && tasks.length === 0) {
+  if (!isLoading && tasks.length === 0 && hideWhenEmpty) {
     return null;
   }
 
@@ -377,6 +432,8 @@ export function CollapsibleColumn({
               <div className="shimmer h-28 rounded-xl" />
               <div className="shimmer h-28 rounded-xl" />
             </>
+          ) : tasks.length === 0 && status ? (
+            <EmptyColumnState status={status} />
           ) : (
             <>
               {visibleTasks.map((task) => (

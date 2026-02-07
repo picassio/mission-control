@@ -1,8 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents } from "../hooks";
-import { useIsMobile } from "../hooks/useIsMobile";
 import { BulkActions } from "./BulkActions";
-import { KanbanColumn, CollapsibleColumn } from "./KanbanColumns";
+import { CollapsibleColumn } from "./KanbanColumns";
 
 import { cn } from "../lib/utils";
 import type { Task, Agent, TaskPriority } from "../lib/database.types";
@@ -30,8 +29,6 @@ interface MissionQueueProps {
 }
 
 // Column display configuration with Lucide icons
-const COLUMN_STAGGER_DELAY = 0.05;
-
 const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
   inbox: { label: "Inbox", icon: <Inbox className="w-4 h-4" />, color: "gray" },
   planning: { label: "Planning", icon: <MessageCircle className="w-4 h-4" />, color: "cyan" },
@@ -44,8 +41,8 @@ const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; colo
   archived: { label: "Archived", icon: <Archive className="w-4 h-4" />, color: "slate" },
 };
 
-// Visible statuses in order (done and archived are collapsible)
-const VISIBLE_STATUSES = [
+// All kanban statuses in order
+const ALL_STATUSES = [
   "inbox",
   "planning",
   "assigned",
@@ -53,11 +50,12 @@ const VISIBLE_STATUSES = [
   "blocked",
   "testing",
   "review",
+  "done",
+  "archived",
 ] as const;
 
 // Priority configuration with Lucide icons
 export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
-  const isMobile = useIsMobile();
   const {
     data: kanban,
     loading: kanbanLoading,
@@ -199,47 +197,27 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       {/* Kanban Columns */}
       <div className="flex-1 overflow-x-auto p-4 bg-base-950 kanban-scroll">
         <div className="flex gap-5 h-full min-w-max">
-          {VISIBLE_STATUSES.map((status, index) => (
-            <KanbanColumn
-              key={status}
-              status={status}
-              config={COLUMN_CONFIG[status]}
-              tasks={filteredKanban?.[status] || []}
-              agents={agents || []}
-              onTaskSelect={onTaskSelect}
-              isLoading={kanbanLoading}
-              animationDelay={index * COLUMN_STAGGER_DELAY}
-              selectedTaskIds={selectedTaskIds}
-              onToggleSelection={toggleTaskSelection}
-            />
-          ))}
-          
-          {/* Done Column - Collapsible, expanded on desktop */}
-          <CollapsibleColumn
-            tasks={filteredKanban?.done || []}
-            agents={agents || []}
-            onTaskSelect={onTaskSelect}
-            isLoading={kanbanLoading}
-            label="Done"
-            icon={<CheckCircle2 className="w-4 h-4" />}
-            color="green"
-            defaultExpanded={!isMobile}
-            selectedTaskIds={selectedTaskIds}
-            onToggleSelection={toggleTaskSelection}
-          />
-
-          {/* Archived Column - Collapsible */}
-          <CollapsibleColumn
-            tasks={filteredKanban?.archived || []}
-            agents={agents || []}
-            onTaskSelect={onTaskSelect}
-            isLoading={kanbanLoading}
-            label="Archived"
-            icon={<Archive className="w-4 h-4" />}
-            color="slate"
-            selectedTaskIds={selectedTaskIds}
-            onToggleSelection={toggleTaskSelection}
-          />
+          {ALL_STATUSES.map((status) => {
+            const config = COLUMN_CONFIG[status];
+            const tasks = filteredKanban?.[status] || [];
+            return (
+              <CollapsibleColumn
+                key={status}
+                status={status}
+                tasks={tasks}
+                agents={agents || []}
+                onTaskSelect={onTaskSelect}
+                isLoading={kanbanLoading}
+                label={config.label}
+                icon={config.icon}
+                color={config.color}
+                defaultExpanded={status !== "archived"}
+                hideWhenEmpty={status === "archived"}
+                selectedTaskIds={selectedTaskIds}
+                onToggleSelection={toggleTaskSelection}
+              />
+            );
+          })}
         </div>
       </div>
 
