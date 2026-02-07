@@ -547,7 +547,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         </div>
 
         {/* Scroll navigation */}
-        <ScrollButtons scrollRef={scrollRef} className="absolute right-3 bottom-20 sm:bottom-20" />
+        <ScrollButtons scrollRef={scrollRef} className="absolute left-3 sm:right-3 sm:left-auto bottom-20" />
 
         {/* Footer - Save button */}
         <div className="px-4 sm:px-6 py-4 border-t border-base-700 bg-base-800 flex justify-end gap-3">
