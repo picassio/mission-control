@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents } from "../hooks";
 import { BulkActions } from "./BulkActions";
-import { KanbanColumn, CollapsibleColumn } from "./KanbanColumns";
+import { KanbanColumn, ArchivedColumn } from "./KanbanColumns";
 
 import { cn } from "../lib/utils";
 import type { Task, Agent, TaskPriority } from "../lib/database.types";
@@ -213,30 +213,23 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
           ))}
           
           {/* Done Column - Collapsible, starts expanded */}
-          <CollapsibleColumn
+          <ArchivedColumn
             tasks={filteredKanban?.done || []}
             agents={agents || []}
             onTaskSelect={onTaskSelect}
             isLoading={kanbanLoading}
             label="Done"
-            icon={<CheckCircle2 className="w-4 h-4" />}
-            color="green"
+            icon="check"
+            color="emerald"
             defaultExpanded
-            selectedTaskIds={selectedTaskIds}
-            onToggleSelection={toggleTaskSelection}
           />
 
           {/* Archived Column - Collapsible */}
-          <CollapsibleColumn
+          <ArchivedColumn
             tasks={filteredKanban?.archived || []}
             agents={agents || []}
             onTaskSelect={onTaskSelect}
             isLoading={kanbanLoading}
-            label="Archived"
-            icon={<Archive className="w-4 h-4" />}
-            color="slate"
-            selectedTaskIds={selectedTaskIds}
-            onToggleSelection={toggleTaskSelection}
           />
         </div>
       </div>
