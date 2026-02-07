@@ -53,6 +53,12 @@ const CHAT_TYPE_CONFIG: Record<
     color: "text-blue-400",
     emoji: "💬",
   },
+  subscriber_update: {
+    label: "Update",
+    icon: Bell,
+    color: "text-cyan-400",
+    emoji: "📢",
+  },
   task_assigned: {
     label: "Assigned",
     icon: UserPlus,

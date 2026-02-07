@@ -93,19 +93,21 @@ This tells you:
 
 | Situation | Action |
 |-----------|--------|
-| `mention` — agent was @mentioned in a task | Check agent → Ping with context. **BATCH**: if 3 events all mention the same agent on the same task, send ONE ping listing all responders |
+| `mention` — agent was @mentioned | Check agent → Ping with context. **BATCH** same-agent mentions into ONE ping |
+| `subscriber_update` — agent subscribed to a task got new messages | Check agent → Ping with summary. **BATCH** multiple updates into ONE ping |
 | `done_task_followup` — substantive work on completed task | Check agent → **Reopen task** → ping (see example below) |
 | `task_reopened` event | Check agent → Ping assignee with context |
 | `user_followup` — user needs response on done task | Check agent → Ping if online |
 | `blocked_response` — blocked task received response | Check agent → Ping: "Blocker resolved" |
 
-### ⚠️ Batching mentions (your KEY advantage over instant triggers)
+### ⚠️ Batching (your KEY advantage over instant triggers)
 
-When multiple helpers respond to the same agent at the same time:
+When multiple events target the same agent on the same task, **batch them**:
+
 ```
 Event 1: mention → Shuri @mentions Jarvis on task abc
 Event 2: mention → Fury @mentions Jarvis on task abc
-Event 3: mention → Friday @mentions Jarvis on task abc
+Event 3: subscriber_update → Jarvis got 2 new messages on task abc
 ```
 
 **DO NOT** ping Jarvis 3 times. Instead:
@@ -114,13 +116,15 @@ Event 3: mention → Friday @mentions Jarvis on task abc
 mc task abc
 
 # 2. Send ONE consolidated ping
-mc ping jarvis --task abc --message "Shuri, Fury, and Friday all responded to your question. Check the latest comments for their reviews."
+mc ping jarvis --task abc --message "Shuri and Fury both responded to your review request. Check the latest comments."
 
-# 3. Mark ALL 3 events as completed
-mc events mark <event-1> --status completed --result "Batched with event-2, event-3 — pinged jarvis once" --agent heimdall
+# 3. Mark ALL events as completed
+mc events mark <event-1> --status completed --result "Batched 3 events → 1 ping to jarvis" --agent heimdall
 mc events mark <event-2> --status completed --result "Batched — see event-1" --agent heimdall
 mc events mark <event-3> --status completed --result "Batched — see event-1" --agent heimdall
 ```
+
+This works for **both** `mention` and `subscriber_update` events — group by target agent + task, send one ping per agent per task.
 
 ### ⚠️ Reopening done tasks (`done_task_followup`)
 

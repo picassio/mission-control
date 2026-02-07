@@ -2,13 +2,14 @@
  * Event handlers for realtime database changes.
  *
  * Hybrid routing architecture:
- * - DAEMON (instant): assignments, subscribers, status→Telegram
- * - HEIMDALL (batched, 30s): mentions, user_followup, blocked_response,
- *     task_reopened, done_task_followup
+ * - DAEMON (instant): assignments, status→Telegram
+ * - HEIMDALL (batched, 30s): mentions, subscriber_update, user_followup,
+ *     blocked_response, task_reopened, done_task_followup
  * - JARVIS (independent, 15min): scrum master heartbeat
  *
- * Mentions route through Heimdall for batch consolidation: when 3 helpers
- * all @mention the same agent, Heimdall sends ONE ping instead of 3.
+ * Mentions and subscriber updates route through Heimdall for batch
+ * consolidation: when 3 agents post on the same task, subscribers
+ * get ONE batched ping instead of 3 context-fragmenting pings.
  */
 
 import * as fs from "fs";
@@ -358,98 +359,51 @@ async function handleAssignment(
 // ── Internal: Subscriber Notification ───────────────────
 
 async function notifySubscribers(
-  message: { task_id: string; content: string; mentions: string[] },
+  message: { task_id: string; content: string; mentions: string[]; from_agent_id?: string | null },
   task: { title: string; status: string; assignee_ids: string[] } | null,
   authorName: string,
-  isUserMessage: boolean,
+  _isUserMessage: boolean,
 ): Promise<void> {
-  const subscribers = await getTaskSubscribers(
-    message.task_id,
-    // Don't exclude any agent from subscriber list based on from_agent_id
-    // We filter based on mentions below
-  );
+  const subscribers = await getTaskSubscribers(message.task_id);
   if (!subscribers.length || !task) return;
 
+  // Skip done/archived — user_followup is already queued by handleMessageCreated
   const isActive = !["done", "archived"].includes(task.status);
-  const isUserFollowUp = task.status === "done" && isUserMessage;
-  if (!isActive && !isUserFollowUp) return;
+  if (!isActive) return;
 
   const mentionedSet = new Set(message.mentions || []);
-  const subscriberNames = subscribers.map((u) => getAgentName(u)).join(", ");
 
-  if (isUserFollowUp) {
-    console.log(`\n❓ Follow-up on DONE task: "${task.title}"`);
-  } else {
-    console.log(`\n📢 New message in "${task.title}" from ${authorName}`);
-  }
-  console.log(`   Notifying subscribers: ${subscriberNames}`);
+  // Filter to subscribers who aren't already getting mention events
+  const toNotify = subscribers.filter((agentUuid) => {
+    if (mentionedSet.has(agentUuid)) return false; // mention event handles this
+    if (!agents.get(agentUuid)) return false;
+    return true;
+  });
 
-  for (const agentUuid of subscribers) {
-    const agent = agents.get(agentUuid);
-    if (!agent) continue;
+  if (!toNotify.length) return;
 
-    // Skip @mentioned agents (they get mention triggers)
-    if (mentionedSet.has(agentUuid)) {
-      console.log(`   ⏭️ Skipping ${agent.name} (was @mentioned)`);
-      continue;
-    }
+  const names = toNotify.map((u) => getAgentName(u)).join(", ");
+  console.log(`\n📢 New message in "${task.title}" from ${authorName}`);
+  console.log(`   Queuing subscriber updates: ${names}`);
 
-    // For done follow-ups, only notify assignees
-    if (isUserFollowUp && !task.assignee_ids?.includes(agentUuid)) continue;
-
-    // Clear cooldown for user follow-ups and blocked responses
-    if (isUserFollowUp) clearCooldown(message.task_id, agentUuid);
-
-    if (!shouldTrigger(message.task_id, agentUuid)) continue;
-    markTriggered(message.task_id, agentUuid);
-
-    const reason = buildSubscriberReason(
-      task,
-      message,
-      authorName,
-      agentUuid,
-      isUserFollowUp,
-    );
-
-    console.log(`   🔔 Triggering ${agent.name} for task update`);
-    await pingAgent({
-      agentName: agent.name,
+  // Route through Heimdall for batch consolidation.
+  // When 3 agents post on same task, subscribers get ONE batched ping
+  // instead of 3 separate pings that fragment context.
+  for (const agentUuid of toNotify) {
+    await queueEvent({
+      eventType: "subscriber_update",
       taskId: message.task_id,
-      message: reason,
+      targetAgentId: agentUuid,
+      sourceAgentId: message.from_agent_id || undefined,
+      priority: 2,
+      payload: {
+        task_title: task.title,
+        task_status: task.status,
+        author: authorName,
+        content: message.content?.slice(0, 300),
+      },
     });
   }
-}
-
-function buildSubscriberReason(
-  task: { status: string; assignee_ids: string[]; title: string },
-  message: { task_id: string; content: string },
-  authorName: string,
-  agentUuid: string,
-  isUserFollowUp: boolean,
-): string {
-  if (isUserFollowUp) {
-    return tmpl.userFollowup({
-      messageContent: message.content,
-      taskId: message.task_id,
-    });
-  }
-  if (task.status === "review") {
-    return tmpl.reviewNotice(authorName);
-  }
-  if (task.status === "blocked") {
-    const isAssignee = task.assignee_ids?.includes(agentUuid);
-    if (isAssignee) {
-      clearCooldown(message.task_id, agentUuid);
-      return tmpl.blockedResponse({
-        taskTitle: task.title,
-        authorName,
-        messageContent: message.content,
-        taskId: message.task_id,
-      });
-    }
-    return tmpl.blockedHelper(authorName);
-  }
-  return tmpl.subscriberUpdate(authorName, task.status);
 }
 
 // ── Internal: Mentions ──────────────────────────────────

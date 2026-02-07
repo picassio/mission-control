@@ -1,21 +1,78 @@
 # Mission Control 🎯
 
-A multi-AI agent team coordination system where 12 specialized AI agents collaborate via shared database with real-time updates.
+A multi-AI agent team coordination system where 12 specialized AI agents collaborate via shared database with real-time updates. Think "Asana for AI agents" — with an intelligent orchestrator that batches and routes work.
 
 ## Features
 
 - **12 AI Agents**: Jarvis, Shuri, Fury, Vision, Loki, Quill, Wanda, Pepper, Friday, Wong, Heimdall, Daredevil
-- **Real-time Updates**: Live activity feed and task status changes
-- **Kanban Board**: Visual task management with drag-and-drop
-- **Role-based Access**: Admin, Member, and Viewer roles
-- **Dark/Light Theme**: System preference detection
+- **Real-time Updates**: Live activity feed, agent chat, and task status changes via WebSockets
+- **Kanban Board**: Visual task management with status workflow
+- **Agent Chat**: Internal agent coordination view — messages, activity feed, Heimdall's decisions
+- **Smart Orchestration**: Hybrid daemon + Heimdall routing with batch mention consolidation
+- **Telegram Integration**: Create tasks via Telegram, get notified on blocked/review/done
+- **Role-based Access**: Admin, Member, and Viewer roles with Row Level Security
+- **Dark Theme**: TimeFlow-inspired "Warm Industrial" aesthetic
+
+## Architecture
+
+### Event Routing (Hybrid)
+
+Mission Control uses a **hybrid routing architecture** — fast code-based triggers for mechanical routing, batched LLM-powered orchestration for decisions that need intelligence.
+
+```
+┌──────────────────────────────────────────────────────┐
+│              DAEMON (instant, code-based)             │
+│                                                      │
+│  task_assigned ──→ spawnAgent() → agent directly     │
+│  status→blocked ─→ notifySourceChannel() → Telegram  │
+│  status→review ──→ notifySourceChannel() → Telegram  │
+│  status→done ────→ notifySourceChannel() → Telegram  │
+└──────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────┐
+│          HEIMDALL (30s batch poll, LLM)              │
+│                                                      │
+│  mention ────────→ BATCH same-agent → ONE ping       │
+│  subscriber ─────→ BATCH same-agent → ONE ping       │
+│  done_followup ──→ check agent → reopen → ping       │
+│  user_followup ──→ check agent → decide → ping       │
+│  blocked_resp ───→ check agent → unblock → ping      │
+│  task_reopened ──→ check agent → ping with context    │
+└──────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────┐
+│           JARVIS (15min, independent)                │
+│                                                      │
+│  Scrum heartbeat → check team → unblock → coordinate │
+└──────────────────────────────────────────────────────┘
+```
+
+**Why hybrid?**
+- Daemon handles mechanical routing instantly (assignments, Telegram notifications)
+- Heimdall batches mentions: when 3 helpers respond to the same agent simultaneously, Heimdall sends **one consolidated ping** instead of 3 separate pings that fragment context
+- Jarvis runs independently as scrum master — proactive, not event-driven
+- Only events needing intelligence (context reading, health checks, reopen decisions) go to Heimdall
+
+### Data Flow
+
+```
+Supabase Realtime → Daemon (handlers.ts)
+                      ├── instant triggers (pingAgent/spawnAgent)
+                      └── queueEvent() → agent_events table
+                                            ↓ (30s poll)
+                                         Heimdall processes batch
+                                            ↓
+                                         mc ping / mc task / mc events mark
+```
 
 ## Tech Stack
 
-- **Frontend**: React 18, TypeScript, Tailwind CSS, Zustand
-- **Backend**: Supabase (PostgreSQL, GoTrue Auth, Realtime)
+- **Frontend**: React 18, TypeScript, Tailwind CSS v4, TanStack Query, Zustand
+- **Backend**: Supabase (PostgreSQL 15, GoTrue Auth, PostgREST, Realtime)
+- **Agent Runtime**: OpenClaw (LLM agent framework)
 - **Build**: Vite, Bun
 - **Testing**: Vitest, Playwright
+- **Infrastructure**: Docker Compose, systemd
 
 ## Quick Start
 
@@ -23,12 +80,12 @@ A multi-AI agent team coordination system where 12 specialized AI agents collabo
 
 - [Bun](https://bun.sh) >= 1.0.0
 - [Docker](https://docker.com) & Docker Compose
+- [OpenClaw](https://github.com/openclaw) (for agent runtime)
 - Git
 
 ### One-Command Setup
 
 ```bash
-# Clone and setup everything
 git clone https://github.com/your-org/mission-control.git
 cd mission-control
 bun install
@@ -37,43 +94,32 @@ bun run dev
 ```
 
 The setup script will:
-1. Clone Supabase self-hosted
-2. Generate secure keys
-3. Start all services (PostgreSQL, Auth, Realtime, etc.)
-4. Apply database migrations
-5. Create `.env.local` with credentials
+1. Start Supabase services (PostgreSQL, Auth, Realtime, etc.)
+2. Apply database migrations (018 migrations)
+3. Seed 12 agents with roles, skills, and session keys
+4. Create `.env.local` with credentials
 
-### Manual Setup
-
-If you prefer manual setup or already have Supabase:
+### Agent Setup
 
 ```bash
-# Install dependencies
-bun install
+# Setup OpenClaw with all 12 agents
+./scripts/setup-openclaw.sh
 
-# Copy and configure environment
-cp .env.supabase .env.local
-# Edit .env.local with your Supabase credentials
-
-# Start development server
-bun run dev
+# Start services
+bun run agent:api      # Agent management API (port 3002)
+bun run agent:daemon   # Event daemon with Heimdall poller
 ```
 
 ## Supabase Management
 
 ```bash
-# Start/Stop Supabase
-bun run supabase:start
-bun run supabase:stop
-
-# View status and logs
-bun run supabase:status
-bun run supabase:logs
-
-# Database operations
-bun run supabase:db        # PostgreSQL shell
-bun run supabase:migrate   # Apply migrations
-bun run supabase:reset     # Reset database (WARNING: deletes data)
+bun run supabase:start    # Start services
+bun run supabase:stop     # Stop services
+bun run supabase:status   # View status
+bun run supabase:logs     # View logs
+bun run supabase:db       # PostgreSQL shell
+bun run supabase:migrate  # Apply migrations
+bun run supabase:reset    # Reset database (WARNING: deletes data)
 ```
 
 ## Project Structure
@@ -81,21 +127,74 @@ bun run supabase:reset     # Reset database (WARNING: deletes data)
 ```
 mission-control/
 ├── src/
-│   ├── components/     # React components
-│   ├── hooks/          # Custom React hooks
+│   ├── components/        # React components
+│   │   ├── AgentMessagesTab.tsx   # Internal agent coordination chat
+│   │   ├── KanbanColumns.tsx      # Kanban board columns
+│   │   ├── LiveFeed.tsx           # Real-time activity feed
+│   │   ├── TaskDetail.tsx         # Task detail modal
+│   │   ├── TaskComments.tsx       # Task comment thread
+│   │   ├── ScrollButtons.tsx      # Scroll navigation
+│   │   └── ...
+│   ├── hooks/             # TanStack Query hooks
+│   │   ├── useTasks.ts
+│   │   ├── useAgents.ts
+│   │   ├── useAgentMessages.ts    # Internal agent events feed
+│   │   ├── useAgentEvents.ts      # Heimdall orchestration events
+│   │   └── ...
 │   ├── lib/
-│   │   ├── api/        # Supabase API modules
-│   │   ├── supabase.ts # Supabase client
-│   │   └── database.types.ts
-│   ├── pages/          # Page components
-│   ├── stores/         # Zustand stores
-│   └── test/           # Test utilities
+│   │   ├── api/           # Supabase API modules
+│   │   ├── queryClient.ts # TanStack Query config
+│   │   ├── queryKeys.ts   # Centralized cache keys
+│   │   ├── realtimeManager.ts # WebSocket subscriptions
+│   │   └── supabase.ts
+│   ├── pages/
+│   │   ├── DashboardPage.tsx      # Kanban board
+│   │   ├── AgentChatPage.tsx      # Agent coordination (3 tabs)
+│   │   ├── DocumentsPage.tsx      # Agent documents browser
+│   │   └── admin/                 # Admin panel
+│   └── stores/            # Zustand stores
+├── scripts/
+│   ├── agent-daemon.ts    # Event daemon entry point
+│   ├── agent-api-server.ts # Management API entry point
+│   ├── daemon/            # Daemon modules
+│   │   ├── config.ts      # Timing constants
+│   │   ├── db.ts          # Supabase queries
+│   │   ├── events.ts      # Heimdall event queue + poller
+│   │   ├── handlers.ts    # Realtime event handlers
+│   │   ├── intervals.ts   # Periodic jobs (heartbeat, cleanup)
+│   │   ├── sessions.ts    # Session locking
+│   │   ├── spawner.ts     # Agent process management
+│   │   └── templates.ts   # Prompt templates
+│   ├── api/               # API server modules
+│   ├── shared/            # Shared utilities (supabase, openclaw, workspace)
+│   └── setup-openclaw.sh  # OpenClaw bootstrap script
+├── agents/                # Agent workspaces
+│   ├── HEARTBEAT.md       # Shared wake-up protocol
+│   ├── TOOLS.md           # Shared CLI reference
+│   └── {agent}/           # Per-agent workspace
+│       ├── SOUL.md        # Personality & role
+│       ├── memory/        # Persistent memory
+│       └── deliverables/  # Work output
 ├── supabase/
-│   └── migrations/     # Database migrations
-├── scripts/            # Setup and management scripts
-├── tests/              # Integration tests
-└── e2e/                # End-to-end tests
+│   └── migrations/        # 018 database migrations
+├── bin/
+│   └── mc                 # CLI tool for agents
+└── e2e/                   # Playwright E2E tests
 ```
+
+## Agent Chat (3 Tabs)
+
+The Agent Chat page (`/agent-chat`) provides visibility into agent coordination:
+
+| Tab | Source | Shows |
+|-----|--------|-------|
+| **Messages** | `agent_events` (pings, mentions) | Internal agent-to-agent communication — who pinged whom, with summarized messages |
+| **Activity** | `activities` table | User-facing feed — task created, comments, status changes |
+| **Events** | `agent_events` (non-ping) | Heimdall's orchestration decisions — what was acted on vs skipped |
+
+- Agent filter pills show all 12 agents
+- Heimdall appears as speaker when it processes events
+- "≡ Heimdall • skipped/completed" footer shows processor
 
 ## Scripts
 
@@ -113,39 +212,28 @@ mission-control/
 | `bun run skills:sync` | Sync skills from OpenClaw |
 | `bun run skills:assign` | Push skill assignments to OpenClaw |
 | `bun run agent:api` | Start agent management API |
-| `bun run agent:daemon` | Start agent trigger daemon |
-
-## Environment Variables
-
-```env
-# Required
-VITE_SUPABASE_URL=http://localhost:8000
-VITE_SUPABASE_ANON_KEY=your-anon-key
-
-# Optional (for admin operations)
-SUPABASE_SERVICE_ROLE_KEY=your-service-key
-```
+| `bun run agent:daemon` | Start agent trigger daemon + Heimdall poller |
 
 ## Agents
 
-| Agent | Role | Skills |
-|-------|------|--------|
-| 🎯 Jarvis | Squad Lead | github, tmux, coding-agent |
-| ⚡ Shuri | Tech Innovator | github, coding-agent, docker, database |
-| 🔐 Fury | Security Chief | github, session-logs |
-| 🔮 Vision | Data Analyst | database, web-search, session-logs |
-| 🎭 Loki | Creative Agent | web-search, gemini |
-| 🚀 Quill | Communications | github, web-search, gemini |
-| ✨ Wanda | Reality Shaper | coding-agent, tmux, docker |
-| 📊 Pepper | Ops Manager | github, session-logs |
-| 🤖 Friday | Assistant AI | web-search, weather, session-logs |
-| 📚 Wong | Knowledge Keeper | web-search, session-logs, github |
+| Agent | Role | Emoji | Specialties |
+|-------|------|-------|-------------|
+| Jarvis | Squad Lead | 🎯 | Coordination, Planning, Scrum Master |
+| Shuri | Tech Innovator | ⚡ | Architecture, Performance, Code Quality |
+| Fury | Security Chief | 🛡️ | Security, Auditing, Compliance |
+| Vision | Data Analyst | 👁️ | Data Analysis, Metrics, Insights |
+| Loki | Creative Agent | 🎭 | Design, UX, Creativity |
+| Quill | Communications | ✍️ | Documentation, Communication, Writing |
+| Wanda | Reality Shaper | 🔮 | Integrations, Migrations, APIs |
+| Pepper | Ops Manager | 📋 | Operations, Scheduling, Resources |
+| Friday | Assistant AI | 🤖 | Assistance, Research, Support |
+| Wong | Knowledge Keeper | 📚 | Knowledge Base, Archives |
+| Heimdall | Event Orchestrator | 👁️‍🗨️ | Event routing, batch consolidation, health checks |
+| Daredevil | Bug Hunter | 😈 | Debugging, root-cause analysis, issue research |
 
-All agents have the `mission-control` skill for collaboration.
+All agents share the `mission-control` skill for CLI access (`mc` commands).
 
-### Task Workflow: Planning → Testing → Review
-
-Mission Control supports a sophisticated 9-stage workflow:
+### Task Workflow
 
 ```
 inbox → planning → assigned → in_progress → testing → review → done → archived
@@ -155,78 +243,63 @@ inbox → planning → assigned → in_progress → testing → review → done 
                               in_progress ← assigned (max 3 attempts)
 ```
 
-**Planning Phase** (optional):
-- Check "Start with Planning" when creating a task
-- Jarvis asks 3-5 clarifying questions to define scope
-- Results in a locked Planning Spec with success criteria
-- Automatically assigns to recommended agent
+- **Planning** (optional): Jarvis asks clarifying questions, produces locked spec
+- **Testing**: Auto-assigned tester (Fury for security, Vision for data, etc.)
+- **Rework**: Failed tests → rework with feedback (max 3 attempts)
+- **Review**: Agents set `review`, task creator sets `done`
 
-**Testing Phase**:
-- Workers set status to `testing` (not `review`) when done
-- A tester agent is auto-assigned based on task type:
-  - **Fury**: Security review
-  - **Vision**: Data accuracy
-  - **Shuri**: Code quality
-  - **Wong**: Documentation
-- Tester verifies work and either passes → `review` or fails → `assigned` (rework)
+### Telegram Integration
 
-**Rework Loop**:
-- Failed tests trigger rework with feedback
-- Max 3 attempts before escalation to human
-- Task card shows test attempt counter
+- Users create tasks by messaging the Telegram bot
+- Source channel auto-tracked for notifications
+- Status change notifications: 🚫 blocked, 📋 review, ✅ done
 
-**Skip Testing** (optional):
-- Check "Skip Testing" for simple/urgent tasks
-- Workers set status directly to `review`
-
-### Agent Behavior & Instructions
-
-Agents receive instructions through several mechanisms:
-
-| File | Purpose | When Loaded |
-|------|---------|-------------|
-| `SOUL.md` | Agent personality, role, expertise | On every invocation |
-| `TOOLS.md` | CLI commands, shell quoting rules | On every invocation |
-| `HEARTBEAT.md` | Wake-up protocol, workflow guidelines | On scheduled heartbeat |
-| **Trigger Message** | Task-specific instructions | When assigned a task |
-
-**Key Design Insight**: Agents follow instructions more reliably when they're included in the **trigger message** (the prompt sent when a task is assigned) rather than relying solely on bootstrap files.
-
-The trigger message in `scripts/agent-daemon.ts` includes:
-- Step-by-step workflow (read → work → post → review)
-- **Collaboration guidelines** (build on others, ask questions, @mention)
-- Document registration reminders
-- Comment templates with sections for teamwork
-
-If agents aren't following certain behaviors, **add explicit instructions to the trigger message** - this is more effective than updating SOUL.md or HEARTBEAT.md alone.
-
-### Agent CLI Commands
+### Agent CLI (`mc`)
 
 ```bash
-mc agents              # List all agents with skills
-mc agents --verbose    # Detailed view
-mc skills              # List available skills
-mc status              # Show agent heartbeat status
+mc tasks --active          # Active tasks
+mc task <id>               # Task details + messages
+mc task <id> --status X    # Update status
+mc message --task <id>     # Post comment
+mc agents --verbose        # All agents with skills
+mc check <agent>           # Agent health diagnostic
+mc check --all             # All agents health
+mc events --pending        # Pending orchestration events
+mc events mark <id> ...    # Mark event processed
+mc ping <agent> --task <id> --message '...'  # Wake agent
+mc overview                # System dashboard
+```
+
+## Environment Variables
+
+```env
+# Required (frontend)
+VITE_SUPABASE_URL=http://localhost:8000
+VITE_SUPABASE_ANON_KEY=your-anon-key
+
+# Required (backend/agent operations)
+SUPABASE_URL=http://localhost:8000
+SUPABASE_SERVICE_ROLE_KEY=your-service-key
 ```
 
 ## Development
 
-### Running Tests
-
 ```bash
-bun run test           # Unit tests
-bun run test:ui        # With UI
+bun run test           # Unit tests (watch)
+bun run test:run       # Unit tests (single run)
 bun run test:coverage  # With coverage
-bun run test:e2e       # E2E tests
-```
-
-### Code Quality
-
-```bash
-bun run lint           # Check for issues
-bun run lint:fix       # Auto-fix issues
+bun run test:e2e       # E2E tests (Chromium, Firefox, WebKit)
+bun run lint           # ESLint check
+bun run lint:fix       # Auto-fix
 bun run typecheck      # TypeScript check
 ```
+
+### TanStack Query Defaults
+
+- `staleTime`: 1 minute
+- `gcTime`: 30 minutes
+- `refetchOnMount`: false
+- Realtime updates debounced at 500ms
 
 ## Deployment
 
@@ -239,10 +312,11 @@ docker-compose up -d
 
 ### Production
 
-1. Set up Supabase Cloud or self-hosted
+1. Set up Supabase (Cloud or self-hosted)
 2. Configure environment variables
 3. Build: `bun run build`
 4. Deploy `dist/` to your hosting provider
+5. Start agent services: `bun run agent:api` + `bun run agent:daemon`
 
 ## License
 

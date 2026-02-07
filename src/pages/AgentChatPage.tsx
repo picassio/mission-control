@@ -76,6 +76,7 @@ const EVENT_TYPE_CONFIG: Record<
   { label: string; color: string; icon: string }
 > = {
   mention: { label: "Mention", color: "text-blue-400", icon: "💬" },
+  subscriber_update: { label: "Subscriber", color: "text-cyan-400", icon: "📢" },
   task_assigned: { label: "Assigned", color: "text-emerald-400", icon: "📋" },
   task_status_change: { label: "Status", color: "text-amber-400", icon: "🔄" },
   message: { label: "Message", color: "text-base-400", icon: "💭" },
