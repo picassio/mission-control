@@ -241,6 +241,9 @@ interface ArchivedColumnProps {
   agents: Agent[];
   onTaskSelect: (taskId: string) => void;
   isLoading?: boolean;
+  label?: string;
+  icon?: "archive" | "check";
+  color?: string;
 }
 
 export function ArchivedColumn({
@@ -248,6 +251,9 @@ export function ArchivedColumn({
   agents,
   onTaskSelect,
   isLoading,
+  label = "Archived",
+  icon = "archive",
+  color = "slate",
 }: ArchivedColumnProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
@@ -277,7 +283,10 @@ export function ArchivedColumn({
     >
       {!isExpanded && (
         <div
-          className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-base-700/50 to-transparent transition-all duration-500"
+          className={cn(
+            "absolute bottom-0 left-0 right-0 bg-gradient-to-t to-transparent transition-all duration-500",
+            icon === "check" ? `from-${color}-900/30` : "from-base-700/50",
+          )}
           style={{ height: `${fillPercent}%` }}
         />
       )}
@@ -294,11 +303,11 @@ export function ArchivedColumn({
         {isExpanded ? (
           <>
             <div className="flex items-center gap-2">
-              <span className="text-text-muted">
-                <Archive className="w-4 h-4" />
+              <span className={icon === "check" ? `text-${color}-400` : "text-text-muted"}>
+                {icon === "check" ? <CheckCircle2 className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
               </span>
-              <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
-                Archived
+              <span className={cn("text-xs font-bold uppercase tracking-wider", icon === "check" ? `text-${color}-400` : "text-text-muted")}>
+                {label}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -366,8 +375,8 @@ export function ArchivedColumn({
       )}
 
       {!isExpanded && tasks.length > 0 && (
-        <div className="flex-1 flex flex-col items-center justify-center text-text-muted relative z-10">
-          <Archive className="w-5 h-5 mb-3 opacity-50" />
+        <div className={cn("flex-1 flex flex-col items-center justify-center relative z-10", icon === "check" ? `text-${color}-400/60` : "text-text-muted")}>
+          {icon === "check" ? <CheckCircle2 className="w-5 h-5 mb-3 opacity-50" /> : <Archive className="w-5 h-5 mb-3 opacity-50" />}
           <span
             className="text-xs font-medium tracking-wider whitespace-nowrap"
             style={{
@@ -375,7 +384,7 @@ export function ArchivedColumn({
               textOrientation: "mixed",
             }}
           >
-            ARCHIVED
+            {label.toUpperCase()}
           </span>
         </div>
       )}

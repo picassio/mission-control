@@ -43,7 +43,7 @@ const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; colo
   archived: { label: "Archived", icon: <Archive className="w-4 h-4" />, color: "slate" },
 };
 
-// Visible statuses in order (archived is separate, collapsed by default)
+// Visible statuses in order (done and archived are collapsible)
 const VISIBLE_STATUSES = [
   "inbox",
   "planning",
@@ -52,7 +52,6 @@ const VISIBLE_STATUSES = [
   "blocked",
   "testing",
   "review",
-  "done",
 ] as const;
 
 // Priority configuration with Lucide icons
@@ -213,6 +212,17 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
             />
           ))}
           
+          {/* Done Column - Collapsible */}
+          <ArchivedColumn
+            tasks={filteredKanban?.done || []}
+            agents={agents || []}
+            onTaskSelect={onTaskSelect}
+            isLoading={kanbanLoading}
+            label="Done"
+            icon="check"
+            color="emerald"
+          />
+
           {/* Archived Column - Collapsible */}
           <ArchivedColumn
             tasks={filteredKanban?.archived || []}
