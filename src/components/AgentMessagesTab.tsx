@@ -260,23 +260,92 @@ export default function MessagesTab() {
 
 // ── Chat Entry ──────────────────────────────────────────
 
+/**
+ * Extract a clean, human-readable summary for display.
+ * The raw template stays in the DB for agents; the UI shows the gist.
+ */
 function extractMessage(entry: AgentChatEntry): string {
   const p = entry.payload || {};
-  // agent_ping: message in payload
-  if (p.message) return p.message as string;
-  // mention: content
-  if (p.content) return p.content as string;
-  if (p.message_content) return p.message_content as string;
-  // status change
-  if (p.new_status) return `Status → ${p.new_status}`;
-  if (p.task_title) return p.task_title as string;
-  // result
-  if (entry.result) {
+  const raw = (p.message || p.content || p.message_content || "") as string;
+
+  // For agent_ping events, summarize verbose templates
+  if (entry.event_type === "agent_ping" && raw) {
+    return summarizePing(raw, p);
+  }
+
+  // Status change
+  if (p.new_status) {
+    const old = p.old_status ? `${p.old_status} → ` : "";
+    return `${old}${p.new_status}`;
+  }
+
+  // For other events, use result action/reason if available (Heimdall's decisions)
+  if (!raw && entry.result) {
     const r = entry.result;
     if (r.action) return r.action as string;
     if (r.reason) return r.reason as string;
   }
+
+  // Mention/message content — show as-is (usually short)
+  if (raw) return raw;
+
+  // Fallback to task title
+  if (p.task_title) return p.task_title as string;
+
   return "";
+}
+
+/** Summarize verbose daemon ping templates into clean one-liners */
+function summarizePing(
+  raw: string,
+  payload: Record<string, unknown>,
+): string {
+  const taskTitle = (payload.task_title as string) || "";
+
+  // Heimdall trigger
+  if (raw.includes("pending events")) return "New events to process";
+
+  // Task assignment (STEP 1/2/3... template)
+  const taskMatch = raw.match(/^TASK: "(.+?)"/);
+  if (taskMatch) return `Assigned: "${taskMatch[1]}"`;
+
+  // Review notification
+  const reviewMatch = raw.match(/Task "(.+?)" is in review/);
+  if (reviewMatch) return `Ready for review: "${reviewMatch[1]}"`;
+
+  // Mention ping
+  const mentionMatch = raw.match(
+    /@mentioned in "(.+?)"/,
+  );
+  if (mentionMatch) return `Mentioned in "${mentionMatch[1]}"`;
+
+  // Rework
+  if (raw.includes("REWORK") || raw.includes("failed tests"))
+    return "Task needs rework";
+
+  // Scrum master
+  if (raw.includes("SCRUM MASTER") || raw.includes("scrum master"))
+    return "Scrum check-in";
+
+  // Blocked response
+  if (raw.includes("UNBLOCK")) return "Blocker resolved — continue work";
+
+  // Reopened
+  if (raw.includes("reopened")) return "Task reopened — check context";
+
+  // Subscriber notification
+  if (raw.includes("New message on"))
+    return `New activity${taskTitle ? ` on "${taskTitle}"` : ""}`;
+
+  // Short enough already — show as-is
+  const MAX_DISPLAY = 100;
+  if (raw.length <= MAX_DISPLAY) return raw;
+
+  // Fallback: first line, trimmed
+  const firstLine = raw.split("\n")[0].replace(/^[#*\s]+/, "").trim();
+  return firstLine.length > MAX_DISPLAY
+    ? firstLine.slice(0, MAX_DISPLAY - 1) + "…"
+    : firstLine;
 }
 
 const ChatEntry = memo(function ChatEntry({
