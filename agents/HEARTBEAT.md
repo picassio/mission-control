@@ -59,6 +59,7 @@ mc task <task-id> --status testing --agent YOUR_NAME
 - **Research → `review`**, **Implementation → `testing`**
 - **Only the task creator** (or reviewer) should mark tasks `done`
 - **Post a comment** explaining WHY when changing status
+- **Reopening done tasks**: If you discover more work is needed on a `done` task, change status to `in_progress` FIRST, then post your @mention message
 
 ### ⚠️ CRITICAL: Always @mention the task creator when submitting for review!
 

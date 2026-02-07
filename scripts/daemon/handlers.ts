@@ -457,10 +457,23 @@ async function handleMentions(
     .eq("id", taskId)
     .single();
 
-  // Skip mentions on done/archived tasks
-  if (task && ["done", "archived"].includes(task.status)) {
-    console.log(`   ⏭️ Skipping mentions on ${task.status} task`);
+  // Skip mentions on archived tasks entirely
+  if (task?.status === "archived") {
+    console.log(`   ⏭️ Skipping mentions on archived task`);
     return;
+  }
+
+  // For done tasks: check if the message is substantive (not just celebration)
+  if (task?.status === "done") {
+    const celebrationPatterns = /^(great|thanks|thank you|awesome|nice|good|well done|congrats|perfect|excellent|👍|🎉|✅)/i;
+    const isSubstantive = messageContent.length > 100 || !celebrationPatterns.test(messageContent.trim());
+    if (!isSubstantive) {
+      console.log(`   ⏭️ Skipping celebratory mention on done task`);
+      return;
+    }
+    // Reopen the task since someone needs more work
+    console.log(`   🔄 Reopening done task for substantive @mention`);
+    await supabase.from("tasks").update({ status: "in_progress" }).eq("id", taskId);
   }
 
   for (const agentId of mentionedIds) {
