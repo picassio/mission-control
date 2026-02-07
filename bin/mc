@@ -1621,8 +1621,13 @@ async function checkAgent() {
 
   console.log(`\n🔍 AGENT CHECK: ${agent.avatar_emoji} ${agent.name}`);
   console.log(`${'─'.repeat(50)}`);
-  console.log(`Status:     ${agent.status}${isStale ? ' ⚠️ STALE' : ''}`);
-  console.log(`Heartbeat:  ${heartbeatStr}${isStale ? ' (>20m — likely not running)' : ''}`);
+  // idle agents with stale heartbeats are available, not offline
+  // they wake up when pinged — only flag if active status but stale
+  const statusNote = agent.status === 'idle' 
+    ? ' (available — wakes on ping)' 
+    : isStale ? ' ⚠️ STALE' : '';
+  console.log(`Status:     ${agent.status}${statusNote}`);
+  console.log(`Heartbeat:  ${heartbeatStr}${isStale && agent.status !== 'idle' ? ' (>20m — may need attention)' : ''}`);
   console.log(`Role:       ${agent.role}`);
   console.log(`Session:    ${agent.session_key || 'none'}`);
 
@@ -1755,7 +1760,9 @@ async function checkAgent() {
         console.log(`  ⚠️ LARGE SESSION (${sizeKB}KB) — may be near context limit`);
       }
       if (sessionAge > 30) {
+        if (agent.status !== 'idle') {
         console.log(`  ⚠️ SESSION STALE (${sessionAge}m) — agent may not be running`);
+      }
       }
     } else {
       console.log(`\n🧠 Session: No active sessions`);
@@ -1767,8 +1774,9 @@ async function checkAgent() {
   // 7. Summary verdict
   console.log(`\n${'─'.repeat(50)}`);
   const issues: string[] = [];
-  if (isStale) issues.push('heartbeat stale (>20m)');
-  if (lastMsgAge !== null && lastMsgAge > 30) issues.push(`inactive for ${lastMsgAge}m`);
+  // idle agents are available — only flag stale heartbeat if actively working
+  if (isStale && agent.status !== 'idle') issues.push('heartbeat stale (>20m)');
+  if (lastMsgAge !== null && lastMsgAge > 30 && agent.status !== 'idle') issues.push(`inactive for ${lastMsgAge}m`);
   if (agent.status === 'idle' && (activeTasks?.length || 0) > 0) issues.push('idle but has active tasks');
 
   if (issues.length === 0) {
@@ -1869,9 +1877,9 @@ async function checkAllAgents() {
     const session = sessionInfo.get(a.id);
     const sessStr = session ? `${session.sizeKB}KB` : '—';
 
-    // Issues
+    // Issues — idle agents are available (wake on ping), not offline
     const issues: string[] = [];
-    if (isStale) issues.push('offline');
+    if (isStale && a.status !== 'idle') issues.push('stale heartbeat');
     if (taskCount > 0 && a.status === 'idle') issues.push('idle+tasks');
     if (session && session.sizeKB > 500) issues.push('large session');
     if (pendCount > 0) issues.push(`${pendCount} pending`);
