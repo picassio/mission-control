@@ -146,25 +146,6 @@ async function getAgentDeliveryContext(
   }
 }
 
-// Clear an agent's session (used when token limit is exceeded)
-function clearAgentSession(agentName: string): boolean {
-  try {
-    const agentNameLower = agentName.toLowerCase();
-    const sessionsPath = path.join(
-      process.env.HOME || "/home/ubuntu",
-      `.openclaw/agents/${agentNameLower}/sessions/sessions.json`,
-    );
-    fs.writeFileSync(sessionsPath, "{}");
-    console.log(
-      `   🧹 Cleared session for ${agentName} (token limit recovery)`,
-    );
-    return true;
-  } catch (err) {
-    console.error(`   ⚠️ Failed to clear ${agentName} session:`, err);
-    return false;
-  }
-}
-
 // Check if stderr indicates token limit exceeded
 function isTokenLimitError(stderr: string): boolean {
   return (
@@ -554,10 +535,12 @@ START NOW by reading the task and messages.`;
       releaseSession(lockKey);
 
       if (code !== 0) {
-        // Check for token limit error - auto-clear session
+        // Check for token limit error - OpenClaw's safeguard mode should auto-compact
+        // Don't clear session - just log the error
         if (isTokenLimitError(stderr)) {
-          console.error(`   ❌ Token limit exceeded for ${agentName}`);
-          clearAgentSession(agentName);
+          console.error(
+            `   ❌ Token limit exceeded for ${agentName} - OpenClaw should auto-compact`,
+          );
           return;
         }
 
