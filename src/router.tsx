@@ -28,6 +28,7 @@ const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 const AdminSkills = lazy(() => import("./pages/admin/AdminSkills"));
 const AdminBootstrap = lazy(() => import("./pages/admin/AdminBootstrap"));
 const AdminLogs = lazy(() => import("./pages/admin/AdminLogs"));
+const AgentChat = lazy(() => import("./pages/AgentChatPage"));
 const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 
 // ============================================
@@ -187,6 +188,10 @@ export const router = createBrowserRouter([
       {
         path: "documents",
         element: <DocumentsPage />,
+      },
+      {
+        path: "agent-chat",
+        element: <AgentChat />,
       },
     ],
   },

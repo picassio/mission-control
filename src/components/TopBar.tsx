@@ -21,7 +21,8 @@ import {
   Bot, 
   ClipboardList,
   Wifi,
-  FileText
+  FileText,
+  MessageSquare
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
@@ -122,6 +123,16 @@ export const TopBar = memo(function TopBar({
         >
           <FileText className="w-4 h-4" />
           <span className="text-sm">Docs</span>
+        </button>
+
+        {/* Agent Chat Link */}
+        <button
+          onClick={() => navigate("/agent-chat")}
+          className="hidden sm:flex items-center gap-2 px-3 py-2 text-base-400 hover:text-base-100 hover:bg-base-800 rounded-lg transition-colors"
+          title="Agent coordination chat"
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span className="text-sm">Chat</span>
         </button>
 
         {/* Admin Link */}

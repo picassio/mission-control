@@ -158,6 +158,19 @@ export const documentKeys = {
 };
 
 // ============================================================================
+// Agent Events
+// ============================================================================
+
+export const eventKeys = {
+  /** All event-related queries */
+  all: ['events'] as const,
+
+  /** Event list with filters */
+  list: (filters?: { status?: string; limit?: number }) =>
+    [...eventKeys.all, 'list', filters ?? {}] as const,
+};
+
+// ============================================================================
 // Combined export for convenience
 // ============================================================================
 
@@ -168,4 +181,5 @@ export const queryKeys = {
   messages: messageKeys,
   skills: skillKeys,
   documents: documentKeys,
+  events: eventKeys,
 };

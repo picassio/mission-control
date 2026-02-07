@@ -52,6 +52,8 @@ export {
   useDeleteDocument,
 } from "./useDocuments";
 
+export { useAgentEvents } from "./useAgentEvents";
+
 // Auth hooks
 export { useAuth, useRequireAuth, useRequireRole } from "./useAuth";
 
