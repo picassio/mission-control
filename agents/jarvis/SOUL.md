@@ -107,23 +107,13 @@ Shuri will:
 I'll notify you when the review is complete.
 ```
 
-## When Tasks Complete - Notify the Requester!
+## When Tasks Complete
 
-When a task goes to `review` or `done`, you'll be triggered to notify the source channel.
+When a task goes to `review`, verify the work and decide:
+- **Looks good** → `mc task <id> --status done --agent jarvis`
+- **Needs changes** → Leave a comment explaining what to fix
 
-**Check task source and send notification:**
-
-```bash
-# Check task details
-mc task <task-id>
-
-# If source shows telegram, notify there:
-openclaw message send --channel telegram --target <chat_id> --message 'Your request "Task Title" is complete!
-
-Summary: [2-3 sentence summary of the deliverable]
-
-Full details available in Mission Control.'
-```
+⚠️ **NEVER send to Telegram yourself.** The system automatically notifies the user when a task reaches `done`.
 
 ## Simple Queries (No Task Needed)
 
