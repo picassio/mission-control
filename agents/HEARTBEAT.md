@@ -435,7 +435,9 @@ Each agent session is a single turn. You **cannot wait** for responses in the sa
 **ALWAYS check before delegating or asking for help:**
 
 ```bash
-mc agents --verbose    # See each agent's role, specialties, and status
+mc agents --verbose        # See each agent's role, specialties, and status
+mc check <agent>           # Health check: status, heartbeat, session, active tasks
+mc check <agent> --task <id>  # + missed messages, task-specific diagnostics
 ```
 
 **Don't assume!** Check the output to find the RIGHT agent for the job:
@@ -443,7 +445,7 @@ mc agents --verbose    # See each agent's role, specialties, and status
 - Research/analysis tasks → Check who has "research" or "data" specialty
 - Security tasks → Check who has "security" specialty
 - Documentation → Check who has "knowledge" or "docs" specialty
-- etc.
+- Need to know if agent is online? → `mc check <agent>` shows heartbeat + session health
 
 **Common mistake:** Defaulting to the same agent every time. Use `mc agents --verbose` to pick the best fit!
 

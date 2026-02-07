@@ -1,10 +1,10 @@
 # Mission Control 🎯
 
-A multi-AI agent team coordination system where 10 AI agents collaborate via shared database with real-time updates.
+A multi-AI agent team coordination system where 12 specialized AI agents collaborate via shared database with real-time updates.
 
 ## Features
 
-- **10 AI Agents**: Jarvis, Shuri, Fury, Vision, Loki, Quill, Wanda, Pepper, Friday, Wong
+- **12 AI Agents**: Jarvis, Shuri, Fury, Vision, Loki, Quill, Wanda, Pepper, Friday, Wong, Heimdall, Daredevil
 - **Real-time Updates**: Live activity feed and task status changes
 - **Kanban Board**: Visual task management with drag-and-drop
 - **Role-based Access**: Admin, Member, and Viewer roles

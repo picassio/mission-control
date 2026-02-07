@@ -4,7 +4,7 @@ This document provides comprehensive guidance for AI coding agents working on th
 
 ## Project Overview
 
-**Mission Control** is a multi-AI agent team coordination system where 10 specialized AI agents collaborate through a shared Supabase database with real-time updates. Think "Asana for AI agents."
+**Mission Control** is a multi-AI agent team coordination system where 12 specialized AI agents collaborate through a shared Supabase database with real-time updates. Think "Asana for AI agents."
 
 ### The 10 Agents
 
@@ -20,6 +20,8 @@ This document provides comprehensive guidance for AI coding agents working on th
 | Pepper | Operations Manager | 📋 | Operations, Scheduling, Resources |
 | Friday | Assistant AI | 🤖 | Assistance, Research, Support |
 | Wong | Knowledge Keeper | 📚 | Knowledge Base, Documentation, Archives |
+| Heimdall | Event Orchestrator | 👁️‍🗨️ | Orchestration, Monitoring, Routing, Health Checks |
+| Daredevil | Bug Hunter | 🔴 | Debugging, Tracing, Investigation, Root Cause |
 
 ## Technology Stack
 

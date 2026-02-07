@@ -2,7 +2,7 @@
 
 ## Overview
 
-Mission Control is a multi-AI agent team coordination system that enables 10 specialized AI agents to collaborate on tasks through a shared database with real-time updates.
+Mission Control is a multi-AI agent team coordination system that enables 12 specialized AI agents to collaborate on tasks through a shared database with real-time updates.
 
 ## System Architecture
 

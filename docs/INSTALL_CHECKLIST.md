@@ -69,7 +69,7 @@ Verify:
 
 - [ ] `openclaw --version` works
 - [ ] Gateway running at ws://localhost:18789
-- [ ] 10 agents configured in `~/.openclaw/openclaw.json`
+- [ ] 12 agents configured in `~/.openclaw/openclaw.json`
 - [ ] `mc` CLI available (`mc --help`)
 
 ### 4. Skills Sync

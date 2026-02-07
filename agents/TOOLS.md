@@ -21,6 +21,9 @@ mc mentions --agent YOUR_NAME           # Check @mentions
 mc updates --agent YOUR_NAME --since 15m  # Recent updates
 mc agents                               # See team and specialties
 mc agents --verbose                     # Detailed agent info
+mc check <agent>                        # Health check (status, heartbeat, session, tasks)
+mc check <agent> --task <id>            # + missed messages on specific task
+mc ping <agent> --message 'Need help!'  # Wake up another agent immediately
 ```
 
 ### Document Registration

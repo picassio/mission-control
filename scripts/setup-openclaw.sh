@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Mission Control - OpenClaw Setup Script
-# Sets up OpenClaw with Kimi K2.5 for all 10 agents
+# Sets up OpenClaw with Kimi K2.5 for all 12 agents
 #
 # Usage:
 #   ./scripts/setup-openclaw.sh
@@ -479,7 +479,9 @@ cat > "$OPENCLAW_DIR/openclaw.json" << OCEOF
       { "id": "wanda", "workspace": "${MISSION_CONTROL_DIR}/agents/wanda" },
       { "id": "pepper", "workspace": "${MISSION_CONTROL_DIR}/agents/pepper" },
       { "id": "friday", "workspace": "${MISSION_CONTROL_DIR}/agents/friday" },
-      { "id": "wong", "workspace": "${MISSION_CONTROL_DIR}/agents/wong" }
+      { "id": "wong", "workspace": "${MISSION_CONTROL_DIR}/agents/wong" },
+      { "id": "daredevil", "workspace": "${MISSION_CONTROL_DIR}/agents/daredevil" },
+      { "id": "heimdall", "workspace": "${MISSION_CONTROL_DIR}/agents/heimdall" }
     ]
   },
   "gateway": {
@@ -505,7 +507,7 @@ echo -e "${GREEN}✓ Configuration created${NC}"
 echo ""
 echo -e "${YELLOW}[8/9] Setting up agent workspaces...${NC}"
 
-AGENTS=("jarvis" "shuri" "fury" "vision" "loki" "quill" "wanda" "pepper" "friday" "wong")
+AGENTS=("jarvis" "shuri" "fury" "vision" "loki" "quill" "wanda" "pepper" "friday" "wong" "daredevil" "heimdall")
 
 for agent in "${AGENTS[@]}"; do
   AGENT_DIR="${MISSION_CONTROL_DIR}/agents/${agent}"
