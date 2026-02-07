@@ -4,7 +4,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { supabase, json, error, safe } from "./helpers";
+import { supabase, json, error, text, safe } from "./helpers";
 import { AGENTS_DIR } from "../shared/workspace";
 
 // ── Helpers ─────────────────────────────────────────────
@@ -78,11 +78,11 @@ export const handleGetDocumentContent = safe(async (req: Request, id: string) =>
     const filePath = path.join(AGENTS_DIR, doc.agents.name.toLowerCase(), doc.file_path);
     if (fs.existsSync(filePath)) {
       const content = fs.readFileSync(filePath, "utf-8");
-      return new Response(content, { headers: { "Content-Type": doc.mime_type || "text/markdown" } });
+      return text(content, doc.mime_type || "text/markdown");
     }
   }
 
-  return new Response(doc.content || "", { headers: { "Content-Type": "text/markdown" } });
+  return text(doc.content || "", "text/markdown");
 });
 
 export const handleRegisterDocument = safe(async (req: Request) => {

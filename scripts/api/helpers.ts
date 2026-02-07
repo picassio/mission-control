@@ -43,6 +43,13 @@ export function error(message: string, status = 500): Response {
   return json({ error: message }, status);
 }
 
+export function text(content: string, contentType = "text/plain", status = 200): Response {
+  return addCors(new Response(content, {
+    status,
+    headers: { "Content-Type": contentType },
+  }));
+}
+
 export function success(data: Record<string, unknown> = {}): Response {
   return json({ success: true, ...data });
 }
