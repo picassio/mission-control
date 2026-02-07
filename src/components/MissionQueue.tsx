@@ -212,7 +212,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
             />
           ))}
           
-          {/* Done Column - Collapsible, starts expanded */}
+          {/* Done Column - Collapsible */}
           <ArchivedColumn
             tasks={filteredKanban?.done || []}
             agents={agents || []}
@@ -221,7 +221,6 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
             label="Done"
             icon="check"
             color="emerald"
-            defaultExpanded
           />
 
           {/* Archived Column - Collapsible */}
