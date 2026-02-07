@@ -405,11 +405,11 @@ export function CollapsibleColumn({
         </button>
       )}
 
-      {/* Collapsed: header */}
+      {/* Collapsed: single clickable area with arrow, badge, icon, label */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2 justify-center flex-col py-2 mb-4 w-full text-left transition-all group"
+          className="flex-1 flex flex-col items-center py-3 gap-3 w-full transition-all group cursor-pointer"
         >
           <ChevronRight className="w-4 h-4 text-text-muted group-hover:text-text-primary transition-colors" />
           <span
@@ -420,6 +420,16 @@ export function CollapsibleColumn({
             )}
           >
             {tasks.length}
+          </span>
+          <span className={cn("opacity-60", colors.text)}>{icon}</span>
+          <span
+            className={cn("text-xs font-medium tracking-wider whitespace-nowrap opacity-60", colors.text)}
+            style={{
+              writingMode: "vertical-rl",
+              textOrientation: "mixed",
+            }}
+          >
+            {label.toUpperCase()}
           </span>
         </button>
       )}
@@ -493,21 +503,7 @@ export function CollapsibleColumn({
         </div>
       )}
 
-      {/* Collapsed: vertical label */}
-      {!isOpen && tasks.length > 0 && (
-        <div className={cn("flex-1 flex flex-col items-center justify-center relative z-10 opacity-60", colors.text)}>
-          <span className="mb-3">{icon}</span>
-          <span
-            className="text-xs font-medium tracking-wider whitespace-nowrap"
-            style={{
-              writingMode: "vertical-rl",
-              textOrientation: "mixed",
-            }}
-          >
-            {label.toUpperCase()}
-          </span>
-        </div>
-      )}
+
     </div>
   );
 }
