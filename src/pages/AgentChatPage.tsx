@@ -24,6 +24,7 @@ import {
   Filter,
   RefreshCw,
   ExternalLink,
+  ArrowLeft,
   Zap,
   FileText,
   Pencil,
@@ -32,7 +33,7 @@ import {
   User,
   ChevronDown,
 } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { eventKeys, activityKeys } from "../lib/queryKeys";
 
@@ -127,6 +128,13 @@ export default function AgentChatPage() {
     <div className="flex-1 flex flex-col min-h-0 bg-base-950">
       {/* Header */}
       <div className="px-4 sm:px-6 pt-4 pb-0 border-b border-base-800 bg-base-900">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1 text-xs text-base-500 hover:text-base-300 transition-colors mb-2"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Dashboard</span>
+        </Link>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-purple-500/10">
