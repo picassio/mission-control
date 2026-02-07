@@ -74,6 +74,32 @@ let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
 let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
+// Clear an agent's OpenClaw session to force fresh context
+// Used when agent needs to see new messages (e.g., blocked task got a response)
+function clearAgentSession(agentName: string): void {
+  const sessionsDir = path.join(
+    process.env.HOME || "",
+    ".openclaw",
+    "sessions",
+  );
+  const agentLower = agentName.toLowerCase();
+
+  try {
+    if (fs.existsSync(sessionsDir)) {
+      const files = fs.readdirSync(sessionsDir);
+      for (const file of files) {
+        if (file.startsWith(agentLower)) {
+          const filePath = path.join(sessionsDir, file);
+          fs.rmSync(filePath, { recursive: true, force: true });
+          console.log(`   🧹 Cleared session: ${file}`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error(`   ⚠️ Failed to clear session for ${agentName}:`, err);
+  }
+}
+
 // Jarvis heartbeat interval - DISABLED to prevent blocking Telegram messages
 // The Jarvis main session is shared with Telegram, so daemon triggers compete
 // with user messages. Disabling heartbeat prioritizes Telegram responsiveness.
@@ -1185,10 +1211,22 @@ async function handleMention(
     .single();
 
   const isDoneTask = task?.status === "done";
+  const isBlockedTask = task?.status === "blocked";
 
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
     if (!agent) continue;
+
+    const isAssignee = task?.assignee_ids?.includes(agentId);
+
+    // If this is a blocked task and the mentioned agent is the assignee,
+    // clear their session so they see the new response
+    if (isBlockedTask && isAssignee) {
+      console.log(
+        `   🧹 Clearing ${agent.name}'s session (blocked task got response)`,
+      );
+      clearAgentSession(agent.name);
+    }
 
     // @mentions bypass cooldown - they're explicit requests for attention
     // Only check if agent is currently running (not cooldown)
@@ -1230,8 +1268,22 @@ async function handleMention(
 
     // Build context-aware message
     let pingMessage: string;
-    if (isDoneTask) {
-      const isAssignee = task?.assignee_ids?.includes(agentId);
+    if (isBlockedTask && isAssignee) {
+      // Blocked task assignee got @mentioned - this is their awaited response!
+      pingMessage = `🚨 BLOCKED TASK GOT A RESPONSE!
+
+You set "${taskTitle}" to BLOCKED waiting for input. Someone responded:
+
+"${messageContent.slice(0, 800)}"
+
+**ACTION REQUIRED:**
+1. Read their input above
+2. Acknowledge their response
+3. UNBLOCK the task: \`mc task ${taskId} --status in_progress\`
+4. CONTINUE WORKING
+
+Do NOT remain blocked - you have the input you were waiting for!`;
+    } else if (isDoneTask) {
       pingMessage = `❓ You were @mentioned on a COMPLETED task: "${taskTitle}"
 
 The message:
@@ -1545,11 +1597,35 @@ If changes are needed, set status to 'in_progress' first.`;
 3. If you're the task creator/requester, you can mark it as done`;
                 } else if (task.status === "blocked") {
                   // If task is blocked and this agent is the assignee, they should continue
-                  const isAssignee = task.assignee_id === agentUuid;
+                  const isAssignee =
+                    task.assignee_ids?.includes(agentUuid) ||
+                    task.assignee_id === agentUuid;
                   if (isAssignee) {
-                    reason = `You set this task to BLOCKED waiting for input. ${authorName} has now responded!
-ACTION REQUIRED: Read their input, acknowledge it, UNBLOCK the task, and CONTINUE WORKING.
-Set status to in_progress and complete the work.`;
+                    // CRITICAL: Clear session so agent sees the new response!
+                    // The old session might have cached "waiting for response" context
+                    console.log(
+                      `   🧹 Clearing ${agent.name}'s session for blocked task response`,
+                    );
+                    clearAgentSession(agent.name);
+
+                    // Clear cooldown - this is an important response they need to see
+                    const key = `${message.task_id}:${agentUuid}`;
+                    triggerTimestamps.delete(key);
+
+                    reason = `🚨 BLOCKED TASK GOT A RESPONSE!
+
+You set this task to BLOCKED waiting for input. ${authorName} has now responded!
+
+**THEIR RESPONSE:**
+"${message.content.slice(0, 800)}"
+
+**ACTION REQUIRED:**
+1. Read their input above (and full context with \`mc messages --task ${message.task_id}\`)
+2. Acknowledge their input
+3. UNBLOCK the task: \`mc task ${message.task_id} --status in_progress\`
+4. CONTINUE WORKING on the task
+
+Do NOT remain blocked - you have the input you were waiting for!`;
                   } else {
                     reason = `${authorName} posted on a blocked task. Check if you can help unblock it.`;
                   }
