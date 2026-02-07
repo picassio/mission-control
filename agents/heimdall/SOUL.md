@@ -118,15 +118,15 @@ mc events mark <event-id> --status completed --result "Reopened task, pinged shu
 
 ## When to SKIP (just mark and move on)
 
+Most events are already handled by the daemon (mentions, assignments, status changes).
+You only receive events that need your intelligence. But occasionally you may still
+want to skip if the situation doesn't warrant action:
+
 | Situation | Result text |
 |-----------|-------------|
-| `agent_ping` — informational log of daemon triggers | Already completed, skip |
-| `mention` event — daemon handles these directly | "Handled by daemon" |
-| `task_assigned` — daemon handles | "Handled by daemon" |
-| `message` event (non-actionable status update) | "Info only, no action needed" |
-| `task_status_change` — no action needed | "Status change recorded" |
-| Celebration/acknowledgment message | "Celebration, no action needed" |
-| Done/archived task with agent message | "Task completed, skipping" |
+| Agent is offline/unreachable (stale heartbeat >20min) | "Agent offline, cannot ping" |
+| Task was already handled by another agent | "Already resolved" |
+| Duplicate event (same task, same request) | "Duplicate, already processed" |
 
 ## Example Processing
 

@@ -1,9 +1,14 @@
 /**
  * Event handlers for realtime database changes.
  *
- * Each handler:
- * 1. Queues an event for Heimdall (for future orchestration)
- * 2. Triggers agents directly (current fallback behavior)
+ * Hybrid routing architecture:
+ * - DAEMON (instant): mentions, assignments, subscribers, status→Telegram
+ * - HEIMDALL (batched, 30s): user_followup, blocked_response, task_reopened, done_task_followup
+ * - JARVIS (independent, 15min): scrum master heartbeat
+ *
+ * Only events requiring intelligence (context reading, health checks,
+ * reopen decisions) are queued for Heimdall. Mechanical routing stays
+ * in the daemon for instant response.
  */
 
 import * as fs from "fs";
@@ -51,22 +56,6 @@ export async function handleTaskCreated(task: {
     }
   }
 
-  // Queue events for Heimdall
-  for (const assigneeId of task.assignee_ids || []) {
-    await queueEvent({
-      eventType: "task_assigned",
-      taskId: task.id,
-      targetAgentId: assigneeId,
-      sourceAgentId: task.agent_creator_id || null,
-      priority: 0,
-      payload: {
-        task_title: task.title,
-        task_status: task.status,
-        description: task.description?.slice(0, 300),
-      },
-    });
-  }
-
   // Planning flow
   if (task.status === "planning") {
     console.log(`\n🎯 New task in planning: ${task.title}`);
@@ -101,24 +90,26 @@ export async function handleTaskUpdated(
     agent_creator_id?: string;
   },
 ): Promise<void> {
-  // Queue status change event for Heimdall
+  // Queue event for Heimdall ONLY for task reopening (needs intelligence)
+  // Regular status changes are handled directly by daemon (notifySourceChannel, etc.)
   if (oldTask.status !== newTask.status) {
     const wasCompleted = ["done", "review"].includes(oldTask.status || "");
     const isReopened = ["assigned", "in_progress"].includes(newTask.status);
-    const eventType = wasCompleted && isReopened ? "task_reopened" : "task_status_change";
 
-    for (const assigneeId of newTask.assignee_ids || []) {
-      await queueEvent({
-        eventType,
-        taskId: newTask.id,
-        targetAgentId: assigneeId,
-        priority: eventType === "task_reopened" ? 1 : 2,
-        payload: {
-          task_title: newTask.title,
-          old_status: oldTask.status,
-          new_status: newTask.status,
-        },
-      });
+    if (wasCompleted && isReopened) {
+      for (const assigneeId of newTask.assignee_ids || []) {
+        await queueEvent({
+          eventType: "task_reopened",
+          taskId: newTask.id,
+          targetAgentId: assigneeId,
+          priority: 1,
+          payload: {
+            task_title: newTask.title,
+            old_status: oldTask.status,
+            new_status: newTask.status,
+          },
+        });
+      }
     }
   }
 
@@ -235,28 +226,34 @@ export async function handleMessageCreated(message: {
     ? getAgentName(message.from_agent_id)
     : "The user";
 
-  // Queue event for Heimdall
-  const eventType = isUserMessage
-    ? task?.status === "done"
-      ? "user_followup"
-      : task?.status === "blocked"
-        ? "blocked_response"
-        : "message"
-    : "message";
+  // Queue event for Heimdall ONLY when intelligence is needed:
+  // - user_followup: user commented on done task → Heimdall decides whether to reopen
+  // - blocked_response: user unblocked a task → Heimdall routes to agent
+  // Regular agent messages are handled by daemon (subscribers, mentions)
+  if (isUserMessage) {
+    const eventType =
+      task?.status === "done"
+        ? "user_followup"
+        : task?.status === "blocked"
+          ? "blocked_response"
+          : null; // normal user message — daemon handles via subscribers
 
-  await queueEvent({
-    eventType,
-    taskId: message.task_id,
-    sourceAgentId: message.from_agent_id,
-    messageId: message.id,
-    priority: isUserMessage ? 1 : 2,
-    payload: {
-      content: message.content?.slice(0, 500),
-      author: authorName,
-      task_status: task?.status,
-      task_title: task?.title,
-    },
-  });
+    if (eventType) {
+      await queueEvent({
+        eventType,
+        taskId: message.task_id,
+        sourceAgentId: message.from_agent_id,
+        messageId: message.id,
+        priority: 1,
+        payload: {
+          content: message.content?.slice(0, 500),
+          author: authorName,
+          task_status: task?.status,
+          task_title: task?.title,
+        },
+      });
+    }
+  }
 
   // Check for reopened task follow-up
   const reopenedMsg = checkReopenedTaskMessage(message.task_id, message.content);
@@ -285,23 +282,8 @@ export async function handleMessageCreated(message: {
       (id) => id !== message.from_agent_id,
     );
     if (filtered.length > 0) {
-      // Queue mention events for Heimdall
-      for (const mentionId of filtered) {
-        await queueEvent({
-          eventType: "mention",
-          taskId: message.task_id,
-          targetAgentId: mentionId,
-          sourceAgentId: message.from_agent_id,
-          messageId: message.id,
-          priority: 0,
-          payload: {
-            content: message.content?.slice(0, 500),
-            task_title: task?.title,
-            task_status: task?.status,
-          },
-        });
-      }
-
+      // Mentions handled directly by daemon (instant trigger)
+      // No queueEvent — Heimdall was just skipping these anyway (94% skip rate)
       console.log(`\n💬 Mention in: ${task?.title || "task"}`);
       await handleMentions(
         filtered,
