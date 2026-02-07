@@ -244,6 +244,7 @@ interface ArchivedColumnProps {
   label?: string;
   icon?: "archive" | "check";
   color?: string;
+  defaultExpanded?: boolean;
 }
 
 export function ArchivedColumn({
@@ -254,8 +255,9 @@ export function ArchivedColumn({
   label = "Archived",
   icon = "archive",
   color = "slate",
+  defaultExpanded = false,
 }: ArchivedColumnProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
 
   if (!isLoading && tasks.length === 0) {
