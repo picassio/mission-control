@@ -921,6 +921,198 @@ mc messages --task ${taskId}
   console.log(`   → Jarvis triggered for review notification`);
 }
 
+// Track reopened tasks to wait for follow-up message
+const reopenedTasks: Map<
+  string,
+  {
+    assigneeIds: string[];
+    title: string;
+    reopenedAt: number;
+    triggered: boolean;
+  }
+> = new Map();
+
+// Handle task reopened (from done/review back to assigned/in_progress)
+async function handleTaskReopened(
+  taskId: string,
+  taskTitle: string,
+  assigneeIds: string[],
+  previousStatus: string,
+) {
+  // Store the reopened task - wait for a follow-up message
+  reopenedTasks.set(taskId, {
+    assigneeIds,
+    title: taskTitle,
+    reopenedAt: Date.now(),
+    triggered: false,
+  });
+
+  console.log(`   ⏳ Waiting for follow-up message (2 min timeout)...`);
+
+  // Set a timeout - if no message comes in 2 minutes, trigger anyway
+  setTimeout(async () => {
+    const reopenedTask = reopenedTasks.get(taskId);
+    if (reopenedTask && !reopenedTask.triggered) {
+      console.log(`\n⏰ Reopened task timeout: ${taskTitle}`);
+      console.log(`   No follow-up message received, triggering assignees...`);
+
+      reopenedTask.triggered = true;
+
+      // Trigger all assignees
+      for (const assigneeId of reopenedTask.assigneeIds) {
+        const agent = agents.get(assigneeId);
+        if (!agent) continue;
+
+        // Clear cooldown for this task/agent so they get triggered
+        const key = `${taskId}:${assigneeId}`;
+        triggerTimestamps.delete(key);
+
+        const message = `⚠️ TASK REOPENED (was: ${previousStatus})
+
+The user reopened this task but didn't add a new message.
+Please check the task and messages for any issues they might have found.
+
+Run:
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+Then ask if they need something specific, or re-review your work.`;
+
+        const lockKey = agent.name.toLowerCase();
+        if (!acquireSession(lockKey)) {
+          console.log(`   ⏳ ${agent.name} busy, queuing...`);
+          queueTrigger(lockKey, () =>
+            triggerSubscriber(agent.name, taskId, taskTitle, message),
+          );
+          continue;
+        }
+
+        const proc = spawn(
+          "mc",
+          [
+            "ping",
+            agent.name.toLowerCase(),
+            "--task",
+            taskId,
+            "--message",
+            message,
+          ],
+          { timeout: 180000 },
+        );
+
+        proc.on("close", () => {
+          releaseSession(lockKey);
+          console.log(`   ✅ ${agent.name} triggered for reopened task`);
+        });
+
+        proc.on("error", () => {
+          releaseSession(lockKey);
+        });
+      }
+
+      reopenedTasks.delete(taskId);
+    }
+  }, 120000); // 2 minute timeout
+}
+
+// Check if a message is for a recently reopened task
+function checkReopenedTaskMessage(
+  taskId: string,
+  messageContent: string,
+): string | null {
+  const reopenedTask = reopenedTasks.get(taskId);
+  if (!reopenedTask || reopenedTask.triggered) {
+    return null;
+  }
+
+  // Mark as triggered so timeout doesn't fire
+  reopenedTask.triggered = true;
+  reopenedTasks.delete(taskId);
+
+  // Return a special message prefix for the trigger
+  return `⚠️ TASK REOPENED with follow-up request!
+
+The user reopened this completed task and added:
+"${messageContent.slice(0, 500)}"
+
+Please address their concern. Read the full task context first:
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\``;
+}
+
+// Handle task rework (from testing back to assigned)
+async function triggerRework(taskId: string, taskTitle: string) {
+  // Get task to find assignee
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("assignee_ids, test_results")
+    .eq("id", taskId)
+    .single();
+
+  if (!task?.assignee_ids?.length) {
+    console.log("   ⚠️ No assignees for rework task");
+    return;
+  }
+
+  for (const assigneeId of task.assignee_ids) {
+    const agent = agents.get(assigneeId);
+    if (!agent) continue;
+
+    const testResults =
+      task.test_results || "No specific test results recorded.";
+    const message = `🔄 REWORK REQUIRED - Tests Failed
+
+Your task failed testing and needs fixes:
+\`\`\`
+${testResults}
+\`\`\`
+
+Steps:
+1. Read the test results above
+2. Read the full task: \`mc task ${taskId}\`
+3. Fix the issues identified
+4. Set status back to 'review' when ready: \`mc task ${taskId} --status review\``;
+
+    // Clear cooldown for this task/agent
+    const key = `${taskId}:${assigneeId}`;
+    triggerTimestamps.delete(key);
+
+    const lockKey = agent.name.toLowerCase();
+    if (!acquireSession(lockKey)) {
+      queueTrigger(lockKey, () =>
+        triggerSubscriber(agent.name, taskId, taskTitle, message),
+      );
+      continue;
+    }
+
+    const proc = spawn(
+      "mc",
+      [
+        "ping",
+        agent.name.toLowerCase(),
+        "--task",
+        taskId,
+        "--message",
+        message,
+      ],
+      { timeout: 180000 },
+    );
+
+    proc.on("close", () => {
+      releaseSession(lockKey);
+      console.log(`   ✅ ${agent.name} triggered for rework`);
+    });
+
+    proc.on("error", () => {
+      releaseSession(lockKey);
+    });
+  }
+}
+
 // Trigger a subscriber to check on a task (not a direct @mention, just an update)
 async function triggerSubscriber(
   agentName: string,
@@ -1121,8 +1313,26 @@ async function setupRealtimeListeners() {
           agent_creator_id?: string;
         };
 
+        // Detect task REOPENING (from done/review back to assigned/in_progress)
+        const wasCompleted = ["done", "review"].includes(oldTask.status || "");
+        const isReopened = ["assigned", "in_progress"].includes(newTask.status);
+
+        if (wasCompleted && isReopened) {
+          console.log(
+            `\n🔄 Task REOPENED: ${newTask.title} (${oldTask.status} → ${newTask.status})`,
+          );
+          await handleTaskReopened(
+            newTask.id,
+            newTask.title,
+            newTask.assignee_ids,
+            oldTask.status || "done",
+          );
+        }
         // Trigger if status changed TO 'assigned' (new assignment or rework)
-        if (oldTask.status !== "assigned" && newTask.status === "assigned") {
+        else if (
+          oldTask.status !== "assigned" &&
+          newTask.status === "assigned"
+        ) {
           // If coming from 'testing', this is rework
           if (oldTask.status === "testing") {
             console.log(`\n🔄 Task rework: ${newTask.title}`);
@@ -1283,6 +1493,72 @@ Set status to in_progress and complete the work.`;
                   reason,
                 );
               }
+            }
+          }
+        }
+
+        // === CHECK FOR REOPENED TASK FOLLOW-UP ===
+        // If this message is for a recently reopened task, enhance the trigger
+        const reopenedTaskMessage = checkReopenedTaskMessage(
+          message.task_id,
+          message.content,
+        );
+
+        if (reopenedTaskMessage) {
+          console.log(`\n🔄 Follow-up message for reopened task!`);
+
+          // Get the task to find assignees
+          const { data: task } = await supabase
+            .from("tasks")
+            .select("title, assignee_ids")
+            .eq("id", message.task_id)
+            .single();
+
+          if (task?.assignee_ids?.length > 0) {
+            for (const assigneeId of task.assignee_ids) {
+              const agent = agents.get(assigneeId);
+              if (!agent) continue;
+
+              // Clear cooldown so they definitely get triggered
+              const key = `${message.task_id}:${assigneeId}`;
+              triggerTimestamps.delete(key);
+
+              const lockKey = agent.name.toLowerCase();
+              if (!acquireSession(lockKey)) {
+                queueTrigger(lockKey, () =>
+                  triggerSubscriber(
+                    agent.name,
+                    message.task_id,
+                    task.title,
+                    reopenedTaskMessage,
+                  ),
+                );
+                continue;
+              }
+
+              const proc = spawn(
+                "mc",
+                [
+                  "ping",
+                  agent.name.toLowerCase(),
+                  "--task",
+                  message.task_id,
+                  "--message",
+                  reopenedTaskMessage,
+                ],
+                { timeout: 180000 },
+              );
+
+              proc.on("close", () => {
+                releaseSession(lockKey);
+                console.log(
+                  `   ✅ ${agent.name} triggered for reopened task follow-up`,
+                );
+              });
+
+              proc.on("error", () => {
+                releaseSession(lockKey);
+              });
             }
           }
         }
