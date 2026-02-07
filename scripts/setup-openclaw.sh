@@ -134,27 +134,22 @@ echo -e "${GREEN}✓ Gateway token generated${NC}"
 echo ""
 echo -e "${YELLOW}[4/8] Installing mc CLI...${NC}"
 
-# Create mc wrapper that sources environment
-cat > "${MISSION_CONTROL_DIR}/bin/mc-wrapper" << 'MC_WRAPPER'
-#!/bin/bash
-# Wrapper for mc CLI that sources environment
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [[ -f "$SCRIPT_DIR/.env.local" ]]; then
-  source "$SCRIPT_DIR/.env.local" 2>/dev/null || true
-  export SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
-fi
-exec "$SCRIPT_DIR/bin/mc" "$@"
-MC_WRAPPER
-chmod +x "${MISSION_CONTROL_DIR}/bin/mc-wrapper"
-
-# Symlink to /usr/local/bin
+# Symlink mc directly — it loads config from ~/.mc/config.yaml
 if [[ -w /usr/local/bin ]]; then
-  ln -sf "${MISSION_CONTROL_DIR}/bin/mc-wrapper" /usr/local/bin/mc
+  ln -sf "${MISSION_CONTROL_DIR}/bin/mc" /usr/local/bin/mc
   echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc${NC}"
 else
-  sudo ln -sf "${MISSION_CONTROL_DIR}/bin/mc-wrapper" /usr/local/bin/mc
+  sudo ln -sf "${MISSION_CONTROL_DIR}/bin/mc" /usr/local/bin/mc
   echo -e "${GREEN}✓ mc CLI installed at /usr/local/bin/mc (sudo)${NC}"
 fi
+
+# Initialize mc config (uses env vars from .env.local if already sourced)
+if [[ -f "$MISSION_CONTROL_DIR/.env.local" ]]; then
+  source "$MISSION_CONTROL_DIR/.env.local" 2>/dev/null || true
+  export SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
+fi
+mc init 2>/dev/null || "${MISSION_CONTROL_DIR}/bin/mc" init 2>/dev/null || true
+echo -e "${GREEN}✓ mc config initialized at ~/.mc/config.yaml${NC}"
 
 # Step 5: Install qmd CLI and skill
 echo ""

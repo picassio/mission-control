@@ -21,13 +21,10 @@ echo ""
 
 cd "$PROJECT_DIR"
 
-# Load environment
+# Config is loaded from ~/.mc/config.yaml by scripts automatically.
+# Source .env.local for VITE_ vars needed by dev server only.
 if [ -f .env.local ]; then
   source .env.local
-  export SUPABASE_URL=$VITE_SUPABASE_URL
-else
-  echo -e "${RED}✗ .env.local not found. Run setup first.${NC}"
-  exit 1
 fi
 
 # Function to start a tmux session if not exists
@@ -39,7 +36,7 @@ start_session() {
     echo -e "${YELLOW}→ $name: already running${NC}"
   else
     echo -e "${GREEN}→ Starting $name...${NC}"
-    tmux new-session -d -s "$name" "cd $PROJECT_DIR && source .env.local && export SUPABASE_URL=\$VITE_SUPABASE_URL && $cmd"
+    tmux new-session -d -s "$name" "cd $PROJECT_DIR && $cmd"
   fi
 }
 

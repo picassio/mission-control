@@ -270,17 +270,27 @@ The cleanup script runs automatically on gateway restart (via systemd drop-in).
 | Supabase Studio    | 3001  | (docker)         |
 | OpenClaw Gateway   | 18789 | openclaw-gateway |
 
-## Environment Variables
+## Configuration
 
-The setup script automatically configures these in `~/.openclaw/openclaw.json`:
+### mc CLI Config (`~/.mc/config.yaml`)
+
+Run `mc init` to create the config. All `mc` commands and backend scripts load from this file automatically — no env exports needed.
+
+```yaml
+supabase_url: http://10.88.1.28:8000
+supabase_service_role_key: YOUR_KEY
+project_dir: ~/projects/mission-control
+```
+
+### Environment Variables
+
+Also configured in `~/.openclaw/openclaw.json` for the gateway:
 
 | Variable                    | Purpose                  |
 | --------------------------- | ------------------------ |
 | `KIMI_API_KEY`              | LLM API access           |
 | `SUPABASE_URL`              | Database API endpoint    |
 | `SUPABASE_SERVICE_ROLE_KEY` | Database auth for agents |
-
-These are loaded from `.env.supabase` during setup. Agents use these to run `mc` CLI commands without needing to manually set env vars.
 
 ## Files Created
 
