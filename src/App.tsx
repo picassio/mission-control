@@ -14,12 +14,7 @@ import { UserMenu } from "./components/UserMenu";
 import { CreateTaskModal } from "./components/CreateTaskModal";
 import { formatClockTime, formatClockDate } from "./lib/utils";
 import { useAgents, useKanban } from "./hooks";
-import {
-  initRealtimeSubscriptions,
-  cleanupRealtimeSubscriptions,
-  startVisibilityHandler,
-  stopVisibilityHandler,
-} from "./lib/realtimeManager";
+// NOTE: Realtime subscriptions are initialized in router.tsx ProtectedRoute
 
 const CLOCK_UPDATE_INTERVAL = 1000;
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
@@ -42,15 +37,7 @@ function Dashboard() {
   const { data: agents, loading: _agentsLoading } = useAgents();
   const { data: kanban } = useKanban();
 
-  // Initialize realtime subscriptions and visibility handler
-  useEffect(() => {
-    initRealtimeSubscriptions();
-    startVisibilityHandler();
-    return () => {
-      cleanupRealtimeSubscriptions();
-      stopVisibilityHandler();
-    };
-  }, []);
+
 
   // Update clock every second
   useEffect(() => {

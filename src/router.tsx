@@ -10,9 +10,15 @@ import {
 } from "react-router-dom";
 import { useAuthStore } from "./stores/authStore";
 import { ErrorBoundary, ErrorFallback } from "./components/ErrorBoundary";
+import {
+  initRealtimeSubscriptions,
+  cleanupRealtimeSubscriptions,
+  startVisibilityHandler,
+  stopVisibilityHandler,
+} from "./lib/realtimeManager";
 
 // Lazy load pages for code splitting
-import { lazy, Suspense, ReactNode, useCallback } from "react";
+import { lazy, Suspense, ReactNode, useCallback, useEffect } from "react";
 import { LoadingPage } from "./components/LoadingStates";
 
 // Pages
@@ -44,6 +50,18 @@ const logRouter = (...args: unknown[]) => {
 function ProtectedRoute({ children }: { children?: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
+
+  // Initialize realtime subscriptions when authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      initRealtimeSubscriptions();
+      startVisibilityHandler();
+      return () => {
+        cleanupRealtimeSubscriptions();
+        stopVisibilityHandler();
+      };
+    }
+  }, [isAuthenticated]);
 
   logRouter("ProtectedRoute:", { isLoading, isAuthenticated });
 
