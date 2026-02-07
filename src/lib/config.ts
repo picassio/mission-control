@@ -88,8 +88,7 @@ export function useAllConfig(): Record<string, unknown> | undefined {
 // Config keys as constants to avoid typos
 export const CONFIG_KEYS = {
   // Heartbeat
-  HEARTBEAT_INTERVAL: "heartbeat.intervalMinutes",
-  HEARTBEAT_STAGGER: "heartbeat.staggerMinutes",
+
   HEARTBEAT_TIMEOUT: "heartbeat.timeoutMinutes",
 
   // Standup

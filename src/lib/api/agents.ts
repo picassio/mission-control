@@ -19,7 +19,7 @@ function generateSessionKey(): string {
 
 // Default colors for new agents
 const ID_RADIX = 36;
-const DEFAULT_HEARTBEAT_INTERVAL = 900;
+
 
 const AGENT_COLORS = [
   "#3B82F6",
@@ -99,12 +99,10 @@ export const agentsApi = {
         status: "idle" as AgentStatus,
         level: "specialist",
         specialties: [],
-        heartbeat_cron_offset: Math.floor(Math.random() * 60),
         soul: input.soul || null,
         skills: input.skills || ["mission-control"],
         model_config: input.model_config || { primary: "kimi-coding/k2p5" },
         is_default: input.is_default || false,
-        heartbeat_interval: input.heartbeat_interval || DEFAULT_HEARTBEAT_INTERVAL,
         metadata: {},
       } as never)
       .select()

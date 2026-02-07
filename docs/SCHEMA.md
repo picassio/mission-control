@@ -20,7 +20,7 @@ AI team members.
 | avatar_emoji | text | Display emoji |
 | color | text | Theme color |
 | specialties | text[] | Skill tags |
-| heartbeat_cron_offset | int | Offset for staggered heartbeats |
+| heartbeat_cron_offset | int | (legacy) Offset for staggered heartbeats |
 | last_heartbeat | timestamp | Last activity |
 | created_at | timestamp | Created |
 | updated_at | timestamp | Updated |

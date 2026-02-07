@@ -35,7 +35,6 @@ interface DBAgent {
   skills: string[];
   model_config: { primary: string };
   is_default: boolean;
-  heartbeat_interval: number;
 }
 
 // ==================== OpenClaw Config ====================
@@ -209,7 +208,7 @@ async function syncAgentsToOpenClaw(): Promise<void> {
   const { data: dbAgents, error } = await supabase
     .from("agents")
     .select(
-      "id, name, role, description, soul, skills, model_config, is_default, heartbeat_interval",
+      "id, name, role, description, soul, skills, model_config, is_default",
     );
 
   if (error) {
@@ -267,12 +266,10 @@ async function createAgent(name: string): Promise<void> {
       avatar_emoji: "🤖",
       color: `#${Math.floor(Math.random() * 16777215).toString(16)}`,
       specialties: [],
-      heartbeat_cron_offset: Math.floor(Math.random() * 60),
       soul: null,
       skills: ["mission-control"],
       model_config: { primary: "kimi-coding/k2p5" },
       is_default: false,
-      heartbeat_interval: 900,
       metadata: {},
     })
     .select()

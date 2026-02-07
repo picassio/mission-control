@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import {
-  supabase, json, error, safe, findAgent, reloadGateway,
+  supabase, json, error, safe, findAgent, reloadGateway, execAsync,
 } from "./helpers";
 import {
   readConfig as readOpenClawConfig,
@@ -15,7 +15,7 @@ import { AGENTS_DIR } from "../shared/workspace";
 import { createWorkspace, updateSoulFile, updateIdentityFile, archiveWorkspace } from "./workspace";
 import { addAgentToOpenClaw, removeAgentFromOpenClaw } from "./openclaw-sync";
 import { syncAgentSkillsToOpenClaw } from "./skills";
-import { syncAgentHeartbeat, deleteAgentHeartbeat, rebalanceAllHeartbeats } from "./heartbeat";
+
 
 // ── Create ──────────────────────────────────────────────
 
@@ -36,12 +36,10 @@ export const handleCreateAgent = safe(async (req: Request) => {
     avatar_emoji: body.avatar_emoji || "🤖",
     color: body.color || `#${Math.floor(Math.random() * 16777215).toString(16).padStart(6, "0")}`,
     specialties: [],
-    heartbeat_cron_offset: Math.floor(Math.random() * 60),
     soul: body.soul || null,
     skills: body.skills || ["mission-control"],
     model_config: body.model_config || { primary: "kimi-coding/k2p5" },
     is_default: body.is_default || false,
-    heartbeat_interval: body.heartbeat_interval || 900,
     metadata: {},
   }).select().single();
 
@@ -53,12 +51,10 @@ export const handleCreateAgent = safe(async (req: Request) => {
 
   const skillsSync = await syncAgentSkillsToOpenClaw(agent.name);
   const reloaded = await reloadGateway();
-  const heartbeatSync = await rebalanceAllHeartbeats();
 
   return json({
     success: true, agent, workspace: workspacePath,
     gatewayReloaded: reloaded, skillsSynced: skillsSync.success,
-    heartbeatsSynced: heartbeatSync.success, heartbeatsUpdated: heartbeatSync.updated,
   });
 });
 
@@ -73,7 +69,7 @@ export const handleUpdateAgent = safe(async (req: Request) => {
 
   // Build updates from body fields
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  for (const key of ["name", "role", "description", "soul", "skills", "model_config", "is_default", "heartbeat_interval", "avatar_emoji", "color", "metadata"]) {
+  for (const key of ["name", "role", "description", "soul", "skills", "model_config", "is_default", "avatar_emoji", "color", "metadata"]) {
     if ((body as Record<string, unknown>)[key] !== undefined) {
       updates[key] = (body as Record<string, unknown>)[key];
     }
@@ -126,18 +122,8 @@ export const handleUpdateAgent = safe(async (req: Request) => {
     skillsSynced = result.success;
   }
 
-  // Sync heartbeat if interval/name changed
-  let heartbeatSynced = false;
-  if (body.heartbeat_interval !== undefined || (body.name && body.name !== current.name)) {
-    const result = await syncAgentHeartbeat(
-      body.name || current.name as string,
-      body.heartbeat_interval || (current.heartbeat_interval as number) || 1800,
-    );
-    heartbeatSynced = result.success;
-  }
-
   const reloaded = await reloadGateway();
-  return json({ success: true, agent, gatewayReloaded: reloaded, skillsSynced, heartbeatSynced });
+  return json({ success: true, agent, gatewayReloaded: reloaded, skillsSynced });
 });
 
 // ── Delete ──────────────────────────────────────────────
@@ -154,21 +140,16 @@ export const handleDeleteAgent = safe(async (req: Request) => {
 
   const archivePath = archiveWorkspace(agent.name as string);
   removeAgentFromOpenClaw((agent.name as string).toLowerCase());
-  const heartbeatDeleted = await deleteAgentHeartbeat(agent.name as string);
   const reloaded = await reloadGateway();
-  const heartbeatRebalance = await rebalanceAllHeartbeats();
 
-  return json({
-    success: true, archived: archivePath, gatewayReloaded: reloaded,
-    heartbeatDeleted, heartbeatsRebalanced: heartbeatRebalance.updated,
-  });
+  return json({ success: true, archived: archivePath, gatewayReloaded: reloaded });
 });
 
 // ── Sync All ────────────────────────────────────────────
 
 export const handleSyncAll = safe(async () => {
   const { data: agents, error: err } = await supabase.from("agents")
-    .select("id, name, role, description, soul, skills, model_config, is_default, heartbeat_interval");
+    .select("id, name, role, description, soul, skills, model_config, is_default");
   if (err) return error(err.message);
 
   const results = (agents || []).map((agent) => {
@@ -223,4 +204,25 @@ export const handleStatus = safe(async () => {
   } catch { gatewayRunning = false; }
 
   return json({ agents, openclawAgentCount: ocAgents.length, gatewayRunning });
+});
+
+// ── Clear Sessions ──────────────────────────────────────
+
+export const handleClearSessions = safe(async () => {
+  const openclawAgentsDir = path.join(process.env.HOME || "~", ".openclaw", "agents");
+  const cleared: string[] = [];
+  const errs: string[] = [];
+
+  for (const name of fs.readdirSync(openclawAgentsDir)) {
+    const sessionsFile = path.join(openclawAgentsDir, name, "sessions", "sessions.json");
+    if (fs.existsSync(sessionsFile)) {
+      try { fs.writeFileSync(sessionsFile, "{}"); cleared.push(name); }
+      catch (e) { errs.push(`${name}: ${(e as Error).message}`); }
+    }
+  }
+
+  try { await execAsync("systemctl --user restart openclaw-gateway"); }
+  catch { errs.push("Failed to restart gateway"); }
+
+  return json({ success: true, cleared, errors: errs.length ? errs : undefined, message: `Cleared sessions for ${cleared.length} agents` });
 });

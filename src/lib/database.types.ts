@@ -667,7 +667,6 @@ export interface CreateAgentInput {
   skills?: string[];
   model_config?: AgentModelConfig;
   is_default?: boolean;
-  heartbeat_interval?: number;
 }
 
 export interface UpdateAgentInput {
@@ -680,6 +679,5 @@ export interface UpdateAgentInput {
   skills?: string[];
   model_config?: AgentModelConfig;
   is_default?: boolean;
-  heartbeat_interval?: number;
   status?: AgentStatus;
 }

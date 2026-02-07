@@ -8,9 +8,8 @@
 
 import { networkInterfaces } from "os";
 import { verifyAuth, corsOptions, json, error } from "./api/helpers";
-import { handleCreateAgent, handleUpdateAgent, handleDeleteAgent, handleSyncAll, handleSyncOne, handleStatus } from "./api/agents";
+import { handleCreateAgent, handleUpdateAgent, handleDeleteAgent, handleSyncAll, handleSyncOne, handleStatus, handleClearSessions } from "./api/agents";
 import { handleSyncSkills, handleSyncAgentSkills, syncSkillsFromOpenClaw } from "./api/skills";
-import { handleGetHeartbeats, handleRebalanceHeartbeats, handleSyncHeartbeat, handleClearSessions } from "./api/heartbeat";
 import { handleListDocuments, handleGetDocument, handleGetDocumentContent, handleRegisterDocument, handleDeleteDocument, handleScanDocuments } from "./api/documents";
 import { handleGetLogSources, handleGetLogs } from "./api/logs";
 import { handleGetBootstrapFile, handleUpdateBootstrapFile } from "./api/bootstrap";
@@ -45,11 +44,6 @@ const routes: Route[] = [
   // Skills
   { method: "GET", pattern: "/api/skills/sync", handler: handleSyncSkills, auth: "admin" },
   { method: "POST", pattern: "/api/skills/assign", handler: handleSyncAgentSkills, auth: "admin" },
-
-  // Heartbeats
-  { method: "GET", pattern: "/api/heartbeats", handler: handleGetHeartbeats, auth: "user" },
-  { method: "POST", pattern: "/api/heartbeats/rebalance", handler: handleRebalanceHeartbeats, auth: "admin" },
-  { method: "POST", pattern: "/api/heartbeats/sync", handler: handleSyncHeartbeat, auth: "admin" },
 
   // Logs
   { method: "GET", pattern: "/api/logs/sources", handler: handleGetLogSources, auth: "user" },

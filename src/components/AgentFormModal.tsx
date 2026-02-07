@@ -24,8 +24,7 @@ interface AgentFormModalProps {
 }
 
 // Time constants
-const DEFAULT_HEARTBEAT_SECONDS = 900;
-const SECONDS_PER_MINUTE = 60;
+
 
 // Luminance coefficients (ITU-R BT.601)
 const LUMA_R = 0.299;
@@ -91,7 +90,6 @@ export function AgentFormModal({
   const [avatarEmoji, setAvatarEmoji] = useState("🤖");
   const [color, setColor] = useState("#6366f1");
   const [primaryModel, setPrimaryModel] = useState("kimi-coding/k2p5");
-  const [heartbeatInterval, setHeartbeatInterval] = useState(15);
   const [isDefault, setIsDefault] = useState(false);
   
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +104,6 @@ export function AgentFormModal({
       setColor(agent.color);
       const modelConfig = agent.model_config as { primary?: string } | null;
       setPrimaryModel(modelConfig?.primary || "kimi-coding/k2p5");
-      setHeartbeatInterval(Math.round((agent.heartbeat_interval || DEFAULT_HEARTBEAT_SECONDS) / SECONDS_PER_MINUTE));
       setIsDefault(agent.is_default || false);
     } else {
       // Reset to defaults for create mode
@@ -116,7 +113,6 @@ export function AgentFormModal({
       setAvatarEmoji("🤖");
       setColor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)].hex);
       setPrimaryModel("kimi-coding/k2p5");
-      setHeartbeatInterval(15);
       setIsDefault(false);
     }
     setError(null);
@@ -143,7 +139,6 @@ export function AgentFormModal({
       avatar_emoji: avatarEmoji,
       color,
       model_config: { primary: primaryModel },
-      heartbeat_interval: heartbeatInterval * 60, // Convert to seconds
       is_default: isDefault,
     };
     
@@ -376,30 +371,7 @@ export function AgentFormModal({
           </p>
         </div>
         
-        {/* Heartbeat Interval */}
-        <div>
-          <label className="block text-sm font-medium text-text-secondary mb-1.5">
-            Heartbeat Interval
-          </label>
-          <div className="flex items-center gap-4">
-            <input
-              type="range"
-              min={15}
-              max={60}
-              step={15}
-              value={heartbeatInterval}
-              onChange={(e) => setHeartbeatInterval(Number(e.target.value))}
-              className="flex-1"
-              disabled={loading}
-            />
-            <span className="text-sm font-medium text-text-primary w-20 text-right">
-              {heartbeatInterval} min
-            </span>
-          </div>
-          <p className="text-xs text-text-muted mt-1.5">
-            How often the agent checks for new tasks. Schedules are auto-staggered to prevent queue backup.
-          </p>
-        </div>
+
         
         {/* Default Agent Toggle */}
         <Toggle

@@ -17,7 +17,6 @@ export interface CreateAgentRequest {
   skills?: string[];
   model_config?: { primary: string };
   is_default?: boolean;
-  heartbeat_interval?: number;
   avatar_emoji?: string;
   color?: string;
 }
@@ -31,7 +30,6 @@ export interface UpdateAgentRequest {
   skills?: string[];
   model_config?: { primary: string };
   is_default?: boolean;
-  heartbeat_interval?: number;
   avatar_emoji?: string;
   color?: string;
 }

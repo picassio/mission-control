@@ -3,8 +3,6 @@ import { describe, it, expect } from 'vitest';
 describe('Config System', () => {
   // Config key constants
   const CONFIG_KEYS = {
-    HEARTBEAT_INTERVAL: 'heartbeat.intervalMinutes',
-    HEARTBEAT_STAGGER: 'heartbeat.staggerMinutes',
     HEARTBEAT_TIMEOUT: 'heartbeat.timeoutMinutes',
     UI_ACTIVITY_FEED_LIMIT: 'ui.activityFeedLimit',
     UI_TASK_CARD_TAG_LIMIT: 'ui.taskCardTagLimit',
@@ -38,9 +36,7 @@ describe('Config System', () => {
   }
 
   describe('CONFIG_KEYS', () => {
-    it('should have all required heartbeat keys', () => {
-      expect(CONFIG_KEYS.HEARTBEAT_INTERVAL).toBe('heartbeat.intervalMinutes');
-      expect(CONFIG_KEYS.HEARTBEAT_STAGGER).toBe('heartbeat.staggerMinutes');
+    it('should have heartbeat timeout key', () => {
       expect(CONFIG_KEYS.HEARTBEAT_TIMEOUT).toBe('heartbeat.timeoutMinutes');
     });
 

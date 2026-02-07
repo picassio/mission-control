@@ -130,7 +130,6 @@ export function AdminAgents() {
           avatar_emoji: data.avatar_emoji || "🤖",
           color: data.color,
           model_config: data.model_config as { primary: string } | undefined,
-          heartbeat_interval: data.heartbeat_interval,
           is_default: data.is_default,
           skills: ["mission-control"], // Default skill for new agents
         });
