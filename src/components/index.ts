@@ -34,6 +34,7 @@ export {
 
 // Existing components
 export { default as ConfirmDialog } from "./ConfirmDialog";
+export { ScrollButtons } from "./ScrollButtons";
 export { default as MentionInput } from "./MentionInput";
 export { default as MissionQueue } from "./MissionQueue";
 export { default as TaskCard } from "./TaskCard";

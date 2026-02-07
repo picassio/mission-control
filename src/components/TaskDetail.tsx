@@ -10,7 +10,7 @@
  * - Save/Cancel footer
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   useTaskWithDetails,
   useTaskMutations,
@@ -29,6 +29,7 @@ import { cn } from "../lib/utils";
 // Status/Priority constants in TaskMetadataBar
 import { TaskMetadataBar } from "./TaskMetadataBar";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ScrollButtons } from "./ScrollButtons";
 import {
   ArrowLeft,
   Trash2,
@@ -92,6 +93,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Scroll ref
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   // Description editing mode
   const [isEditingDescription, setIsEditingDescription] = useState(false);
@@ -243,7 +247,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-base-900 rounded-t-2xl sm:rounded-2xl border border-base-700 shadow-2xl w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-base-900 rounded-t-2xl sm:rounded-2xl border border-base-700 shadow-2xl w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden relative">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-base-700 bg-base-800">
           <button
@@ -271,7 +275,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto min-w-0">
+        <div className="flex-1 overflow-y-auto min-w-0" ref={scrollRef}>
           <div className="p-4 sm:p-6 space-y-5 min-w-0">
             {/* Title - Large editable */}
             <input
@@ -541,6 +545,9 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             />
           </div>
         </div>
+
+        {/* Scroll navigation */}
+        <ScrollButtons scrollRef={scrollRef} className="absolute right-3 bottom-20 sm:bottom-20" />
 
         {/* Footer - Save button */}
         <div className="px-4 sm:px-6 py-4 border-t border-base-700 bg-base-800 flex justify-end gap-3">

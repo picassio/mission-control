@@ -5,9 +5,11 @@
  * Uses the base Modal component.
  */
 
+import { useRef } from "react";
 import { Calendar, FolderOpen, Hash } from "lucide-react";
 import { Modal } from "./Modal";
 import { MarkdownViewer } from "./MarkdownViewer";
+import { ScrollButtons } from "./ScrollButtons";
 import { useDocumentContent } from "../hooks/useDocuments";
 import { cn } from "../lib/utils";
 import type { Document } from "../lib/database.types";
@@ -87,6 +89,7 @@ export function DocumentDetailModal({
 }: DocumentDetailModalProps) {
   const { data: content, isLoading, error } = useDocumentContent(document.id);
   const typeConfig = TYPE_CONFIG[document.type] || TYPE_CONFIG.deliverable;
+  const contentRef = useRef<HTMLDivElement>(null);
 
   return (
     <Modal
@@ -161,7 +164,12 @@ export function DocumentDetailModal({
         )}
 
         {/* Content */}
-        <div className="bg-bg-main rounded-lg border border-border p-6 max-h-[60vh] overflow-y-auto overflow-x-hidden min-w-0">
+        <div className="relative">
+          <ScrollButtons scrollRef={contentRef} className="absolute right-2 bottom-3" />
+          <div
+            ref={contentRef}
+            className="bg-bg-main rounded-lg border border-border p-6 max-h-[60vh] overflow-y-auto overflow-x-hidden min-w-0"
+          >
           {isLoading ? (
             <div className="animate-pulse space-y-4">
               <div className="h-6 bg-bg-hover rounded w-3/4" />
@@ -177,6 +185,7 @@ export function DocumentDetailModal({
           ) : (
             <MarkdownViewer content={content || ""} />
           )}
+          </div>
         </div>
       </div>
     </Modal>
