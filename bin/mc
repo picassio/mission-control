@@ -1161,12 +1161,32 @@ async function pingAgent() {
   
   // Build the message based on whether task ID is provided
   let message: string;
-  if (taskId && customMessage) {
-    // Task ping with custom message — just the context, agent knows the commands
-    message = `Task ${taskId}: ${customMessage}`;
-  } else if (taskId) {
-    // Task ping without custom message
-    message = `You have activity on task ${taskId}. Read the task and latest messages, then respond.`;
+  if (taskId) {
+    // Task-specific ping - agent will read the task context
+    message = `📢 **Mission Control Notification**
+
+**Task ID: ${taskId}**
+
+${customMessage || 'You have activity on this task.'}
+
+**FIRST: Read the task context:**
+\`\`\`
+mc task ${taskId}
+mc messages --task ${taskId}
+\`\`\`
+
+**THEN: Decide your response:**
+- If someone asked you a question → Answer it
+- If you need clarification → Ask! (e.g., "@Jarvis what format do you want?")
+- If task needs expertise you lack → Ask a teammate (run \`mc agents --verbose\` to find the right one)
+- If you can handle it → Do the work
+
+**Respond via MC:**
+\`\`\`
+mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
+\`\`\`
+
+**Collaboration tip:** Don't work in isolation! If unsure, ask. If complex, get input first.`;
   } else {
     // General ping
     message = customMessage || 'You have been pinged. Check your tasks and mentions.';

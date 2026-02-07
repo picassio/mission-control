@@ -179,46 +179,17 @@ export async function spawnAgent(
  * Log a ping/spawn to agent_events so the UI can show internal coordination.
  * These are the "internal agent chat" entries — daemon→agent triggers.
  */
-/**
- * Extract a human-readable summary from verbose agent prompts.
- * Templates are long (STEP 1, STEP 2...) but we only want the gist.
- */
-function summarizeMessage(message: string): string {
-  // Task assignment: extract just the task name
-  const taskMatch = message.match(/^TASK: "(.+?)"/);
-  if (taskMatch) return `New task: "${taskMatch[1]}"`;
-
-  // Review notification
-  const reviewMatch = message.match(/Task "(.+?)" is in review/);
-  if (reviewMatch) return `Review: "${reviewMatch[1]}"`;
-
-  // Rework
-  if (message.includes("REWORK")) return "Task needs rework — tests failed";
-
-  // Scrum master heartbeat
-  if (message.includes("SCRUM MASTER")) return "Scrum master check-in";
-
-  // Blocked response
-  if (message.includes("ACTION REQUIRED: UNBLOCK")) return "Blocker resolved — continue work";
-
-  // Reopened task
-  if (message.includes("was reopened")) return "Task reopened — check new context";
-
-  // Already short enough
-  if (message.length <= 200) return message;
-
-  // Fallback: first meaningful line
-  const firstLine = message.split("\n").find((l) => l.trim().length > 10);
-  return firstLine?.slice(0, 200) || message.slice(0, 200);
-}
-
 function logPing(
   agentName: string,
   agentUuid: string | undefined,
   taskId: string | undefined,
   message: string,
 ): void {
-  const summary = summarizeMessage(message);
+  // Truncate very long messages for storage
+  const MAX_MSG = 1000;
+  const truncated = message.length > MAX_MSG
+    ? message.slice(0, MAX_MSG) + "…"
+    : message;
 
   supabase
     .from("agent_events")
@@ -226,11 +197,11 @@ function logPing(
       event_type: "agent_ping",
       task_id: taskId || null,
       target_agent_id: agentUuid || null,
-      source_agent_id: null,
-      payload: { message: summary, agent_name: agentName },
-      priority: 3,
-      status: "completed",
-      result: { action: summary },
+      source_agent_id: null, // daemon is the source
+      payload: { message: truncated, agent_name: agentName },
+      priority: 3, // informational
+      status: "completed", // pings are fire-and-forget
+      result: { action: "Daemon pinged agent" },
       processed_at: new Date().toISOString(),
     })
     .then(({ error }) => {

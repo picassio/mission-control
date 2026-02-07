@@ -52,7 +52,8 @@ function triggerHeimdallDebounced(): void {
   heimdallDebounce = setTimeout(() => {
     pingAgent({
       agentName: "heimdall",
-      message: "New events in the queue — check and process them.",
+      message:
+        "You have pending events. Run: mc events --pending\nProcess each event according to your SOUL.md instructions.",
     }).then(() => {
       console.log("   👁️ Heimdall triggered for event processing");
     });
