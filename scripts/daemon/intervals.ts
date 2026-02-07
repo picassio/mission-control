@@ -11,6 +11,7 @@ import {
   JARVIS_HEARTBEAT_INTERVAL,
   HEARTBEAT_TIMEOUT,
   JARVIS_TIMEOUT,
+  AUTO_ARCHIVE_INTERVAL,
 } from "./config";
 import { supabase, agents, agentsByName } from "./db";
 import { cleanupStaleTriggers, shouldTrigger, markTriggered } from "./sessions";
@@ -26,6 +27,7 @@ export function startAll(): void {
   startStatusMonitor();
   startDocumentScanner();
   startJarvisHeartbeat();
+  startAutoArchive();
 }
 
 export function stopAll(): void {
@@ -236,6 +238,55 @@ function startJarvisHeartbeat(): void {
       setInterval(jarvisHeartbeat, JARVIS_HEARTBEAT_INTERVAL),
     );
   }, 60000);
+}
+
+// ── Auto-Archive ────────────────────────────────────────
+
+function startAutoArchive(): void {
+  async function archiveOldTasks(): Promise<void> {
+    try {
+      // Read config
+      const { data: config } = await supabase
+        .from("config")
+        .select("value")
+        .eq("key", "task_archive_days")
+        .single();
+
+      const days = config?.value ? Number(config.value) : 3;
+      if (days <= 0) return; // disabled
+
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - days);
+
+      const { data, error } = await supabase
+        .from("tasks")
+        .update({
+          status: "archived",
+          archived_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("status", "done")
+        .lt("updated_at", cutoff.toISOString())
+        .select("id");
+
+      if (error) {
+        console.error("❌ Auto-archive error:", error.message);
+        return;
+      }
+
+      if (data && data.length > 0) {
+        console.log(`📦 Auto-archived ${data.length} task(s) (older than ${days} days)`);
+      }
+    } catch (err) {
+      console.error("❌ Auto-archive failed:", err);
+    }
+  }
+
+  // Run immediately on startup, then every hour
+  archiveOldTasks();
+  const id = setInterval(archiveOldTasks, AUTO_ARCHIVE_INTERVAL);
+  intervals.push(id);
+  console.log(`📦 Auto-archive: every ${AUTO_ARCHIVE_INTERVAL / 60000}min`);
 }
 
 // ── Startup Cleanup ─────────────────────────────────────
