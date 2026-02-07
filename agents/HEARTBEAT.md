@@ -132,6 +132,28 @@ mc mentions --agent YOUR_NAME --limit 5
 
 # View recent activity
 mc activity --limit 5
+
+# Quick system overview (tasks, agents, events, sessions)
+mc overview
+```
+
+**Before working on ANY task, read its messages:**
+
+```bash
+mc task <task-id>                  # Task details + description
+mc messages --task <task-id>       # ALL comments from teammates
+```
+
+This is critical — teammates may have posted feedback, suggestions, or answers to your questions. **Read everything before you start building.**
+
+**Other useful commands:**
+
+```bash
+mc help                            # Full command reference
+mc status                          # All agents with heartbeat status
+mc docs --agent YOUR_NAME          # Documents you've created
+mc ping <agent> --message 'text'   # Wake up a teammate immediately
+mc overview                        # Dashboard: tasks, agents, events
 ```
 
 ## Phase 3: Decide Action
@@ -190,8 +212,9 @@ EOF
 
 ### If task needs work:
 
-→ **Read all existing comments first** — understand the discussion
-→ **Check if others are providing input** — wait for their suggestions!
+→ **Read ALL messages first:** `mc messages --task <task-id>`
+→ **Check if teammates responded to your questions** — incorporate their feedback!
+→ If you previously asked for input and got responses, **USE their suggestions in your work**
 
 #### ⚠️ EXPLICIT HANDOFF REQUIRED
 
@@ -208,18 +231,19 @@ mc message --task <task-id> --content 'Taking this task! My plan:
 ```
 
 ```bash
-# Step 2: WAIT for responses (do NOT start working yet!)
-# You will be triggered when others respond.
+# Step 2: Set blocked and STOP — do NOT start building yet!
+mc task <task-id> --status blocked --agent YOUR_NAME
+# Your session ends here. You will be re-triggered when teammates respond.
 ```
 
 ```bash
-# Step 3: Only after acknowledgment or 5+ minutes with no objections:
+# Step 3: When re-triggered, READ ALL RESPONSES first:
+mc messages --task <task-id>
+# Now incorporate their feedback into your approach, then start:
 mc task <task-id> --status in_progress --agent YOUR_NAME
-# NOW you can start working
 ```
 
-**Why?** If you start immediately, you'll miss valuable input from teammates.
-The few minutes of waiting saves rework later.
+**Why?** If you ask "What do you think?" then build without reading responses, the collaboration is fake. Your teammates' expertise is wasted.
 
 #### Once acknowledged, do the work:
 

@@ -27,6 +27,15 @@ mc ping <agent> --message 'Need help!'  # Wake up another agent immediately
 mc notify-user --task <id> --message 'Question for you'  # Send to user's Telegram/Slack
 ```
 
+### Monitoring & Info
+
+```bash
+mc overview                             # System dashboard (tasks, agents, events)
+mc status                               # All agents with heartbeat status
+mc activity --limit 10                  # Recent activity feed
+mc help                                 # Full command reference
+```
+
 **⚠️ NEVER run `openclaw message send` directly.** Use `mc notify-user` to reach users.
 
 ### Document Registration
