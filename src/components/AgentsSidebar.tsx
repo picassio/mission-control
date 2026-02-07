@@ -46,10 +46,10 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const handleAgentClick = (agent: Agent) => {
+  const handleAgentClick = useCallback((agent: Agent) => {
     setSelectedAgentId(agent.id);
     onAgentSelect?.(agent);
-  };
+  }, [onAgentSelect]);
 
   const getAgentStatus = (
     agent: Agent,
@@ -101,7 +101,7 @@ export function AgentsSidebar({ agents, onAgentSelect }: AgentsSidebarProps) {
         handleAgentClick(filteredAgents[focusedIndex]);
       }
     },
-    [filteredAgents, focusedIndex],
+    [filteredAgents, focusedIndex, handleAgentClick],
   );
 
   // Reset focus when search changes

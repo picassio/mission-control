@@ -50,7 +50,7 @@ let initializationStarted = false;
 // Debug logging (disable in production)
 const DEBUG_AUTH = import.meta.env.DEV;
 const logAuth = (...args: unknown[]) => {
-  if (DEBUG_AUTH) console.log("[AuthStore]", ...args);
+  if (DEBUG_AUTH) console.warn("[AuthStore]", ...args);
 };
 
 export const useAuthStore = create<AuthState>()(

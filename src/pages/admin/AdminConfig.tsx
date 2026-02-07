@@ -27,6 +27,8 @@ import { AdminLayout } from "./AdminLayout";
 import { supabase } from "../../lib/supabase";
 import { useToast } from "../../components/Toast";
 
+const SUCCESS_DISPLAY_MS = 3000;
+
 interface ConfigItem {
   key: string;
   value: string;
@@ -80,7 +82,7 @@ export function AdminConfig() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     loadConfigs();
@@ -89,7 +91,7 @@ export function AdminConfig() {
   // Clear save success after 3 seconds
   useEffect(() => {
     if (saveSuccess) {
-      const timer = setTimeout(() => setSaveSuccess(false), 3000);
+      const timer = setTimeout(() => setSaveSuccess(false), SUCCESS_DISPLAY_MS);
       return () => clearTimeout(timer);
     }
   }, [saveSuccess]);
@@ -117,10 +119,10 @@ export function AdminConfig() {
       ];
 
       for (const config of updates) {
-        const { error } = await (supabase.from("config") as any).upsert(
-          config,
-          { onConflict: "key" },
-        );
+        // Config table not in generated types — cast needed
+        const { error } = await (
+          supabase.from("config") as unknown as { upsert: (data: Record<string, unknown>, opts: { onConflict: string }) => Promise<{ error: Error | null }> }
+        ).upsert(config, { onConflict: "key" });
 
         if (error) throw error;
       }

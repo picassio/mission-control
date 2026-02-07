@@ -37,7 +37,7 @@ const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 // Debug logging
 const DEBUG_ROUTER = import.meta.env.DEV;
 const logRouter = (...args: unknown[]) => {
-  if (DEBUG_ROUTER) console.log("[Router]", ...args);
+  if (DEBUG_ROUTER) console.warn("[Router]", ...args);
 };
 
 function ProtectedRoute({ children }: { children?: ReactNode }) {

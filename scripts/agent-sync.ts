@@ -20,7 +20,6 @@ import { createServiceClient } from "./shared/supabase";
 import {
   readConfig as readOpenClawConfig,
   writeConfig as writeOpenClawConfig,
-  type OpenClawConfig,
 } from "./shared/openclaw";
 import { AGENTS_DIR } from "./shared/workspace";
 

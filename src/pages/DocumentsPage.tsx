@@ -99,6 +99,7 @@ function formatDate(dateString: string): string {
 }
 
 const ITEMS_PER_PAGE = 24;
+const PREVIEW_LENGTH = 150;
 
 export function DocumentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -412,7 +413,7 @@ function DocumentCard({ document, onClick, onDelete }: DocumentCardProps) {
         {/* Preview */}
         {document.content && (
           <p className="text-sm text-text-muted line-clamp-2 mb-3">
-            {document.content.replace(/^#.*\n?/gm, "").substring(0, 150)}
+            {document.content.replace(/^#.*\n?/gm, "").substring(0, PREVIEW_LENGTH)}
           </p>
         )}
 

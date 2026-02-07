@@ -19,16 +19,9 @@ import { initRealtimeSubscriptions, cleanupRealtimeSubscriptions } from "../lib/
 import type { Agent } from "../lib/database.types";
 
 const HEARTBEAT_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes
-
-// Debug render counting
-let renderCount = 0;
-const DEBUG_RENDERS = import.meta.env.DEV;
+const MOBILE_BREAKPOINT = 768;
 
 export function DashboardPage() {
-  if (DEBUG_RENDERS) {
-    renderCount++;
-    console.log(`[Dashboard] Render #${renderCount}`);
-  }
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [showCreateTask, setShowCreateTask] = useState(false);
@@ -48,7 +41,7 @@ export function DashboardPage() {
   // Responsive sidebar collapse
   useEffect(() => {
     const handleResize = () => {
-      setSidebarCollapsed(window.innerWidth < 768);
+      setSidebarCollapsed(window.innerWidth < MOBILE_BREAKPOINT);
     };
     handleResize();
     window.addEventListener("resize", handleResize);
@@ -102,7 +95,7 @@ export function DashboardPage() {
         return;
       }
     },
-    [selectedTaskId, selectedAgent, showCreateTask],
+    [],
   );
 
   useEffect(() => {

@@ -55,7 +55,7 @@ let visibilityHandler: (() => void) | null = null;
 export function initMonitoring(): (() => void) | void {
   if (!config.enabled) {
     if (config.debug) {
-      console.log("[Monitoring] Disabled");
+      console.warn("[Monitoring] Disabled");
     }
     return;
   }
@@ -96,7 +96,7 @@ export function initMonitoring(): (() => void) | void {
   document.addEventListener("visibilitychange", visibilityHandler);
 
   if (config.debug) {
-    console.log("[Monitoring] Initialized");
+    console.warn("[Monitoring] Initialized");
   }
 
   // Return cleanup function
@@ -118,7 +118,7 @@ export function initMonitoring(): (() => void) | void {
       visibilityHandler = null;
     }
     if (config.debug) {
-      console.log("[Monitoring] Cleaned up");
+      console.warn("[Monitoring] Cleaned up");
     }
   };
 }
@@ -148,7 +148,7 @@ export function trackMetric(
   metricBuffer.push(metric);
 
   if (config.debug) {
-    console.log("[Metric]", name, value, unit, tags);
+    console.warn("[Metric]", name, value, unit, tags);
   }
 
   if (metricBuffer.length >= MAX_BUFFER_SIZE) {
@@ -268,7 +268,7 @@ export function trackAction(
   };
 
   if (config.debug) {
-    console.log("[Action]", userAction);
+    console.warn("[Action]", userAction);
   }
 
   // Send to analytics service
@@ -284,7 +284,7 @@ export function trackPageView(path: string, title?: string): void {
   trackAction("page_view", "navigation", path);
 
   if (config.debug) {
-    console.log("[PageView]", path, title);
+    console.warn("[PageView]", path, title);
   }
 }
 
@@ -320,7 +320,7 @@ function flushErrors(): void {
  */
 function sendMetrics(metrics: PerformanceMetric[]): void {
   if (config.debug) {
-    console.log("[Monitoring] Sending metrics:", metrics.length);
+    console.warn("[Monitoring] Sending metrics:", metrics.length);
   }
 
   // TODO: Replace with actual monitoring service
@@ -331,12 +331,9 @@ function sendMetrics(metrics: PerformanceMetric[]): void {
 
   // For now, just log in debug mode
   if (config.debug && metrics.length > 0) {
-    console.table(
-      metrics.map((m) => ({
-        name: m.name,
-        value: `${m.value}${m.unit}`,
-        time: new Date(m.timestamp).toISOString(),
-      })),
+    console.warn(
+      "[Monitoring] Metrics:",
+      metrics.map((m) => `${m.name}=${m.value}${m.unit}`).join(", "),
     );
   }
 }
@@ -347,7 +344,7 @@ function sendMetrics(metrics: PerformanceMetric[]): void {
  */
 function sendErrors(errors: ErrorEvent[]): void {
   if (config.debug) {
-    console.log("[Monitoring] Sending errors:", errors.length);
+    console.warn("[Monitoring] Sending errors:", errors.length);
   }
 
   // TODO: Replace with actual error tracking service

@@ -11,7 +11,6 @@ import * as path from "path";
 import {
   supabase,
   agents,
-  agentsByName,
   getAgentName,
   subscribeToTask,
   getTaskSubscribers,
@@ -21,7 +20,6 @@ import {
   markTriggered,
   clearCooldown,
   isMessageProcessed,
-  runningAgents,
 } from "./sessions";
 import { queueEvent } from "./events";
 import { pingAgent, spawnAgent } from "./spawner";
@@ -541,7 +539,7 @@ async function triggerReviewNotification(
 
 async function triggerRework(
   taskId: string,
-  taskTitle: string,
+  _taskTitle: string,
 ): Promise<void> {
   const { data: task } = await supabase
     .from("tasks")

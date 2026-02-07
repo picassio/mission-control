@@ -34,6 +34,8 @@ interface LogSource {
 
 const AGENT_API_URL =
   import.meta.env.VITE_AGENT_API_URL || "http://localhost:3002";
+const POLL_INTERVAL = 5000;
+const COPY_FEEDBACK_MS = 2000;
 
 export function AdminLogs() {
   const [sources, setSources] = useState<LogSource[]>([]);
@@ -139,7 +141,7 @@ export function AdminLogs() {
   // Auto-refresh
   useEffect(() => {
     if (!autoRefresh) return;
-    const interval = setInterval(loadLogs, 5000);
+    const interval = setInterval(loadLogs, POLL_INTERVAL);
     return () => clearInterval(interval);
   }, [autoRefresh, loadLogs]);
 
@@ -157,7 +159,7 @@ export function AdminLogs() {
       await navigator.clipboard.writeText(filteredLogs);
       setCopied(true);
       toast.success("Copied to clipboard");
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
     } catch {
       toast.error("Failed to copy");
     }

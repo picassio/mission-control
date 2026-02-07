@@ -23,6 +23,16 @@ interface AgentFormModalProps {
   loading?: boolean;
 }
 
+// Time constants
+const DEFAULT_HEARTBEAT_SECONDS = 900;
+const SECONDS_PER_MINUTE = 60;
+
+// Luminance coefficients (ITU-R BT.601)
+const LUMA_R = 0.299;
+const LUMA_G = 0.587;
+const LUMA_B = 0.114;
+const MAX_CHANNEL = 255;
+
 const AVAILABLE_MODELS: DropdownOption<string>[] = [
   { value: "kimi-coding/k2p5", label: "Kimi Coding K2P5" },
   { value: "anthropic/claude-sonnet-4-20250514", label: "Claude Sonnet 4" },
@@ -96,7 +106,7 @@ export function AgentFormModal({
       setColor(agent.color);
       const modelConfig = agent.model_config as { primary?: string } | null;
       setPrimaryModel(modelConfig?.primary || "kimi-coding/k2p5");
-      setHeartbeatInterval(Math.round((agent.heartbeat_interval || 900) / 60));
+      setHeartbeatInterval(Math.round((agent.heartbeat_interval || DEFAULT_HEARTBEAT_SECONDS) / SECONDS_PER_MINUTE));
       setIsDefault(agent.is_default || false);
     } else {
       // Reset to defaults for create mode
@@ -150,7 +160,7 @@ export function AgentFormModal({
     const r = parseInt(hex.slice(1, 3), 16);
     const g = parseInt(hex.slice(3, 5), 16);
     const b = parseInt(hex.slice(5, 7), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const luminance = (LUMA_R * r + LUMA_G * g + LUMA_B * b) / MAX_CHANNEL;
     return luminance > 0.5;
   };
   

@@ -10,7 +10,7 @@
  * - Save/Cancel footer
  */
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   useTaskWithDetails,
   useTaskMutations,
@@ -21,33 +21,20 @@ import { messagesApi, type MessageWithAgent } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "./Toast";
 import { formatRelativeTime } from "../lib/formatters";
-import { MentionInput } from "./MentionInput";
+import { TaskComments } from "./TaskComments";
 import { LazyRichTextEditor } from "./LazyRichTextEditor";
 import { LazyMarkdownViewer } from "./LazyMarkdownViewer";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
 import { cn } from "../lib/utils";
-import { getTaskStatus } from "../lib/constants";
+// Status/Priority constants in TaskMetadataBar
+import { TaskMetadataBar } from "./TaskMetadataBar";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   ArrowLeft,
   Trash2,
   X,
-  ChevronDown,
-  Check,
-  MessageSquare,
   Calendar,
   Clock,
-  Send,
-  Loader2,
-  Users,
-  Zap,
-  Inbox,
-  UserCheck,
-  Eye,
-  CheckCircle2,
-  AlertCircle,
-  Archive,
-  Flame,
-  Minus,
   FileText,
   ExternalLink,
   Pencil,
@@ -69,41 +56,7 @@ interface TaskDetailProps {
 // ============================================================================
 
 // Status icons (component-specific, colors from shared constants)
-const STATUS_ICONS: Record<string, typeof Inbox> = {
-  inbox: Inbox,
-  planning: MessageCircle,
-  assigned: UserCheck,
-  in_progress: Zap,
-  blocked: AlertCircle,
-  testing: FlaskConical,
-  review: Eye,
-  done: CheckCircle2,
-  archived: Archive,
-};
-
-const STATUS_CONFIG: Record<
-  TaskStatus,
-  { label: string; color: string; icon: typeof Inbox }
-> = Object.fromEntries(
-  Object.keys(STATUS_ICONS).map((key) => {
-    const ts = getTaskStatus(key);
-    return [key, { label: ts.label, color: ts.color, icon: STATUS_ICONS[key] }];
-  }),
-) as Record<TaskStatus, { label: string; color: string; icon: typeof Inbox }>;
-
-// ============================================================================
-// Priority Configuration
-// ============================================================================
-
-const PRIORITY_CONFIG: Record<
-  TaskPriority,
-  { label: string; color: string; icon: typeof Flame | typeof Minus | null }
-> = {
-  urgent: { label: "Urgent", color: "text-rose-500", icon: Flame },
-  high: { label: "High", color: "text-orange-500", icon: Flame },
-  medium: { label: "Medium", color: "text-amber-500", icon: Minus },
-  low: { label: "Low", color: "text-base-500", icon: null },
-};
+// Status/Priority config now in TaskMetadataBar.tsx
 
 // ============================================================================
 // Main Component
@@ -134,12 +87,7 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   // Dropdown states
-  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  const [priorityDropdownOpen, setPriorityDropdownOpen] = useState(false);
-  const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
-  const statusRef = useRef<HTMLDivElement>(null);
-  const priorityRef = useRef<HTMLDivElement>(null);
-  const assigneeRef = useRef<HTMLDivElement>(null);
+  // Dropdown state now managed by TaskMetadataBar
 
   // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -151,8 +99,6 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   // Comments
   const [messages, setMessages] = useState<MessageWithAgent[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
-  const [newComment, setNewComment] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync state when task changes
   useEffect(() => {
@@ -199,39 +145,6 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
-
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const anyOpen =
-      statusDropdownOpen || priorityDropdownOpen || assigneeDropdownOpen;
-    if (!anyOpen) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        statusDropdownOpen &&
-        statusRef.current &&
-        !statusRef.current.contains(event.target as Node)
-      ) {
-        setStatusDropdownOpen(false);
-      }
-      if (
-        priorityDropdownOpen &&
-        priorityRef.current &&
-        !priorityRef.current.contains(event.target as Node)
-      ) {
-        setPriorityDropdownOpen(false);
-      }
-      if (
-        assigneeDropdownOpen &&
-        assigneeRef.current &&
-        !assigneeRef.current.contains(event.target as Node)
-      ) {
-        setAssigneeDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [statusDropdownOpen, priorityDropdownOpen, assigneeDropdownOpen]);
 
   // Handle field change
   const handleFieldChange = useCallback(
@@ -310,51 +223,18 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
   }, [taskId, deleteAsync, onClose, toast]);
 
   // Handle comment submit
-  const handleSubmitComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim() || !user) return;
-
-    setIsSubmitting(true);
-    try {
-      const mentionRegex = /@(\w+)/g;
-      const mentionNames: string[] = [];
-      let match;
-      while ((match = mentionRegex.exec(newComment)) !== null) {
-        mentionNames.push(match[1]);
-      }
-
-      const mentionedAgents =
-        agents?.filter((a) =>
-          mentionNames.some(
-            (name: string) => a.name.toLowerCase() === name.toLowerCase(),
-          ),
-        ) || [];
-
-      await messagesApi.send({
-        task_id: taskId,
-        from_user_id: user.id,
-        content: newComment.trim(),
-        mentions: mentionedAgents.map((a) => a.id),
-      });
-      setNewComment("");
-      toast.success("Comment added");
-    } catch (error) {
-      console.error("Failed to post comment:", error);
-      toast.error("Failed to post comment", "Please try again");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const handleMessageSent = useCallback(() => {
+    // Refresh messages after posting
+    messagesApi.listByTask(taskId).then(setMessages).catch(() => {});
+    toast.success("Comment added");
+  }, [taskId, toast]);
 
   // Loading state
   if (taskLoading || !taskDetails) {
     return <TaskDetailSkeleton onClose={onClose} />;
   }
 
-  const selectedAssignees =
-    agents?.filter((a) => assigneeIds.includes(a.id)) || [];
-  const statusConfig = STATUS_CONFIG[status];
-  const priorityConfig = PRIORITY_CONFIG[priority];
+  // Status/priority/assignee display now handled by TaskMetadataBar
 
   return (
     <div
@@ -403,207 +283,15 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             />
 
             {/* Meta row: Status + Priority + Assignees */}
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Status dropdown */}
-              <div className="relative" ref={statusRef}>
-                <button
-                  type="button"
-                  onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
-                    statusDropdownOpen
-                      ? "ring-2 ring-accent-500/20 border-accent-500"
-                      : "border-base-700 hover:border-base-600",
-                  )}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: statusConfig.color }}
-                  />
-                  <span className="text-base-200">{statusConfig.label}</span>
-                  <ChevronDown
-                    className={cn(
-                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      statusDropdownOpen && "rotate-180",
-                    )}
-                  />
-                </button>
-                {statusDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-1.5 min-w-[160px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="p-1.5 max-h-64 overflow-y-auto">
-                      {(Object.keys(STATUS_CONFIG) as TaskStatus[]).map((s) => {
-                        const config = STATUS_CONFIG[s];
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => {
-                              handleFieldChange(setStatus, s);
-                              setStatusDropdownOpen(false);
-                            }}
-                            className={cn(
-                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
-                              status === s
-                                ? "bg-accent-500/10 text-base-100"
-                                : "text-base-300 hover:bg-base-700/50",
-                            )}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                                style={{ backgroundColor: config.color }}
-                              />
-                              {config.label}
-                            </span>
-                            {status === s && (
-                              <Check className="w-4 h-4 text-accent-500" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Priority dropdown */}
-              <div className="relative" ref={priorityRef}>
-                <button
-                  type="button"
-                  onClick={() => setPriorityDropdownOpen(!priorityDropdownOpen)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
-                    priorityDropdownOpen
-                      ? "ring-2 ring-accent-500/20 border-accent-500"
-                      : "border-base-700 hover:border-base-600",
-                    priorityConfig.color,
-                  )}
-                >
-                  {priorityConfig.icon && (
-                    <priorityConfig.icon className="w-4 h-4" />
-                  )}
-                  <span>{priorityConfig.label}</span>
-                  <ChevronDown
-                    className={cn(
-                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      priorityDropdownOpen && "rotate-180",
-                    )}
-                  />
-                </button>
-                {priorityDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-1.5 min-w-[150px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="p-1.5">
-                      {(Object.keys(PRIORITY_CONFIG) as TaskPriority[]).map(
-                        (p) => {
-                          const config = PRIORITY_CONFIG[p];
-                          return (
-                            <button
-                              key={p}
-                              type="button"
-                              onClick={() => {
-                                handleFieldChange(setPriority, p);
-                                setPriorityDropdownOpen(false);
-                              }}
-                              className={cn(
-                                "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
-                                priority === p
-                                  ? "bg-accent-500/10"
-                                  : "hover:bg-base-700/50",
-                                config.color,
-                              )}
-                            >
-                              <span className="flex items-center gap-2">
-                                {config.icon && (
-                                  <config.icon className="w-4 h-4" />
-                                )}
-                                {config.label}
-                              </span>
-                              {priority === p && (
-                                <Check className="w-4 h-4 text-accent-500" />
-                              )}
-                            </button>
-                          );
-                        },
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Assignee dropdown */}
-              <div className="relative" ref={assigneeRef}>
-                <button
-                  type="button"
-                  onClick={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 bg-base-800 border rounded-lg text-sm transition-all duration-150",
-                    assigneeDropdownOpen
-                      ? "ring-2 ring-accent-500/20 border-accent-500"
-                      : "border-base-700 hover:border-base-600",
-                  )}
-                >
-                  <Users className="w-4 h-4 text-base-400" />
-                  {selectedAssignees.length > 0 ? (
-                    <div className="flex items-center -space-x-1">
-                      {selectedAssignees.slice(0, 3).map((agent) => (
-                        <span
-                          key={agent.id}
-                          className="w-5 h-5 rounded-full bg-base-700 border border-base-800 flex items-center justify-center text-xs"
-                          title={agent.name}
-                        >
-                          {agent.avatar_emoji}
-                        </span>
-                      ))}
-                      {selectedAssignees.length > 3 && (
-                        <span className="text-xs text-base-400 ml-1">
-                          +{selectedAssignees.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-base-400">Unassigned</span>
-                  )}
-                  <ChevronDown
-                    className={cn(
-                      "w-3.5 h-3.5 text-base-400 transition-transform duration-150",
-                      assigneeDropdownOpen && "rotate-180",
-                    )}
-                  />
-                </button>
-                {assigneeDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-1.5 min-w-[200px] bg-base-800 border border-base-700 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="p-1.5 max-h-64 overflow-y-auto">
-                      {agents?.map((agent) => {
-                        const isSelected = assigneeIds.includes(agent.id);
-                        return (
-                          <button
-                            key={agent.id}
-                            type="button"
-                            onClick={() => toggleAssignee(agent.id)}
-                            className={cn(
-                              "w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm transition-colors",
-                              isSelected
-                                ? "bg-accent-500/10 text-base-100"
-                                : "text-base-300 hover:bg-base-700/50",
-                            )}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span className="text-lg">
-                                {agent.avatar_emoji}
-                              </span>
-                              <span>{agent.name}</span>
-                            </span>
-                            {isSelected && (
-                              <Check className="w-4 h-4 text-accent-500" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            <TaskMetadataBar
+              status={status}
+              priority={priority}
+              assigneeIds={assigneeIds}
+              agents={agents ?? undefined}
+              onStatusChange={(s) => handleFieldChange(setStatus, s)}
+              onPriorityChange={(p) => handleFieldChange(setPriority, p)}
+              onToggleAssignee={toggleAssignee}
+            />
 
             {/* Timestamps */}
             <div className="flex items-center gap-4 text-xs text-base-500">
@@ -844,65 +532,13 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
             )}
 
             {/* Comments Section */}
-            <div className="border-t border-base-800 pt-6">
-              <div className="flex items-center gap-3 mb-4">
-                <MessageSquare className="w-5 h-5 text-accent-500" />
-                <h3 className="text-lg font-semibold text-base-100">
-                  Comments ({messages.length})
-                </h3>
-              </div>
-
-              {/* Comments list */}
-              <div className="space-y-3 mb-4">
-                {loadingMessages ? (
-                  <CommentsSkeleton />
-                ) : messages.length === 0 ? (
-                  <div className="text-center py-8 text-base-500">
-                    <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p>No comments yet</p>
-                    <p className="text-sm">Start the conversation!</p>
-                  </div>
-                ) : (
-                  messages.map((message) => (
-                    <CommentItem key={message.id} message={message} />
-                  ))
-                )}
-              </div>
-
-              {/* Comment input */}
-              <form onSubmit={handleSubmitComment} className="flex gap-3">
-                <div className="flex-1 relative">
-                  <MentionInput
-                    value={newComment}
-                    onChange={setNewComment}
-                    placeholder={
-                      user
-                        ? "Add a comment... (type @ to mention)"
-                        : "Sign in to comment"
-                    }
-                    disabled={!user}
-                    rows={2}
-                    className="w-full px-4 py-3 bg-base-950 border border-base-800 rounded-lg text-sm resize-none focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 disabled:opacity-50 placeholder:text-base-600"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                        handleSubmitComment(e);
-                      }
-                    }}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={!newComment.trim() || isSubmitting || !user}
-                  className="px-4 py-2.5 bg-accent-500 text-base-950 rounded-lg font-medium hover:bg-accent-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors self-end min-h-[44px] flex items-center gap-2"
-                >
-                  {isSubmitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                </button>
-              </form>
-            </div>
+            <TaskComments
+              taskId={taskId}
+              messages={messages}
+              loading={loadingMessages}
+              user={user}
+              onMessageSent={handleMessageSent}
+            />
           </div>
         </div>
 
@@ -927,51 +563,16 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setShowDeleteConfirm(false)}
-        >
-          <div
-            className="bg-base-900 border border-base-700 rounded-xl w-full max-w-md overflow-hidden shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-6">
-              <h3 className="text-lg font-semibold text-base-100 mb-2">
-                Delete Task
-              </h3>
-              <p className="text-sm text-base-400">
-                Are you sure you want to delete &ldquo;{taskDetails.title}
-                &rdquo;? This action cannot be undone.
-              </p>
-            </div>
-            <div className="px-6 pb-6 flex gap-3">
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-base-800 text-base-300 hover:bg-base-700 transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Deleting...
-                  </>
-                ) : (
-                  "Delete"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        onConfirm={handleDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+        title="Delete Task"
+        message={`Are you sure you want to delete "${taskDetails.title}"? This action cannot be undone.`}
+        confirmText={isDeleting ? "Deleting..." : "Delete"}
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
@@ -979,62 +580,6 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
 // ============================================================================
 // Sub-components
 // ============================================================================
-
-function CommentItem({ message }: { message: MessageWithAgent }) {
-  const authorName = message.agent?.name || "User";
-  const authorEmoji = message.agent?.avatar_emoji;
-  const isAgent = !!message.agent;
-
-  return (
-    <div className="flex gap-3 p-3 bg-base-950 border border-base-800 rounded-lg">
-      <div
-        className={cn(
-          "w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0",
-          isAgent ? "bg-accent-500/20" : "bg-base-800",
-        )}
-      >
-        {authorEmoji || authorName.charAt(0).toUpperCase()}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="font-medium text-sm text-base-200">
-            {authorName}
-          </span>
-          {isAgent && (
-            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-accent-500/20 text-accent-400">
-              Agent
-            </span>
-          )}
-          <span className="text-xs text-base-500">
-            {formatRelativeTime(message.created_at)}
-          </span>
-        </div>
-        <div className="text-sm text-base-300">
-          <LazyMarkdownViewer content={message.content} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CommentsSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex gap-3 p-3 bg-base-950 rounded-lg animate-pulse"
-        >
-          <div className="w-8 h-8 rounded-full bg-base-800" />
-          <div className="flex-1">
-            <div className="h-4 bg-base-800 rounded w-1/4 mb-2" />
-            <div className="h-4 bg-base-800 rounded w-3/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function TaskDetailSkeleton({ onClose }: { onClose: () => void }) {
   return (

@@ -110,7 +110,7 @@ const AGENT_ROLES: Record<
   },
 };
 
-interface Agent {
+interface _Agent {
   id: string;
   name: string;
   skills: string[] | null;

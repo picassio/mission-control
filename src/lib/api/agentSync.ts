@@ -7,6 +7,7 @@
 
 const AGENT_API_URL =
   import.meta.env.VITE_AGENT_API_URL || "http://localhost:3002";
+const API_TIMEOUT = 3000;
 
 export interface CreateAgentRequest {
   name: string;
@@ -106,7 +107,7 @@ export const agentSyncApi = {
     try {
       const response = await fetch(`${AGENT_API_URL}/health`, {
         method: "GET",
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(API_TIMEOUT),
       });
       return response.ok;
     } catch {

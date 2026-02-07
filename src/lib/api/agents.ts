@@ -14,10 +14,13 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 
 // Helper to generate a random session key
 function generateSessionKey(): string {
-  return `agent_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+  return `agent_${Date.now()}_${Math.random().toString(ID_RADIX).substring(2, 15)}`;
 }
 
 // Default colors for new agents
+const ID_RADIX = 36;
+const DEFAULT_HEARTBEAT_INTERVAL = 900;
+
 const AGENT_COLORS = [
   "#3B82F6",
   "#10B981",
@@ -101,7 +104,7 @@ export const agentsApi = {
         skills: input.skills || ["mission-control"],
         model_config: input.model_config || { primary: "kimi-coding/k2p5" },
         is_default: input.is_default || false,
-        heartbeat_interval: input.heartbeat_interval || 900,
+        heartbeat_interval: input.heartbeat_interval || DEFAULT_HEARTBEAT_INTERVAL,
         metadata: {},
       } as never)
       .select()

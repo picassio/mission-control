@@ -84,12 +84,12 @@ export function initRealtimeSubscriptions() {
       { event: "*", schema: "public", table: "tasks" },
       (payload) => {
         if (DEBUG_REALTIME)
-          console.log("[Realtime] Task change:", payload.eventType);
+          console.warn("[Realtime] Task change:", payload.eventType);
         scheduleInvalidation("tasks");
       },
     )
     .subscribe((status) => {
-      if (DEBUG_REALTIME) console.log("[Realtime] Tasks channel:", status);
+      if (DEBUG_REALTIME) console.warn("[Realtime] Tasks channel:", status);
     });
 
   // Subscribe to activities table (INSERT only - activities are append-only)
@@ -100,12 +100,12 @@ export function initRealtimeSubscriptions() {
       { event: "INSERT", schema: "public", table: "activities" },
       (payload) => {
         if (DEBUG_REALTIME)
-          console.log("[Realtime] New activity:", payload.new);
+          console.warn("[Realtime] New activity:", payload.new);
         scheduleInvalidation("activities");
       },
     )
     .subscribe((status) => {
-      if (DEBUG_REALTIME) console.log("[Realtime] Activities channel:", status);
+      if (DEBUG_REALTIME) console.warn("[Realtime] Activities channel:", status);
     });
 
   // Subscribe to agents table
@@ -116,12 +116,12 @@ export function initRealtimeSubscriptions() {
       { event: "*", schema: "public", table: "agents" },
       (payload) => {
         if (DEBUG_REALTIME)
-          console.log("[Realtime] Agent change:", payload.eventType);
+          console.warn("[Realtime] Agent change:", payload.eventType);
         scheduleInvalidation("agents");
       },
     )
     .subscribe((status) => {
-      if (DEBUG_REALTIME) console.log("[Realtime] Agents channel:", status);
+      if (DEBUG_REALTIME) console.warn("[Realtime] Agents channel:", status);
     });
 
   // Subscribe to messages table (task comments)
@@ -132,15 +132,15 @@ export function initRealtimeSubscriptions() {
       { event: "*", schema: "public", table: "messages" },
       (payload) => {
         if (DEBUG_REALTIME)
-          console.log("[Realtime] Message change:", payload.eventType);
+          console.warn("[Realtime] Message change:", payload.eventType);
         scheduleInvalidation("messages");
       },
     )
     .subscribe((status) => {
-      if (DEBUG_REALTIME) console.log("[Realtime] Messages channel:", status);
+      if (DEBUG_REALTIME) console.warn("[Realtime] Messages channel:", status);
     });
 
-  console.log("[Realtime] Subscriptions initialized");
+  console.warn("[Realtime] Subscriptions initialized");
 }
 
 /**
@@ -171,7 +171,7 @@ export function cleanupRealtimeSubscriptions() {
     messagesChannel = null;
   }
 
-  console.log("[Realtime] Subscriptions cleaned up");
+  console.warn("[Realtime] Subscriptions cleaned up");
 }
 
 /**

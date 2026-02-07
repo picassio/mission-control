@@ -32,6 +32,8 @@ interface SpinnerProps {
   className?: string;
 }
 
+const STAGGER_DELAY = 0.1;
+
 const spinnerSizes = {
   xs: "w-3 h-3",
   sm: "w-4 h-4",
@@ -238,7 +240,7 @@ export function SkeletonList({
   return (
     <div className="space-y-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="animate-fade-in" style={{ animationDelay: `${i * 0.1}s` }}>
+        <div key={i} className="animate-fade-in" style={{ animationDelay: `${i * STAGGER_DELAY}s` }}>
           <Component />
         </div>
       ))}

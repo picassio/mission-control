@@ -29,6 +29,8 @@ interface MissionQueueProps {
 }
 
 // Column display configuration with Lucide icons
+const COLUMN_STAGGER_DELAY = 0.05;
+
 const COLUMN_CONFIG: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
   inbox: { label: "Inbox", icon: <Inbox className="w-4 h-4" />, color: "gray" },
   planning: { label: "Planning", icon: <MessageCircle className="w-4 h-4" />, color: "cyan" },
@@ -206,7 +208,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
               agents={agents || []}
               onTaskSelect={onTaskSelect}
               isLoading={kanbanLoading}
-              animationDelay={index * 0.05}
+              animationDelay={index * COLUMN_STAGGER_DELAY}
               selectedTaskIds={selectedTaskIds}
               onToggleSelection={toggleTaskSelection}
             />

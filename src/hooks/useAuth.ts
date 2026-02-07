@@ -108,76 +108,43 @@ export function useAuth(): UseAuthResult {
     };
   }, []);
 
-  const signIn = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
-      setState((prev) => ({ ...prev, loading: true, error: null }));
-
-      const { user, error } = await authApi.signIn({ email, password });
-
-      if (error) {
-        // Use generic error message for security - don't leak internal details
-        const userFriendlyError = getAuthErrorMessage(error.message);
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: userFriendlyError,
-        }));
+  // Shared auth flow for signIn/signUp
+  const handleAuthResult = useCallback(
+    async (result: { user: ReturnType<typeof authApi.getUser> extends Promise<infer U> ? U : never; error: { message: string } | null }): Promise<boolean> => {
+      if (result.error) {
+        const userFriendlyError = getAuthErrorMessage(result.error.message);
+        setState((prev) => ({ ...prev, loading: false, error: userFriendlyError }));
         return false;
       }
-
-      if (user) {
+      if (result.user) {
         try {
           const session = await authApi.getSession();
-          setState({ user, session, loading: false, error: null });
+          setState({ user: result.user, session, loading: false, error: null });
         } catch {
-          // Session retrieval failed but user exists - set user without session
-          setState({ user, session: null, loading: false, error: null });
+          setState({ user: result.user, session: null, loading: false, error: null });
         }
         return true;
       }
-
       setState((prev) => ({ ...prev, loading: false }));
       return false;
     },
     [],
   );
 
-  const signUp = useCallback(
-    async (
-      email: string,
-      password: string,
-      name?: string,
-    ): Promise<boolean> => {
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<boolean> => {
       setState((prev) => ({ ...prev, loading: true, error: null }));
-
-      const { user, error } = await authApi.signUp({ email, password, name });
-
-      if (error) {
-        // Use generic error message for security
-        const userFriendlyError = getAuthErrorMessage(error.message);
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: userFriendlyError,
-        }));
-        return false;
-      }
-
-      if (user) {
-        try {
-          const session = await authApi.getSession();
-          setState({ user, session, loading: false, error: null });
-        } catch {
-          // Session retrieval failed but user exists - set user without session
-          setState({ user, session: null, loading: false, error: null });
-        }
-        return true;
-      }
-
-      setState((prev) => ({ ...prev, loading: false }));
-      return false;
+      return handleAuthResult(await authApi.signIn({ email, password }));
     },
-    [],
+    [handleAuthResult],
+  );
+
+  const signUp = useCallback(
+    async (email: string, password: string, name?: string): Promise<boolean> => {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+      return handleAuthResult(await authApi.signUp({ email, password, name }));
+    },
+    [handleAuthResult],
   );
 
   const signOut = useCallback(async () => {

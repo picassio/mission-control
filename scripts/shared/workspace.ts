@@ -38,7 +38,6 @@ export function createWorkspace(
   options?: { role?: string; emoji?: string },
 ): string {
   const workspacePath = path.join(AGENTS_DIR, agentName.toLowerCase());
-  const agentId = agentName.toLowerCase();
 
   // Create directories
   fs.mkdirSync(path.join(workspacePath, "memory", "daily"), {

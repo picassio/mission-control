@@ -28,6 +28,7 @@ import {
 // Pagination configuration
 const COLUMN_PAGE_SIZE = 10;
 const PAGINATION_THRESHOLD = 12;
+const STAGGER_DELAY = 0.03;
 
 // ============================================
 // KanbanColumn
@@ -58,9 +59,10 @@ export function KanbanColumn({
 }: KanbanColumnProps) {
   const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
 
+  const isPaginated = tasks.length > PAGINATION_THRESHOLD;
   useEffect(() => {
     setVisibleCount(COLUMN_PAGE_SIZE);
-  }, [tasks.length > PAGINATION_THRESHOLD ? "paginated" : "all"]);
+  }, [isPaginated]);
 
   const colorConfig: Record<
     string,
@@ -329,7 +331,7 @@ export function ArchivedColumn({
                 <div
                   key={task.id}
                   className="animate-fade-in"
-                  style={{ animationDelay: `${index * 0.03}s` }}
+                  style={{ animationDelay: `${index * STAGGER_DELAY}s` }}
                 >
                   <ArchivedTaskCard
                     task={task}

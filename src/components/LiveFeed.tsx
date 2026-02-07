@@ -43,9 +43,10 @@ const ACTIVITY_ICONS: Record<string, React.ReactNode> = {
 };
 
 const FEED_LIMIT = 50; // Fetch more, paginate display
-const FEED_PAGE_SIZE = 15; // Show 15 at a time
-const FEED_PAGINATION_THRESHOLD = 20; // Show pagination if > 20 items
+const FEED_PAGE_SIZE = 15;
+const FEED_PAGINATION_THRESHOLD = 20;
 const MAX_VISIBLE_FILTERS = 6;
+const STAGGER_DELAY = 0.02;
 
 export function LiveFeed() {
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export function LiveFeed() {
                 key={activity.id}
                 className="animate-fade-in opacity-0"
                 style={{
-                  animationDelay: `${index * 0.02}s`,
+                  animationDelay: `${index * STAGGER_DELAY}s`,
                   animationFillMode: "forwards",
                 }}
               >

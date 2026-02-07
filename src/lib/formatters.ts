@@ -2,6 +2,14 @@
  * Formatting utilities for Mission Control
  */
 
+// Time constants
+const WEEKS_PER_YEAR = 52;
+
+// Number formatting thresholds
+const THOUSAND = 1_000;
+const MILLION = 1_000_000;
+const BILLION = 1_000_000_000;
+
 /**
  * Format a date as relative time (e.g., "2 hours ago", "3 days ago")
  */
@@ -67,7 +75,7 @@ export function formatRelativeTimeShort(date: Date | string | number): string {
   if (diffMinutes < 60) return `${diffMinutes}m`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays < 7) return `${diffDays}d`;
-  if (diffWeeks < 52) return `${diffWeeks}w`;
+  if (diffWeeks < WEEKS_PER_YEAR) return `${diffWeeks}w`;
 
   return then.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
@@ -124,11 +132,11 @@ export function formatTime(
  * Format a number as compact (e.g., 1.2K, 3.4M)
  */
 export function formatCompactNumber(num: number): string {
-  if (num < 1000) return num.toString();
-  if (num < 1000000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}K`;
-  if (num < 1000000000)
-    return `${(num / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
-  return `${(num / 1000000000).toFixed(1).replace(/\.0$/, "")}B`;
+  if (num < THOUSAND) return num.toString();
+  if (num < MILLION) return `${(num / THOUSAND).toFixed(1).replace(/\.0$/, "")}K`;
+  if (num < BILLION)
+    return `${(num / MILLION).toFixed(1).replace(/\.0$/, "")}M`;
+  return `${(num / BILLION).toFixed(1).replace(/\.0$/, "")}B`;
 }
 
 /**

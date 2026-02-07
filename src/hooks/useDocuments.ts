@@ -10,6 +10,8 @@ import { documentKeys, type DocumentFilters } from '../lib/queryKeys';
 import type { Document } from '../lib/database.types';
 
 const API_URL = import.meta.env.VITE_AGENT_API_URL || 'http://localhost:3002';
+const STALE_TIME = 60_000; // 1 minute
+const STALE_TIME_LONG = 300_000; // 5 minutes (content changes less often)
 
 // ============================================================================
 // API Functions
@@ -149,7 +151,7 @@ export function useDocuments(filters: DocumentFilters = {}) {
   return useQuery({
     queryKey: documentKeys.list(filters),
     queryFn: () => fetchDocuments(filters),
-    staleTime: 60_000, // 1 minute
+    staleTime: STALE_TIME,
   });
 }
 
@@ -161,7 +163,7 @@ export function useTaskDocuments(taskId: string) {
     queryKey: documentKeys.byTask(taskId),
     queryFn: () => fetchDocuments({ taskId }),
     enabled: !!taskId,
-    staleTime: 60_000,
+    staleTime: STALE_TIME,
   });
 }
 
@@ -173,7 +175,7 @@ export function useAgentDocuments(agentId: string) {
     queryKey: documentKeys.byAgent(agentId),
     queryFn: () => fetchDocuments({ agentId }),
     enabled: !!agentId,
-    staleTime: 60_000,
+    staleTime: STALE_TIME,
   });
 }
 
@@ -185,7 +187,7 @@ export function useDocument(id: string) {
     queryKey: documentKeys.detail(id),
     queryFn: () => fetchDocument(id),
     enabled: !!id,
-    staleTime: 60_000,
+    staleTime: STALE_TIME,
   });
 }
 
@@ -197,7 +199,7 @@ export function useDocumentContent(id: string) {
     queryKey: documentKeys.content(id),
     queryFn: () => fetchDocumentContent(id),
     enabled: !!id,
-    staleTime: 5 * 60_000, // 5 minutes (content changes less often)
+    staleTime: STALE_TIME_LONG,
   });
 }
 

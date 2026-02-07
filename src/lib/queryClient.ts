@@ -7,6 +7,8 @@
 
 import { QueryClient } from '@tanstack/react-query';
 
+const MAX_RETRY_DELAY = 30_000;
+
 /**
  * Default options tuned for Mission Control's use case:
  * - Dashboard with real-time updates
@@ -38,7 +40,7 @@ export const queryClient = new QueryClient({
       
       // Retry failed requests twice with exponential backoff
       retry: 2,
-      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, MAX_RETRY_DELAY),
     },
     mutations: {
       // Don't retry mutations - user should be notified of failure

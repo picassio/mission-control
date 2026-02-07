@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import {
-  supabase, json, error, success, safe, findAgent, reloadGateway,
+  supabase, json, error, safe, findAgent, reloadGateway,
 } from "./helpers";
 import {
   readConfig as readOpenClawConfig,

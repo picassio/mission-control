@@ -33,6 +33,9 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+const DEFAULT_TOAST_DURATION = 4000;
+const ID_RADIX = 36;
+
 const TOAST_ICONS: Record<ToastType, string> = {
   success: "✓",
   error: "✕",
@@ -75,8 +78,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const addToast = useCallback(
     (toast: Omit<Toast, "id">) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const duration = toast.duration ?? 4000;
+      const id = `toast-${Date.now()}-${Math.random().toString(ID_RADIX).substr(2, 9)}`;
+      const duration = toast.duration ?? DEFAULT_TOAST_DURATION;
       const newToast: Toast = { ...toast, id, duration };
       setToasts((prev) => [...prev, newToast]);
 

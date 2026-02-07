@@ -15,6 +15,12 @@ interface SwipeableTaskCardProps {
   onStatusChange?: () => void;
 }
 
+// Swipe gesture thresholds (pixels)
+const SWIPE_THRESHOLD = 60;
+const SWIPE_MAX_OFFSET = 100;
+const SWIPE_INDICATOR_OFFSET = 30;
+const TAP_THRESHOLD = 10;
+
 const STATUS_ORDER: TaskStatus[] = [
   "inbox",
   "assigned",
@@ -40,21 +46,21 @@ export function SwipeableTaskCard({
       ? agents.find((a) => a.id === task.assignee_ids[0])
       : null;
 
-  const getNextStatus = (): TaskStatus | null => {
+  const getNextStatus = useCallback((): TaskStatus | null => {
     const currentIndex = STATUS_ORDER.indexOf(task.status);
     if (currentIndex < STATUS_ORDER.length - 1) {
       return STATUS_ORDER[currentIndex + 1];
     }
     return null;
-  };
+  }, [task.status]);
 
-  const getPrevStatus = (): TaskStatus | null => {
+  const getPrevStatus = useCallback((): TaskStatus | null => {
     const currentIndex = STATUS_ORDER.indexOf(task.status);
     if (currentIndex > 0) {
       return STATUS_ORDER[currentIndex - 1];
     }
     return null;
-  };
+  }, [task.status]);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
     startX.current = e.touches[0].clientX;
@@ -68,7 +74,7 @@ export function SwipeableTaskCard({
       currentX.current = e.touches[0].clientX;
       const diff = currentX.current - startX.current;
       // Limit the swipe distance
-      const limitedDiff = Math.max(-100, Math.min(100, diff));
+      const limitedDiff = Math.max(-SWIPE_MAX_OFFSET, Math.min(SWIPE_MAX_OFFSET, diff));
       setOffsetX(limitedDiff);
     },
     [isDragging],
@@ -79,7 +85,7 @@ export function SwipeableTaskCard({
     const diff = offsetX;
 
     // Swipe right threshold (move forward in status)
-    if (diff > 60) {
+    if (diff > SWIPE_THRESHOLD) {
       const nextStatus = getNextStatus();
       if (nextStatus) {
         try {
@@ -95,7 +101,7 @@ export function SwipeableTaskCard({
       }
     }
     // Swipe left threshold (move backward in status)
-    else if (diff < -60) {
+    else if (diff < -SWIPE_THRESHOLD) {
       const prevStatus = getPrevStatus();
       if (prevStatus) {
         try {
@@ -113,10 +119,10 @@ export function SwipeableTaskCard({
 
     // Animate back to center
     setOffsetX(0);
-  }, [offsetX, task.id, toast, onStatusChange]);
+  }, [offsetX, task.id, toast, onStatusChange, getNextStatus, getPrevStatus]);
 
   const handleClick = useCallback(() => {
-    if (Math.abs(offsetX) < 10) {
+    if (Math.abs(offsetX) < TAP_THRESHOLD) {
       onSelect();
     }
   }, [offsetX, onSelect]);
@@ -158,7 +164,7 @@ export function SwipeableTaskCard({
         {/* Right action (swipe left reveals) */}
         <div
           className={`flex-1 flex items-center justify-end pr-4 transition-colors ${
-            offsetX < -30 ? "bg-orange-500" : "bg-orange-500/50"
+            offsetX < -SWIPE_INDICATOR_OFFSET ? "bg-orange-500" : "bg-orange-500/50"
           }`}
         >
           {prevStatus && (

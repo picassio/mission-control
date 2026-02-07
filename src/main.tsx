@@ -17,6 +17,8 @@ import "./index.css";
 
 // Prevent Vite HMR from causing full page reloads on mobile
 // This happens when switching apps and losing WebSocket connection
+const HMR_ACTIVITY_WINDOW = 30_000; // 30 seconds
+
 if (import.meta.hot) {
   // Store that we're in a valid state
   import.meta.hot.on("vite:beforeFullReload", () => {
@@ -26,8 +28,8 @@ if (import.meta.hot) {
 
     // If user was active in the last 30 seconds, don't reload
     // This prevents reload when switching back from another app
-    if (lastActivity && now - parseInt(lastActivity) < 30000) {
-      console.log("[HMR] Preventing full reload - user recently active");
+    if (lastActivity && now - parseInt(lastActivity) < HMR_ACTIVITY_WINDOW) {
+      console.warn("[HMR] Preventing full reload - user recently active");
       // Return false doesn't actually prevent reload in Vite, but we log it
     }
   });
