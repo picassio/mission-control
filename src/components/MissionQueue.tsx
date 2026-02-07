@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useKanban, useAgents } from "../hooks";
-import { useIsMobile } from "../hooks/useIsMobile";
 import { BulkActions } from "./BulkActions";
 import { KanbanColumn, CollapsibleColumn } from "./KanbanColumns";
 
@@ -57,7 +56,6 @@ const VISIBLE_STATUSES = [
 
 // Priority configuration with Lucide icons
 export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
-  const isMobile = useIsMobile();
   const {
     data: kanban,
     loading: kanbanLoading,
@@ -214,7 +212,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
             />
           ))}
           
-          {/* Done Column - Collapsible, collapsed on mobile */}
+          {/* Done Column - Collapsible, starts expanded */}
           <CollapsibleColumn
             tasks={filteredKanban?.done || []}
             agents={agents || []}
@@ -223,7 +221,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
             label="Done"
             icon={<CheckCircle2 className="w-4 h-4" />}
             color="green"
-            defaultExpanded={!isMobile}
+            defaultExpanded
             selectedTaskIds={selectedTaskIds}
             onToggleSelection={toggleTaskSelection}
           />
