@@ -50,7 +50,7 @@ export function TaskComments({
   };
 
   return (
-    <div className="border-t border-base-800 pt-6">
+    <div className="border-t border-base-800 pt-6 min-w-0">
       <div className="flex items-center gap-3 mb-4">
         <MessageSquare className="w-5 h-5 text-accent-500" />
         <h3 className="text-lg font-semibold text-base-100">
@@ -118,7 +118,7 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
   const isAgent = !!message.agent;
 
   return (
-    <div className="flex gap-3 p-3 bg-base-950 border border-base-800 rounded-lg">
+    <div className="flex gap-3 p-3 bg-base-950 border border-base-800 rounded-lg overflow-hidden">
       <div
         className={cn(
           "w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0",
@@ -127,7 +127,7 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
       >
         {authorEmoji || authorName.charAt(0).toUpperCase()}
       </div>
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 overflow-hidden">
         <div className="flex items-center gap-2 mb-1">
           <span className="font-medium text-sm text-base-200">
             {authorName}
@@ -141,7 +141,7 @@ function CommentItem({ message }: { message: MessageWithAgent }) {
             {formatRelativeTime(message.created_at)}
           </span>
         </div>
-        <div className="text-sm text-base-300">
+        <div className="text-sm text-base-300 overflow-x-auto break-words [&_pre]:max-w-full [&_code]:break-all [&_a]:break-all">
           <LazyMarkdownViewer content={message.content} />
         </div>
       </div>

@@ -271,8 +271,8 @@ export function TaskDetail({ taskId, onClose }: TaskDetailProps) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="p-4 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto min-w-0">
+          <div className="p-4 sm:p-6 space-y-5 min-w-0">
             {/* Title - Large editable */}
             <input
               type="text"
