@@ -2,13 +2,13 @@
  * Event handlers for realtime database changes.
  *
  * Hybrid routing architecture:
- * - DAEMON (instant): mentions, assignments, subscribers, status→Telegram
- * - HEIMDALL (batched, 30s): user_followup, blocked_response, task_reopened, done_task_followup
+ * - DAEMON (instant): assignments, subscribers, status→Telegram
+ * - HEIMDALL (batched, 30s): mentions, user_followup, blocked_response,
+ *     task_reopened, done_task_followup
  * - JARVIS (independent, 15min): scrum master heartbeat
  *
- * Only events requiring intelligence (context reading, health checks,
- * reopen decisions) are queued for Heimdall. Mechanical routing stays
- * in the daemon for instant response.
+ * Mentions route through Heimdall for batch consolidation: when 3 helpers
+ * all @mention the same agent, Heimdall sends ONE ping instead of 3.
  */
 
 import * as fs from "fs";
@@ -282,8 +282,9 @@ export async function handleMessageCreated(message: {
       (id) => id !== message.from_agent_id,
     );
     if (filtered.length > 0) {
-      // Mentions handled directly by daemon (instant trigger)
-      // No queueEvent — Heimdall was just skipping these anyway (94% skip rate)
+      // Route mentions through Heimdall for batch consolidation.
+      // When 3 helpers respond to the same agent simultaneously,
+      // Heimdall batches into ONE ping instead of 3 separate pings.
       console.log(`\n💬 Mention in: ${task?.title || "task"}`);
       await handleMentions(
         filtered,
@@ -475,52 +476,45 @@ async function handleMentions(
     return;
   }
 
-  // For done tasks: delegate to Heimdall instead of handling directly
-  if (task?.status === "done") {
+  // Skip celebratory mentions on done tasks
+  if (task.status === "done") {
     const celebrationPatterns = /^(great|thanks|thank you|awesome|nice|good|well done|congrats|perfect|excellent|👍|🎉|✅)/i;
     const isSubstantive = messageContent.length > 100 || !celebrationPatterns.test(messageContent.trim());
     if (!isSubstantive) {
       console.log(`   ⏭️ Skipping celebratory mention on done task`);
       return;
     }
-    // Substantive mention on done task — let Heimdall decide whether to reopen
-    console.log(`   👁️ Substantive mention on done task — delegating to Heimdall`);
-    for (const agentId of mentionedIds) {
-      await queueEvent({
-        eventType: "done_task_followup",
-        taskId,
-        targetAgentId: agentId,
-        priority: 1,
-        payload: {
-          task_title: taskTitle,
-          message_content: messageContent.slice(0, 500),
-          task_status: "done",
-          action_needed: "Decide whether to reopen task and ping mentioned agent",
-        },
-      });
-    }
-    return;
   }
+
+  // Route ALL mentions through Heimdall for batch consolidation.
+  //
+  // Why: When Agent A asks "@Shuri @Fury review this", and both respond
+  // with "@AgentA here's my review" within seconds, Heimdall batches
+  // them into ONE ping: "Shuri and Fury both responded. Check comments."
+  //
+  // Done tasks get done_task_followup (Heimdall decides reopen).
+  // Active tasks get mention (Heimdall consolidates + pings once).
+  const eventType = task.status === "done" ? "done_task_followup" : "mention";
+  const priority = task.status === "done" ? 1 : 0;
 
   for (const agentId of mentionedIds) {
     const agent = agents.get(agentId);
     if (!agent) continue;
 
-    markTriggered(taskId, agentId);
-    console.log(`\n🔔 Triggering ${agent.name} for mention in: ${taskTitle}`);
-
-    const msg = tmpl.mention({
-      taskTitle,
-      messageContent,
+    console.log(`   📥 Queuing ${eventType} for ${agent.name}`);
+    await queueEvent({
+      eventType,
       taskId,
-      isBlocked: task?.status === "blocked",
-      isAssignee: task?.assignee_ids?.includes(agentId) || false,
-    });
-
-    await pingAgent({
-      agentName: agent.name,
-      taskId,
-      message: msg,
+      targetAgentId: agentId,
+      priority,
+      payload: {
+        task_title: taskTitle,
+        message_content: messageContent.slice(0, 500),
+        task_status: task.status,
+        action_needed: eventType === "done_task_followup"
+          ? "Decide whether to reopen task and ping mentioned agent"
+          : "Ping agent about mention — batch if multiple mentions for same agent",
+      },
     });
   }
 }

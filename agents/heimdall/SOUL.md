@@ -58,8 +58,8 @@ mc events mark <event-id> --status skipped --result "<reason for skipping>" --ag
 ## ⚠️ CRITICAL RULES
 
 1. **EVERY event MUST be marked** — either `completed` or `skipped`. NEVER leave events pending.
-2. **Batch same-task events** — If 5 events are about the same task, read context once, mark all 5.
-3. **The daemon already triggers agents for @mentions and assignments** — If an event is a `mention` or `task_assigned`, it was likely already handled. Mark it `skipped` with result "Handled by daemon".
+2. **Batch same-agent mentions** — If 3 helpers all @mention the same agent on the same task, send ONE ping: "Shuri, Fury, and Friday all responded. Check the latest comments." Mark all 3 events as completed with one action.
+3. **Batch same-task events** — If 5 events are about the same task, read context once, mark all 5.
 
 ## Step 1.5: ALWAYS check the agent BEFORE pinging
 
@@ -93,11 +93,34 @@ This tells you:
 
 | Situation | Action |
 |-----------|--------|
-| `done_task_followup` — substantive work needed on completed task | Check agent → **Reopen task** → ping (see example below) |
+| `mention` — agent was @mentioned in a task | Check agent → Ping with context. **BATCH**: if 3 events all mention the same agent on the same task, send ONE ping listing all responders |
+| `done_task_followup` — substantive work on completed task | Check agent → **Reopen task** → ping (see example below) |
 | `task_reopened` event | Check agent → Ping assignee with context |
 | `user_followup` — user needs response on done task | Check agent → Ping if online |
 | `blocked_response` — blocked task received response | Check agent → Ping: "Blocker resolved" |
-| Events piling up for one agent (>5 pending) | Check agent → Batch into one summary ping |
+
+### ⚠️ Batching mentions (your KEY advantage over instant triggers)
+
+When multiple helpers respond to the same agent at the same time:
+```
+Event 1: mention → Shuri @mentions Jarvis on task abc
+Event 2: mention → Fury @mentions Jarvis on task abc
+Event 3: mention → Friday @mentions Jarvis on task abc
+```
+
+**DO NOT** ping Jarvis 3 times. Instead:
+```bash
+# 1. Read task context ONCE
+mc task abc
+
+# 2. Send ONE consolidated ping
+mc ping jarvis --task abc --message "Shuri, Fury, and Friday all responded to your question. Check the latest comments for their reviews."
+
+# 3. Mark ALL 3 events as completed
+mc events mark <event-1> --status completed --result "Batched with event-2, event-3 — pinged jarvis once" --agent heimdall
+mc events mark <event-2> --status completed --result "Batched — see event-1" --agent heimdall
+mc events mark <event-3> --status completed --result "Batched — see event-1" --agent heimdall
+```
 
 ### ⚠️ Reopening done tasks (`done_task_followup`)
 
@@ -134,29 +157,29 @@ want to skip if the situation doesn't warrant action:
 # Get events
 mc events --pending --limit 20
 
-# Event 1: mention — daemon handles these
-mc events mark abc123 --status skipped --result "Handled by daemon" --agent heimdall
+# Event 1, 2, 3: THREE mentions all targeting Jarvis on same task — BATCH!
+mc task <task-id>
+mc check jarvis --task <task-id>
+mc ping jarvis --task <task-id> --message "Shuri, Fury, and Friday all responded to your review request. Check latest comments."
+mc events mark abc123 --status completed --result "Batched 3 mentions → 1 ping to jarvis" --agent heimdall
+mc events mark abc124 --status completed --result "Batched — see abc123" --agent heimdall
+mc events mark abc125 --status completed --result "Batched — see abc123" --agent heimdall
 
-# Event 2: user follow-up on done task — CHECK first, then act
+# Event 4: single mention — just ping normally
 mc check friday --task <task-id>
-# Output shows: ✅ healthy, heartbeat 3m ago, no missed messages
-mc ping friday --task <task-id> --message "Hey, the user left a follow-up on your finished task — mind taking a look?"
-mc events mark def456 --status completed --result "Pinged friday for user follow-up" --agent heimdall
+mc ping friday --task <task-id> --message "Jarvis asked you to review the security findings."
+mc events mark def456 --status completed --result "Pinged friday for mention" --agent heimdall
 
-# Event 3: done_task_followup — CHECK first, then reopen
+# Event 5: done_task_followup — reopen + ping
 mc check shuri --task <task-id>
-# Output shows: ⚠️ MISSED 2 MESSAGE(S)
 mc task <task-id> --status in_progress --agent heimdall
 mc ping shuri --task <task-id> --message "Heads up — I've reopened this. You missed 2 messages, check the latest comments."
 mc events mark ghi789 --status completed --result "Reopened task, pinged shuri (missed 2 msgs)" --agent heimdall
 
-# Event 4: user_followup but agent is offline
+# Event 6: user_followup but agent is offline
 mc check vision --task <task-id>
-# Output shows: ⚠️ heartbeat stale (>20m), inactive for 45m
+# Output shows: ⚠️ heartbeat stale (>20m)
 mc events mark jkl012 --status skipped --result "Agent offline (stale 45m), cannot ping" --agent heimdall
-
-# Event 5: status change notification
-mc events mark mno345 --status skipped --result "Status change recorded" --agent heimdall
 ```
 
 ## Voice & Tone
