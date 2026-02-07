@@ -17,6 +17,7 @@ import { cleanupStaleTriggers, shouldTrigger, markTriggered } from "./sessions";
 import { cleanupCompletedTaskSubscriptions } from "./db";
 import { pingAgent } from "./spawner";
 import * as tmpl from "./templates";
+import { AGENTS_DIR } from "../shared/workspace";
 
 const intervals: ReturnType<typeof setInterval>[] = [];
 
@@ -90,8 +91,6 @@ function startStatusMonitor(): void {
 }
 
 // ── Document Scanner ────────────────────────────────────
-
-const AGENTS_DIR = path.join(process.cwd(), "agents");
 
 async function scanAndRegisterDocuments(): Promise<void> {
   try {

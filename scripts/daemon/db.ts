@@ -2,17 +2,9 @@
  * Database client, agent registry, and subscription management.
  */
 
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_URL, SUPABASE_SERVICE_KEY } from "./config";
+import { createServiceClient } from "../shared/supabase";
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-  console.error("❌ Missing required environment variables:");
-  if (!SUPABASE_URL) console.error("   - SUPABASE_URL");
-  if (!SUPABASE_SERVICE_KEY) console.error("   - SUPABASE_SERVICE_ROLE_KEY");
-  process.exit(1);
-}
-
-export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+export const supabase = createServiceClient();
 
 // ── Agent Registry ──────────────────────────────────────
 

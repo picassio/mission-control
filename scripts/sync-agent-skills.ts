@@ -18,43 +18,18 @@
  *   bun run scripts/sync-agent-skills.ts --dry-run
  */
 
-import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import * as path from "path";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const OPENCLAW_CONFIG = path.join(
-  process.env.HOME || "~",
-  ".openclaw",
-  "openclaw.json"
-);
+import { createServiceClient } from "./shared/supabase";
+import {
+  readConfig,
+  writeConfig,
+  OPENCLAW_CONFIG,
+} from "./shared/openclaw";
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-  process.exit(1);
-}
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = createServiceClient();
 const dryRun = process.argv.includes("--dry-run");
-
-interface OpenClawConfig {
-  agents?: {
-    defaults?: Record<string, unknown>;
-    list?: Array<{
-      id: string;
-      default?: boolean;
-      workspace: string;
-      tools?: {
-        profile?: "minimal" | "coding" | "messaging" | "full";
-        allow?: string[];
-        alsoAllow?: string[];
-        deny?: string[];
-      };
-    }>;
-  };
-  [key: string]: unknown;
-}
 
 interface DBAgent {
   id: string;
@@ -62,20 +37,14 @@ interface DBAgent {
   skills: string[] | null;
 }
 
-function readOpenClawConfig(): OpenClawConfig {
-  try {
-    const content = fs.readFileSync(OPENCLAW_CONFIG, "utf-8");
-    return JSON.parse(content);
-  } catch (error) {
-    console.error("❌ Failed to read OpenClaw config:", error);
-    process.exit(1);
-  }
+function readOpenClawConfig() {
+  return readConfig();
 }
 
-function writeOpenClawConfig(config: OpenClawConfig): void {
+function writeOpenClawConfig(config: ReturnType<typeof readConfig>): void {
   if (dryRun) {
     console.log("\n📝 [DRY RUN] Would write config:");
-    console.log(JSON.stringify(config.agents?.list?.map(a => ({
+    console.log(JSON.stringify(config.agents?.list?.map((a: Record<string, unknown>) => ({
       id: a.id,
       tools: a.tools
     })), null, 2));
@@ -87,7 +56,7 @@ function writeOpenClawConfig(config: OpenClawConfig): void {
   fs.copyFileSync(OPENCLAW_CONFIG, backupPath);
   console.log(`📦 Backed up config to: ${backupPath}`);
   
-  fs.writeFileSync(OPENCLAW_CONFIG, JSON.stringify(config, null, 2));
+  writeConfig(config);
   console.log(`✅ Updated: ${OPENCLAW_CONFIG}`);
 }
 

@@ -26,41 +26,33 @@
  *   - Gateway is auto-reloaded after sync
  */
 
-import { createClient } from "@supabase/supabase-js";
 import { exec } from "child_process";
 import { promisify } from "util";
 import * as fs from "fs";
 import * as path from "path";
 
+import {
+  createServiceClient,
+  createAnonClient,
+  SUPABASE_SERVICE_KEY,
+} from "./shared/supabase";
+import {
+  readConfig as readOpenClawConfig,
+  writeConfig as writeOpenClawConfig,
+  type OpenClawConfig,
+} from "./shared/openclaw";
+import { AGENTS_DIR } from "./shared/workspace";
+
 const execAsync = promisify(exec);
 
 const PORT = parseInt(process.env.AGENT_API_PORT || "3002");
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_ANON_KEY =
-  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-const OPENCLAW_CONFIG = path.join(
-  process.env.HOME || "~",
-  ".openclaw",
-  "openclaw.json",
-);
-const AGENTS_DIR = process.env.AGENTS_DIR || path.join(process.cwd(), "agents");
 
 // Optional: API token for script access (alternative to JWT)
 // Falls back to service role key if not set
-const API_TOKEN = process.env.AGENT_API_TOKEN || SUPABASE_KEY;
+const API_TOKEN = process.env.AGENT_API_TOKEN || SUPABASE_SERVICE_KEY;
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-  process.exit(1);
-}
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-
-// Create a client for verifying user JWTs
-const supabaseAuth = SUPABASE_ANON_KEY
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const supabase = createServiceClient();
+const supabaseAuth = createAnonClient();
 
 // ==================== Auth ====================
 
@@ -168,18 +160,6 @@ function forbiddenResponse(message: string): Response {
 
 // ==================== Types ====================
 
-interface OpenClawConfig {
-  agents?: {
-    defaults?: Record<string, unknown>;
-    list?: Array<{
-      id: string;
-      default?: boolean;
-      workspace: string;
-    }>;
-  };
-  [key: string]: unknown;
-}
-
 interface CreateAgentRequest {
   name: string;
   role?: string;
@@ -216,22 +196,6 @@ interface DeleteAgentRequest {
 interface SyncOneRequest {
   id?: string;
   name?: string;
-}
-
-// ==================== OpenClaw Config ====================
-
-function readOpenClawConfig(): OpenClawConfig {
-  try {
-    const content = fs.readFileSync(OPENCLAW_CONFIG, "utf-8");
-    return JSON.parse(content);
-  } catch {
-    console.error("❌ Failed to read OpenClaw config");
-    return {};
-  }
-}
-
-function writeOpenClawConfig(config: OpenClawConfig): void {
-  fs.writeFileSync(OPENCLAW_CONFIG, JSON.stringify(config, null, 2));
 }
 
 // ==================== Workspace ====================
