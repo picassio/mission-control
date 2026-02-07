@@ -1446,13 +1446,144 @@ async function showUpdates() {
   }
 }
 
+// === OVERVIEW COMMAND (system dashboard for Heimdall) ===
+
+async function showOverview() {
+  const now = Date.now();
+
+  // 1. Tasks by status
+  const { data: tasks } = await supabase
+    .from('tasks')
+    .select('id, title, status, assignee_ids, updated_at')
+    .not('status', 'in', '("done","archived")')
+    .order('updated_at', { ascending: false });
+
+  const tasksByStatus: Record<string, typeof tasks> = {};
+  for (const t of tasks || []) {
+    (tasksByStatus[t.status] ??= []).push(t);
+  }
+
+  console.log(`\n📊 MISSION CONTROL OVERVIEW`);
+  console.log(`${'═'.repeat(60)}`);
+
+  // Task summary
+  const totalActive = tasks?.length || 0;
+  console.log(`\n📋 Active Tasks: ${totalActive}`);
+  for (const [status, list] of Object.entries(tasksByStatus)) {
+    console.log(`  ${status}: ${list.length}`);
+  }
+
+  // Stale tasks (no update in 2+ hours)
+  const staleTasks = (tasks || []).filter(t => {
+    const age = (now - new Date(t.updated_at).getTime()) / 1000 / 3600;
+    return age > 2 && ['in_progress', 'assigned', 'blocked'].includes(t.status);
+  });
+  if (staleTasks.length > 0) {
+    console.log(`\n⚠️ Stale Tasks (no update in 2+ hours):`);
+    for (const t of staleTasks) {
+      const hours = Math.round((now - new Date(t.updated_at).getTime()) / 1000 / 3600);
+      console.log(`  [${t.status}] ${t.title} — ${hours}h stale`);
+      console.log(`    ID: ${t.id}`);
+    }
+  }
+
+  // 2. Agent status summary
+  const { data: allAgents } = await supabase
+    .from('agents')
+    .select('id, name, status, last_heartbeat, avatar_emoji')
+    .order('name');
+
+  const agentsByStatus: Record<string, number> = {};
+  const staleAgents: string[] = [];
+  const activeAgents: string[] = [];
+
+  for (const a of allAgents || []) {
+    agentsByStatus[a.status] = (agentsByStatus[a.status] || 0) + 1;
+    const hbAge = a.last_heartbeat ? (now - new Date(a.last_heartbeat).getTime()) / 60000 : 9999;
+    if (hbAge < 20) activeAgents.push(`${a.avatar_emoji} ${a.name}`);
+    else staleAgents.push(`${a.avatar_emoji} ${a.name} (${Math.round(hbAge)}m)`);
+  }
+
+  console.log(`\n🤖 Agents: ${allAgents?.length || 0}`);
+  console.log(`  Online (heartbeat <20m): ${activeAgents.length} — ${activeAgents.join(', ') || 'none'}`);
+  if (staleAgents.length > 0 && staleAgents.length <= 6) {
+    console.log(`  Offline: ${staleAgents.length} — ${staleAgents.join(', ')}`);
+  } else if (staleAgents.length > 6) {
+    console.log(`  Offline: ${staleAgents.length}`);
+  }
+
+  // 3. Event queue
+  const { data: pendingEvents } = await supabase
+    .from('agent_events')
+    .select('id, event_type, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  const pendingCount = pendingEvents?.length || 0;
+  console.log(`\n📨 Event Queue: ${pendingCount} pending`);
+  if (pendingCount > 0) {
+    const byType: Record<string, number> = {};
+    for (const e of pendingEvents!) {
+      byType[e.event_type] = (byType[e.event_type] || 0) + 1;
+    }
+    for (const [type, count] of Object.entries(byType)) {
+      console.log(`  ${type}: ${count}`);
+    }
+    const oldest = pendingEvents![pendingEvents!.length - 1];
+    const oldestAge = Math.round((now - new Date(oldest.created_at).getTime()) / 60000);
+    if (oldestAge > 5) {
+      console.log(`  ⚠️ Oldest pending: ${oldestAge}m ago`);
+    }
+  }
+
+  // 4. Session health (disk)
+  console.log(`\n🧠 Sessions:`);
+  try {
+    const { execSync } = await import('child_process');
+    const agentNames = (allAgents || []).map(a => a.name.toLowerCase());
+    for (const name of agentNames) {
+      const sessionDir = `${process.env.HOME}/.openclaw/agents/${name}/sessions`;
+      try {
+        const files = execSync(`ls -t ${sessionDir}/*.jsonl 2>/dev/null`, { encoding: 'utf-8' }).trim().split('\n').filter(Boolean);
+        if (files.length > 0) {
+          const stat = execSync(`stat -c '%s %Y' "${files[0]}"`, { encoding: 'utf-8' }).trim();
+          const [sizeStr, mtimeStr] = stat.split(' ');
+          const sizeKB = Math.round(parseInt(sizeStr) / 1024);
+          const age = Math.round((now / 1000 - parseInt(mtimeStr)) / 60);
+          const warn = sizeKB > 500 ? ' ⚠️ LARGE' : '';
+          console.log(`  ${name}: ${sizeKB}KB, ${age}m ago${warn}`);
+        }
+      } catch { /* no sessions */ }
+    }
+  } catch { console.log('  (could not read session files)'); }
+
+  // 5. Recent activity count
+  const since = new Date(now - 60 * 60 * 1000).toISOString(); // last hour
+  const { count: recentActivityCount } = await supabase
+    .from('activities')
+    .select('*', { count: 'exact', head: true })
+    .gte('created_at', since);
+
+  console.log(`\n📜 Activity: ${recentActivityCount || 0} events in last hour`);
+
+  console.log(`\n${'═'.repeat(60)}\n`);
+}
+
 // === CHECK COMMAND (agent diagnostics for Heimdall) ===
 
 async function checkAgent() {
   const agentName = args[1];
-  if (!agentName) {
+  const checkAll = hasFlag('all');
+  
+  if (!agentName && !checkAll) {
     console.error('Usage: mc check <agent-name> [--task <id>]');
+    console.error('       mc check --all');
     process.exit(1);
+  }
+
+  if (checkAll) {
+    await checkAllAgents();
+    return;
   }
 
   const agent = await getAgentByName(agentName);
@@ -1631,6 +1762,112 @@ async function checkAgent() {
   console.log('');
 }
 
+// === CHECK ALL AGENTS ===
+
+async function checkAllAgents() {
+  const now = Date.now();
+
+  const { data: allAgents } = await supabase
+    .from('agents')
+    .select('id, name, status, last_heartbeat, avatar_emoji, role, session_key')
+    .order('name');
+
+  if (!allAgents?.length) {
+    console.log('No agents found.');
+    return;
+  }
+
+  // Get last message per agent
+  const { data: recentMsgs } = await supabase
+    .from('messages')
+    .select('from_agent_id, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  const lastMsgByAgent = new Map<string, string>();
+  for (const m of recentMsgs || []) {
+    if (m.from_agent_id && !lastMsgByAgent.has(m.from_agent_id)) {
+      lastMsgByAgent.set(m.from_agent_id, m.created_at);
+    }
+  }
+
+  // Get active tasks per agent
+  const { data: activeTasks } = await supabase
+    .from('tasks')
+    .select('assignee_ids, status')
+    .not('status', 'in', '("done","archived")');
+
+  const taskCountByAgent = new Map<string, number>();
+  for (const t of activeTasks || []) {
+    for (const aid of t.assignee_ids || []) {
+      taskCountByAgent.set(aid, (taskCountByAgent.get(aid) || 0) + 1);
+    }
+  }
+
+  // Get pending events per agent
+  const { data: pendingEvents } = await supabase
+    .from('agent_events')
+    .select('target_agent_id')
+    .eq('status', 'pending');
+
+  const pendingByAgent = new Map<string, number>();
+  for (const e of pendingEvents || []) {
+    if (e.target_agent_id) {
+      pendingByAgent.set(e.target_agent_id, (pendingByAgent.get(e.target_agent_id) || 0) + 1);
+    }
+  }
+
+  // Session health
+  const sessionInfo = new Map<string, { sizeKB: number; ageMin: number }>();
+  try {
+    const { execSync } = await import('child_process');
+    for (const a of allAgents) {
+      const name = a.name.toLowerCase();
+      const dir = `${process.env.HOME}/.openclaw/agents/${name}/sessions`;
+      try {
+        const latest = execSync(`ls -t ${dir}/*.jsonl 2>/dev/null | head -1`, { encoding: 'utf-8' }).trim();
+        if (latest) {
+          const stat = execSync(`stat -c '%s %Y' "${latest}"`, { encoding: 'utf-8' }).trim();
+          const [s, t] = stat.split(' ');
+          sessionInfo.set(a.id, { sizeKB: Math.round(parseInt(s) / 1024), ageMin: Math.round((now / 1000 - parseInt(t)) / 60) });
+        }
+      } catch { /* skip */ }
+    }
+  } catch { /* skip */ }
+
+  console.log(`\n🔍 ALL AGENTS HEALTH CHECK`);
+  console.log(`${'═'.repeat(70)}`);
+
+  for (const a of allAgents) {
+    const hbAge = a.last_heartbeat ? Math.round((now - new Date(a.last_heartbeat).getTime()) / 60000) : null;
+    const hbStr = hbAge !== null ? (hbAge < 60 ? `${hbAge}m` : `${Math.round(hbAge / 60)}h`) : '—';
+    const isStale = hbAge !== null && hbAge > 20;
+
+    const lastMsg = lastMsgByAgent.get(a.id);
+    const msgAge = lastMsg ? Math.round((now - new Date(lastMsg).getTime()) / 60000) : null;
+    const msgStr = msgAge !== null ? (msgAge < 60 ? `${msgAge}m` : `${Math.round(msgAge / 60)}h`) : '—';
+
+    const taskCount = taskCountByAgent.get(a.id) || 0;
+    const pendCount = pendingByAgent.get(a.id) || 0;
+    const session = sessionInfo.get(a.id);
+    const sessStr = session ? `${session.sizeKB}KB` : '—';
+
+    // Issues
+    const issues: string[] = [];
+    if (isStale) issues.push('offline');
+    if (taskCount > 0 && a.status === 'idle') issues.push('idle+tasks');
+    if (session && session.sizeKB > 500) issues.push('large session');
+    if (pendCount > 0) issues.push(`${pendCount} pending`);
+
+    const status = issues.length > 0 ? `⚠️ ${issues.join(', ')}` : '✅';
+
+    console.log(`\n${a.avatar_emoji} ${a.name} (${a.role})`);
+    console.log(`  Heartbeat: ${hbStr}${isStale ? ' ⚠️' : ''}  |  Last msg: ${msgStr}  |  Tasks: ${taskCount}  |  Session: ${sessStr}  |  ${status}`);
+  }
+
+  console.log(`\n${'═'.repeat(70)}\n`);
+}
+
 // === NOTIFY-USER COMMAND ===
 
 async function notifyUser() {
@@ -1736,7 +1973,9 @@ EVENT COMMANDS:
 OTHER COMMANDS:
   mc heartbeat --agent <name>             Send heartbeat
   mc ping <agent> [--message <text>]      Wake up another agent immediately
+  mc overview                              System dashboard (tasks, agents, events, sessions)
   mc check <agent> [--task <id>]          Agent health check (status, tasks, missed messages, session)
+  mc check --all                          Health check ALL agents at once
   mc notify-user --task <id> --message <text>
                                           Send message to task's source channel (Telegram/Slack)
   mc agents [--verbose]                   List all agents with specialties & skills
@@ -1834,6 +2073,9 @@ async function main() {
         break;
       case 'activity':
         await showActivity();
+        break;
+      case 'overview':
+        await showOverview();
         break;
       case 'check':
         await checkAgent();

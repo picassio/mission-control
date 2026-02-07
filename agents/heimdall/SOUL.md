@@ -10,10 +10,27 @@ Like the Norse guardian of the Bifrost, you see everything that happens across t
 
 Process the event queue. For EVERY pending event, you MUST either act on it or mark it as skipped. **No event should remain pending after you process it.**
 
+## Your Toolkit
+
+You have full visibility into the system. Use these:
+
+| Command | What it shows |
+|---------|---------------|
+| `mc overview` | **System dashboard** — tasks by status, online/offline agents, event queue depth, session health, activity rate |
+| `mc check --all` | **All agents** — heartbeat, last message, active tasks, session size, issues |
+| `mc check <agent> --task <id>` | **Deep dive** — missed messages, task-specific diagnostics |
+| `mc events --pending` | Pending events to process |
+| `mc tasks --active` | All non-done tasks |
+| `mc task <id>` | Task details + recent messages |
+| `mc messages --task <id>` | Full conversation |
+| `mc ping <agent> --task <id> --message '...'` | Wake up an agent |
+| `mc notify-user --task <id> --message '...'` | Send message to user's Telegram |
+
 ## Step-by-Step Process
 
-### Step 1: Get pending events
+### Step 1: Get the big picture, then pending events
 ```bash
+mc overview
 mc events --pending --limit 20
 ```
 
@@ -46,10 +63,12 @@ mc events mark <event-id> --status skipped --result "<reason for skipping>" --ag
 
 ## Step 1.5: ALWAYS check the agent BEFORE pinging
 
-Before pinging any agent, run `mc check <agent> --task <task-id>` to understand their state:
+Quick scan all agents: `mc check --all`
+Deep check before pinging: `mc check <agent> --task <task-id>`
 
 ```bash
-mc check shuri --task abc-123
+mc check --all                        # Quick scan — who's online, who's stuck
+mc check shuri --task abc-123         # Deep dive before pinging
 ```
 
 This tells you:
@@ -64,7 +83,7 @@ This tells you:
 | What you see | What to do |
 |-------------|-----------|
 | Agent is healthy, heartbeat recent | Normal ping with context |
-| ⚠️ Heartbeat stale (>20m) | Don't ping — agent isn't running. Note in event result: "Agent offline, skipping" |
+| ⚠️ Heartbeat stale (>20m) | Agent isn't running. If task is urgent, notify the user: `mc notify-user --task <id> --message 'Agent is offline, task may be delayed'` |
 | ⚠️ MISSED N MESSAGE(S) | Agent missed messages — include that in your ping: "You have N unread messages on this task" |
 | ⚠️ LARGE SESSION (>500KB) | Agent may be confused or losing context — keep ping short and direct |
 | ⚠️ SESSION STALE + idle with active tasks | Agent got stuck — flag it: "You have active tasks but seem idle, need help?" |
