@@ -957,6 +957,191 @@ async function sendHeartbeat() {
   console.log(`💓 Heartbeat sent for ${agentName}`);
 }
 
+// ==================== Events Commands ====================
+
+async function handleEvents() {
+  const subcommand = args[1]; // 'mark', 'queue', or default (list)
+  
+  if (subcommand === 'mark') {
+    // mc events mark <event-id> --status completed --result "..."
+    const eventId = args[2];
+    const status = getArg('status') || 'completed';
+    const result = getArg('result') || '';
+    const agentName = getArg('agent');
+    
+    if (!eventId) {
+      console.error('Usage: mc events mark <event-id> --status <completed|skipped|failed> [--result <text>] [--agent <name>]');
+      process.exit(1);
+    }
+    
+    // Support short IDs - find by prefix
+    let fullEventId = eventId;
+    if (eventId.length < 36) {
+      const { data: matches } = await supabase
+        .from('agent_events')
+        .select('id')
+        .ilike('id', `${eventId}%`)
+        .limit(1);
+      if (matches && matches.length > 0) {
+        fullEventId = matches[0].id;
+      }
+    }
+    
+    const updates = {
+      status,
+      processed_at: new Date().toISOString(),
+      result: result ? { action: result } : null,
+    };
+    
+    // If agent specified, look up UUID for processed_by
+    if (agentName) {
+      const agent = await getAgentByName(agentName);
+      updates.processed_by = agent.id;
+    }
+    
+    const { error } = await supabase
+      .from('agent_events')
+      .update(updates)
+      .eq('id', fullEventId);
+    
+    if (error) {
+      console.error(`❌ Failed to update event: ${error.message}`);
+      process.exit(1);
+    }
+    
+    console.log(`✅ Event ${eventId.slice(0, 8)} marked as ${status}`);
+    return;
+  }
+  
+  if (subcommand === 'queue') {
+    // mc events queue --type <type> --task <id> [--target <agent>] [--payload <json>]
+    const eventType = getArg('type');
+    const taskId = getArg('task');
+    const targetName = getArg('target');
+    const sourceAgentName = getArg('agent');
+    const payloadStr = getArg('payload');
+    const priority = parseInt(getArg('priority') || '2');
+    
+    if (!eventType) {
+      console.error('Usage: mc events queue --type <type> --task <id> [--target <agent>] [--agent <source>] [--priority <0-4>]');
+      console.error('Types: mention, task_assigned, task_status_change, message, user_followup, blocked_response, task_reopened, heartbeat');
+      process.exit(1);
+    }
+    
+    const event = {
+      event_type: eventType,
+      task_id: taskId || null,
+      priority,
+      payload: payloadStr ? JSON.parse(payloadStr) : {},
+    };
+    
+    if (targetName) {
+      const target = await getAgentByName(targetName);
+      event.target_agent_id = target.id;
+    }
+    
+    if (sourceAgentName) {
+      const source = await getAgentByName(sourceAgentName);
+      event.source_agent_id = source.id;
+    }
+    
+    const { data, error } = await supabase
+      .from('agent_events')
+      .insert(event)
+      .select('id')
+      .single();
+    
+    if (error) {
+      console.error(`❌ Failed to queue event: ${error.message}`);
+      process.exit(1);
+    }
+    
+    console.log(`📥 Event queued: ${data.id.slice(0, 8)} (${eventType})`);
+    return;
+  }
+  
+  // Default: list events
+  // mc events [--pending] [--limit <n>] [--task <id>]
+  const pending = args.includes('--pending');
+  const limit = parseInt(getArg('limit') || '20');
+  const taskId = getArg('task');
+  const status = getArg('status');
+  
+  let query = supabase
+    .from('agent_events')
+    .select(`
+      id,
+      event_type,
+      task_id,
+      target_agent_id,
+      source_agent_id,
+      payload,
+      status,
+      priority,
+      chain_depth,
+      result,
+      created_at,
+      processed_at
+    `)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  
+  if (pending) {
+    query = query.eq('status', 'pending');
+  } else if (status) {
+    query = query.eq('status', status);
+  }
+  
+  if (taskId) {
+    query = query.eq('task_id', taskId);
+  }
+  
+  const { data: events, error } = await query;
+  
+  if (error) {
+    console.error(`❌ Failed to fetch events: ${error.message}`);
+    process.exit(1);
+  }
+  
+  if (!events || events.length === 0) {
+    console.log('No events found.');
+    return;
+  }
+  
+  // Load agents for name resolution
+  const { data: allAgents } = await supabase.from('agents').select('id, name');
+  const agentMap = new Map((allAgents || []).map(a => [a.id, a.name]));
+  
+  console.log(`\n📋 EVENTS (${events.length})\n`);
+  
+  for (const event of events) {
+    const targetName = event.target_agent_id ? agentMap.get(event.target_agent_id) || '?' : '-';
+    const sourceName = event.source_agent_id ? agentMap.get(event.source_agent_id) || '?' : 'user';
+    const time = new Date(event.created_at).toLocaleTimeString();
+    const statusIcon = {
+      pending: '⏳',
+      processing: '🔄',
+      completed: '✅',
+      skipped: '⏭️',
+      failed: '❌'
+    }[event.status] || '?';
+    
+    const preview = event.payload?.content 
+      ? event.payload.content.slice(0, 60) 
+      : event.payload?.old_status 
+        ? `${event.payload.old_status} → ${event.payload.new_status}`
+        : '';
+    
+    console.log(`${statusIcon} [${time}] ${event.event_type.padEnd(20)} P${event.priority} | ${sourceName} → ${targetName} | ${event.id.slice(0, 8)}`);
+    if (preview) {
+      console.log(`   ${preview}`);
+    }
+    if (event.task_id) {
+      console.log(`   Task: ${event.task_id.slice(0, 8)}`);
+    }
+  }
+}
+
 async function pingAgent() {
   const targetName = getArg('target') || args[1];
   const taskId = getArg('task');
@@ -1295,6 +1480,13 @@ DOCUMENT COMMANDS:
   mc doc update <id> [--title <t>] [--content <c>] [--type <type>]
                                           Update a document
 
+EVENT COMMANDS:
+  mc events [--pending] [--limit <n>]     List events (default: recent 20)
+  mc events --pending                     Show only pending events
+  mc events --task <id>                   Events for a specific task
+  mc events mark <id> --status <s>        Mark event as completed/skipped/failed
+  mc events queue --type <t> --task <id>  Manually queue an event
+
 OTHER COMMANDS:
   mc heartbeat --agent <name>             Send heartbeat
   mc ping <agent> [--message <text>]      Wake up another agent immediately
@@ -1374,6 +1566,9 @@ async function main() {
         break;
       case 'heartbeat':
         await sendHeartbeat();
+        break;
+      case 'events':
+        await handleEvents();
         break;
       case 'ping':
         await pingAgent();

@@ -74,6 +74,103 @@ let statusInterval: ReturnType<typeof setInterval> | null = null;
 let documentInterval: ReturnType<typeof setInterval> | null = null;
 let jarvisHeartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
+// ==================== Event Queue System ====================
+// Queue events for Heimdall (orchestrator) to process instead of
+// using hardcoded messages. Daemon records WHAT happened, Heimdall
+// decides WHAT TO DO about it.
+
+let heimdallId: string | null = null;
+let heimdallTriggerDebounce: ReturnType<typeof setTimeout> | null = null;
+
+interface QueueEventParams {
+  eventType: string;
+  taskId?: string;
+  targetAgentId?: string;
+  sourceAgentId?: string | null;
+  sourceUserId?: string | null;
+  messageId?: string;
+  payload?: Record<string, unknown>;
+  priority?: number;
+  parentEventId?: string;
+}
+
+async function queueEvent(params: QueueEventParams): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("agent_events")
+    .insert({
+      event_type: params.eventType,
+      task_id: params.taskId || null,
+      target_agent_id: params.targetAgentId || null,
+      source_agent_id: params.sourceAgentId || null,
+      source_user_id: params.sourceUserId || null,
+      message_id: params.messageId || null,
+      payload: params.payload || {},
+      priority: params.priority ?? 2,
+      parent_event_id: params.parentEventId || null,
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    console.error(`   ❌ Failed to queue event: ${error.message}`);
+    return null;
+  }
+
+  console.log(
+    `   📥 Queued: ${params.eventType} (P${params.priority ?? 2})`,
+  );
+
+  // Debounced trigger for Heimdall - wait 2s for batch
+  triggerHeimdallDebounced();
+
+  return data?.id || null;
+}
+
+// Trigger Heimdall with debounce (batch multiple events)
+function triggerHeimdallDebounced(): void {
+  if (heimdallTriggerDebounce) {
+    clearTimeout(heimdallTriggerDebounce);
+  }
+  heimdallTriggerDebounce = setTimeout(() => {
+    triggerHeimdall();
+  }, 2000); // 2-second debounce
+}
+
+async function triggerHeimdall(): Promise<void> {
+  const lockKey = "heimdall";
+
+  if (!acquireSession(lockKey)) {
+    console.log("   ⏳ Heimdall busy, will process on next trigger");
+    return;
+  }
+
+  console.log("\n👁️ Triggering Heimdall to process events...");
+
+  const proc = spawn(
+    "mc",
+    [
+      "ping",
+      "heimdall",
+      "--message",
+      "You have pending events. Run: mc events --pending\nProcess each event according to your SOUL.md instructions.",
+    ],
+    { timeout: 180000 },
+  );
+
+  proc.on("close", (code) => {
+    releaseSession(lockKey);
+    if (code === 0) {
+      console.log("   ✅ Heimdall finished processing");
+    } else {
+      console.log(`   ⚠️ Heimdall exited with code ${code}`);
+    }
+  });
+
+  proc.on("error", () => {
+    releaseSession(lockKey);
+  });
+}
+
 // Jarvis heartbeat interval - DISABLED to prevent blocking Telegram messages
 // The Jarvis main session is shared with Telegram, so daemon triggers compete
 // with user messages. Disabling heartbeat prioritizes Telegram responsiveness.
@@ -96,6 +193,14 @@ async function loadAgents() {
     agentsByName.set(agent.name.toLowerCase(), agent.id);
   }
   console.log(`📂 Loaded ${agents.size} agents`);
+
+  // Find Heimdall for orchestration
+  heimdallId = agentsByName.get("heimdall") || null;
+  if (heimdallId) {
+    console.log(`👁️ Heimdall (orchestrator) found`);
+  } else {
+    console.log(`⚠️ Heimdall not found - events will be queued but not processed`);
+  }
 
   // Report existing subscriptions count
   const { count } = await supabase
@@ -1320,6 +1425,24 @@ async function setupRealtimeListeners() {
           }
         }
 
+        // === QUEUE TASK CREATED EVENT ===
+        if (task.assignee_ids?.length > 0) {
+          for (const assigneeId of task.assignee_ids) {
+            await queueEvent({
+              eventType: "task_assigned",
+              taskId: task.id,
+              targetAgentId: assigneeId,
+              sourceAgentId: task.agent_creator_id || null,
+              priority: 0,
+              payload: {
+                task_title: task.title,
+                task_status: task.status,
+                description: task.description?.slice(0, 300),
+              },
+            });
+          }
+        }
+
         // Trigger planning if task created in 'planning' status
         if (task.status === "planning") {
           console.log(`\n🎯 New task in planning: ${task.title}`);
@@ -1355,6 +1478,29 @@ async function setupRealtimeListeners() {
           status: string;
           agent_creator_id?: string;
         };
+
+        // === QUEUE STATUS CHANGE EVENT ===
+        if (oldTask.status !== newTask.status) {
+          const eventType =
+            ["done", "review"].includes(oldTask.status || "") &&
+            ["assigned", "in_progress"].includes(newTask.status)
+              ? "task_reopened"
+              : "task_status_change";
+
+          for (const assigneeId of newTask.assignee_ids || []) {
+            await queueEvent({
+              eventType,
+              taskId: newTask.id,
+              targetAgentId: assigneeId,
+              priority: eventType === "task_reopened" ? 1 : 2,
+              payload: {
+                task_title: newTask.title,
+                old_status: oldTask.status,
+                new_status: newTask.status,
+              },
+            });
+          }
+        }
 
         // Detect task REOPENING (from done/review back to assigned/in_progress)
         const wasCompleted = ["done", "review"].includes(oldTask.status || "");
@@ -1461,7 +1607,7 @@ async function setupRealtimeListeners() {
           }
         }
 
-        // 3. Notify all OTHER subscribers that there's a new message
+        // 3. Queue event for Heimdall + notify subscribers (parallel operation)
         const subscribers = await getTaskSubscribers(
           message.task_id,
           message.from_agent_id || undefined,
@@ -1478,6 +1624,30 @@ async function setupRealtimeListeners() {
             : null;
           const authorName = authorAgent?.name || "The user";
           const isUserMessage = !message.from_agent_id;
+
+          // === QUEUE EVENT FOR HEIMDALL ===
+          const eventType = isUserMessage
+            ? task?.status === "done"
+              ? "user_followup"
+              : task?.status === "blocked"
+                ? "blocked_response"
+                : "message"
+            : "message";
+
+          await queueEvent({
+            eventType,
+            taskId: message.task_id,
+            sourceAgentId: message.from_agent_id,
+            messageId: message.id,
+            priority: isUserMessage ? 1 : 2,
+            payload: {
+              content: message.content?.slice(0, 500),
+              author: authorName,
+              task_status: task?.status,
+              task_title: task?.title,
+              subscriber_count: subscribers.length,
+            },
+          });
 
           // Determine if we should notify
           // - Active tasks: always notify
@@ -1682,9 +1852,27 @@ Do NOT remain blocked - you have the input you were waiting for!`;
 
           const { data: task } = await supabase
             .from("tasks")
-            .select("title")
+            .select("title, status")
             .eq("id", message.task_id)
             .single();
+
+          // === QUEUE MENTION EVENTS FOR HEIMDALL ===
+          for (const mentionId of filteredMentions) {
+            await queueEvent({
+              eventType: "mention",
+              taskId: message.task_id,
+              targetAgentId: mentionId,
+              sourceAgentId: message.from_agent_id,
+              messageId: message.id,
+              priority: 0, // Mentions are P0 - immediate
+              payload: {
+                content: message.content?.slice(0, 500),
+                task_title: task?.title,
+                task_status: task?.status,
+              },
+            });
+          }
+
           console.log(`\n💬 Mention in: ${task?.title || "task"}`);
           await handleMention(
             filteredMentions,
