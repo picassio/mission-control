@@ -112,9 +112,8 @@ interface EditorToolbarProps {
 }
 
 function EditorToolbar({ editor }: EditorToolbarProps) {
-  if (!editor) return null;
-
   const addLink = useCallback(() => {
+    if (!editor) return;
     const previousUrl = editor.getAttributes("link").href;
     const url = window.prompt("Enter URL:", previousUrl || "https://");
 
@@ -127,6 +126,8 @@ function EditorToolbar({ editor }: EditorToolbarProps) {
 
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }, [editor]);
+
+  if (!editor) return null;
 
   return (
     <div

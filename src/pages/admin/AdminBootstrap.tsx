@@ -442,7 +442,7 @@ function MarkdownPreview({ content }: { content: string }) {
     // Inline code
     .replace(/`([^`]+)`/g, '<code class="bg-base-800 px-1.5 py-0.5 rounded text-accent-400 text-sm">$1</code>')
     // Lists
-    .replace(/^\- (.*$)/gim, '<li class="text-base-300 ml-4">$1</li>')
+    .replace(/^- (.*$)/gim, '<li class="text-base-300 ml-4">$1</li>')
     .replace(/^\d+\. (.*$)/gim, '<li class="text-base-300 ml-4 list-decimal">$1</li>')
     // Links
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" class="text-accent-400 hover:underline" target="_blank">$1</a>')
