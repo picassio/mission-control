@@ -17,6 +17,8 @@ import { useAgents, useKanban } from "./hooks";
 import {
   initRealtimeSubscriptions,
   cleanupRealtimeSubscriptions,
+  startVisibilityHandler,
+  stopVisibilityHandler,
 } from "./lib/realtimeManager";
 
 const CLOCK_UPDATE_INTERVAL = 1000;
@@ -40,10 +42,14 @@ function Dashboard() {
   const { data: agents, loading: _agentsLoading } = useAgents();
   const { data: kanban } = useKanban();
 
-  // Initialize realtime subscriptions once at the top level
+  // Initialize realtime subscriptions and visibility handler
   useEffect(() => {
     initRealtimeSubscriptions();
-    return () => cleanupRealtimeSubscriptions();
+    startVisibilityHandler();
+    return () => {
+      cleanupRealtimeSubscriptions();
+      stopVisibilityHandler();
+    };
   }, []);
 
   // Update clock every second

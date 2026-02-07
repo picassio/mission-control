@@ -174,6 +174,60 @@ export function cleanupRealtimeSubscriptions() {
   console.warn("[Realtime] Subscriptions cleaned up");
 }
 
+// ── Visibility Change Handler ──────────────────────────────
+
+let visibilityHandler: (() => void) | null = null;
+let lastVisibleTime = Date.now();
+
+/**
+ * Start listening for page visibility changes.
+ * When user returns to the app after being away (e.g., switching apps on mobile),
+ * refresh the auth session and invalidate stale data.
+ */
+export function startVisibilityHandler() {
+  stopVisibilityHandler();
+
+  visibilityHandler = () => {
+    if (document.visibilityState === "visible") {
+      const awayMs = Date.now() - lastVisibleTime;
+      const awaySeconds = Math.round(awayMs / 1000);
+
+      // If away for more than 30 seconds, refresh everything
+      const STALE_THRESHOLD_MS = 30 * 1000;
+      if (awayMs > STALE_THRESHOLD_MS) {
+        if (DEBUG_REALTIME) console.warn(`[Realtime] Back after ${awaySeconds}s — refreshing`);
+
+        // 1. Refresh auth token
+        supabase.auth.refreshSession().catch(() => {
+          // If refresh fails, the auth state listener will handle redirect to login
+        });
+
+        // 2. Reconnect realtime channels
+        initRealtimeSubscriptions();
+
+        // 3. Invalidate all queries so fresh data loads
+        queryClient.invalidateQueries();
+      }
+
+      lastVisibleTime = Date.now();
+    } else {
+      lastVisibleTime = Date.now();
+    }
+  };
+
+  document.addEventListener("visibilitychange", visibilityHandler);
+  if (DEBUG_REALTIME) console.warn("[Realtime] Visibility handler started");
+}
+
+export function stopVisibilityHandler() {
+  if (visibilityHandler) {
+    document.removeEventListener("visibilitychange", visibilityHandler);
+    visibilityHandler = null;
+  }
+}
+
+// ── Force Invalidation ────────────────────────────────────
+
 /**
  * Force immediate invalidation (skip debounce)
  * Use after mutations that need immediate UI update
