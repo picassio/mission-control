@@ -195,7 +195,7 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
       )}
 
       {/* Kanban Columns */}
-      <div className="flex-1 overflow-x-auto p-4 bg-base-950">
+      <div className="flex-1 overflow-x-auto p-4 bg-base-950 kanban-scroll">
         <div className="flex gap-5 h-full min-w-max">
           {VISIBLE_STATUSES.map((status, index) => (
             <KanbanColumn
