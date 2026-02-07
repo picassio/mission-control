@@ -93,9 +93,7 @@ export async function pingAgent(opts: PingOptions): Promise<void> {
   });
 
   console.log(`   → ${opts.agentName} pinged`);
-
-  // Log ping as agent_event for visibility in UI
-  logPing(lockKey, agentUuid, opts.taskId, opts.message);
+  // Note: mc ping now handles event logging — no need for logPing() here
 }
 
 /**
@@ -170,16 +168,15 @@ export async function spawnAgent(
   });
 
   console.log(`   → ${agentName} spawned`);
-
-  // Log spawn as agent_event for visibility in UI
-  logPing(lockKey, agentUuid, undefined, message);
+  // spawnAgent bypasses mc ping, so log here directly
+  logPawn(lockKey, agentUuid, undefined, message);
 }
 
 /**
- * Log a ping/spawn to agent_events so the UI can show internal coordination.
- * These are the "internal agent chat" entries — daemon→agent triggers.
+ * Log a direct spawn to agent_events so the UI can show internal coordination.
+ * Only used by spawnAgent() — pingAgent() goes through mc ping which logs its own event.
  */
-function logPing(
+function logPawn(
   agentName: string,
   agentUuid: string | undefined,
   taskId: string | undefined,

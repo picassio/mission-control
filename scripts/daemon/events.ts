@@ -2,11 +2,13 @@
  * Event queue system for Heimdall (orchestrator agent).
  *
  * Daemon records WHAT happened, Heimdall decides WHAT TO DO.
+ * Only triggers Heimdall when there are actual pending events to process.
  */
 
 import { HEIMDALL_DEBOUNCE } from "./config";
 import { supabase } from "./db";
 import { pingAgent } from "./spawner";
+import { runningAgents } from "./sessions";
 
 let heimdallDebounce: ReturnType<typeof setTimeout> | null = null;
 
@@ -49,13 +51,34 @@ export async function queueEvent(
 
 function triggerHeimdallDebounced(): void {
   if (heimdallDebounce) clearTimeout(heimdallDebounce);
-  heimdallDebounce = setTimeout(() => {
-    pingAgent({
+  heimdallDebounce = setTimeout(async () => {
+    // Skip if Heimdall is already running
+    if (runningAgents.has("heimdall")) {
+      console.log("   👁️ Heimdall already running — skip trigger");
+      return;
+    }
+
+    // Check actual pending count before wasting an LLM call
+    const { count, error } = await supabase
+      .from("agent_events")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+
+    if (error) {
+      console.error(`   ⚠️ Failed to check pending events: ${error.message}`);
+      return;
+    }
+
+    const pending = count ?? 0;
+    if (pending === 0) {
+      console.log("   👁️ No pending events — skip Heimdall trigger");
+      return;
+    }
+
+    console.log(`   👁️ Triggering Heimdall for ${pending} pending event(s)`);
+    await pingAgent({
       agentName: "heimdall",
-      message:
-        "You have pending events. Run: mc events --pending\nProcess each event according to your SOUL.md instructions.",
-    }).then(() => {
-      console.log("   👁️ Heimdall triggered for event processing");
+      message: `${pending} new event(s) pending. Run: mc events --pending\nProcess each event according to your SOUL.md instructions.`,
     });
   }, HEIMDALL_DEBOUNCE);
 }

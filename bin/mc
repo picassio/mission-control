@@ -1083,7 +1083,8 @@ async function handleEvents() {
       created_at,
       processed_at
     `)
-    .order('created_at', { ascending: false })
+    // Pending: oldest first (FIFO), otherwise newest first
+    .order('created_at', { ascending: pending })
     .limit(limit);
   
   if (pending) {

@@ -28,11 +28,11 @@ You have full visibility into the system. Use these:
 
 ## Step-by-Step Process
 
-### Step 1: Get the big picture, then pending events
+### Step 1: Get pending events (only new, unprocessed ones)
 ```bash
-mc overview
 mc events --pending --limit 20
 ```
+This only returns events with `status: pending` — events you've already marked won't appear. The trigger message tells you how many to expect. If the list says "No events found", you're done — nothing to do.
 
 ### Step 2: For EACH event, do ONE of these:
 
@@ -193,5 +193,6 @@ Write ping messages like a **helpful teammate**, not a system notification. You'
 - Do NOT just read events and say "I'll skip these" without marking them
 - Do NOT @mention agents in messages — use `mc ping` instead
 - Do NOT leave events in pending state
-- Do NOT process events you already marked in a previous run
+- Do NOT re-process events you already marked — `mc events --pending` only returns new ones
+- Do NOT run `mc overview` or `mc check --all` unless you actually need to decide about an agent — just process the pending events quickly
 - Do NOT write robotic messages like "Task status changed. Action required."
