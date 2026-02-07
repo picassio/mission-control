@@ -199,3 +199,27 @@ export function pluralize(
   const word = count === 1 ? singular : plural || singular + "s";
   return `${count} ${word}`;
 }
+
+/**
+ * Format a Date to HH:MM:SS (24h)
+ */
+export function formatClockTime(date: Date): string {
+  return date.toLocaleTimeString("en-US", {
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+/**
+ * Format a Date to "DAY, MON DD" (e.g., "THU, FEB 6")
+ */
+export function formatClockDate(date: Date): string {
+  const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const months = [
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+    "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+  ];
+  return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}`;
+}

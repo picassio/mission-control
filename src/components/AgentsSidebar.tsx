@@ -13,39 +13,23 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { Search, Users, Wifi, WifiOff, Clock } from "lucide-react";
 import { cn } from "../lib/utils";
 import type { Agent } from "../lib/database.types";
+import { AGENT_STATUS } from "../lib/constants";
 
 interface AgentsSidebarProps {
   agents: Agent[];
   onAgentSelect?: (agent: Agent) => void;
 }
 
-// Status configuration
-const STATUS_CONFIG = {
-  active: {
-    label: "Online",
-    icon: Wifi,
-    color: "text-emerald-400",
-    dotColor: "bg-emerald-400",
-  },
-  blocked: {
-    label: "Blocked",
-    icon: WifiOff,
-    color: "text-rose-400",
-    dotColor: "bg-rose-400",
-  },
-  idle: {
-    label: "Standby",
-    icon: Clock,
-    color: "text-amber-400",
-    dotColor: "bg-amber-400",
-  },
-  offline: {
-    label: "Offline",
-    icon: WifiOff,
-    color: "text-base-500",
-    dotColor: "bg-base-500",
-  },
-} as const;
+// Status icons (component-specific, colors from shared constants)
+const STATUS_ICONS: Record<string, typeof Wifi> = {
+  active: Wifi, blocked: WifiOff, idle: Clock, offline: WifiOff,
+};
+
+const STATUS_CONFIG = Object.fromEntries(
+  Object.entries(AGENT_STATUS).map(([key, cfg]) => [
+    key, { ...cfg, icon: STATUS_ICONS[key] || WifiOff },
+  ]),
+) as Record<string, { label: string; color: string; dotColor: string; icon: typeof Wifi }>;
 
 // Level badge configuration
 const LEVEL_CONFIG = {

@@ -3,6 +3,7 @@ import { useToast } from "./Toast";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { tasksApi } from "../lib/api";
 import type { Agent, TaskStatus, TaskPriority } from "../lib/database.types";
+import { TASK_STATUS } from "../lib/constants";
 
 interface BulkActionsProps {
   selectedIds: string[];
@@ -241,14 +242,9 @@ export function BulkActions({
 }
 
 function StatusMenu({ onSelect }: { onSelect: (status: TaskStatus) => void }) {
-  const statuses: { value: TaskStatus; label: string; color: string }[] = [
-    { value: "inbox", label: "Inbox", color: "text-gray-400" },
-    { value: "assigned", label: "Assigned", color: "text-yellow-400" },
-    { value: "in_progress", label: "In Progress", color: "text-cyan-400" },
-    { value: "review", label: "Review", color: "text-purple-400" },
-    { value: "done", label: "Done", color: "text-green-400" },
-    { value: "blocked", label: "Blocked", color: "text-red-400" },
-  ];
+  const statuses: { value: TaskStatus; label: string; color: string }[] = (
+    ["inbox", "assigned", "in_progress", "review", "done", "blocked"] as const
+  ).map((s) => ({ value: s, label: TASK_STATUS[s].label, color: TASK_STATUS[s].textClass }));
 
   return (
     <div className="absolute bottom-full left-0 mb-2 w-36 bg-base-900 border border-base-800 rounded-lg shadow-lg overflow-hidden">

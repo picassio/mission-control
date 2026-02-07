@@ -16,43 +16,27 @@ import { cn } from "../lib/utils";
 import type { Agent, Task } from "../lib/database.types";
 import { formatRelativeTime } from "../lib/formatters";
 import { supabase } from "../lib/supabase";
+import { AGENT_STATUS } from "../lib/constants";
 
 interface AgentDetailModalProps {
   agent: Agent;
   onClose: () => void;
 }
 
-// Status configuration
-const STATUS_CONFIG = {
-  active: {
-    label: "Online",
-    icon: Wifi,
-    color: "text-emerald-400",
-    bgColor: "bg-emerald-500/10",
-    dotColor: "bg-emerald-400",
-  },
-  blocked: {
-    label: "Blocked",
-    icon: WifiOff,
-    color: "text-rose-400",
-    bgColor: "bg-rose-500/10",
-    dotColor: "bg-rose-400",
-  },
-  idle: {
-    label: "Standby",
-    icon: Clock,
-    color: "text-amber-400",
-    bgColor: "bg-amber-500/10",
-    dotColor: "bg-amber-400",
-  },
-  offline: {
-    label: "Offline",
-    icon: WifiOff,
-    color: "text-base-500",
-    bgColor: "bg-base-800",
-    dotColor: "bg-base-500",
-  },
-} as const;
+// Status icons (component-specific, colors from shared constants)
+const STATUS_ICONS: Record<string, typeof Wifi> = {
+  active: Wifi,
+  blocked: WifiOff,
+  idle: Clock,
+  offline: WifiOff,
+};
+
+const STATUS_CONFIG = Object.fromEntries(
+  Object.entries(AGENT_STATUS).map(([key, cfg]) => [
+    key,
+    { ...cfg, icon: STATUS_ICONS[key] || WifiOff },
+  ]),
+) as Record<string, { label: string; color: string; bgColor: string; dotColor: string; icon: typeof Wifi }>;
 
 // Level configuration
 const LEVEL_CONFIG = {
@@ -61,16 +45,13 @@ const LEVEL_CONFIG = {
   intern: { label: "Intern", className: "bg-purple-500/20 text-purple-400" },
 } as const;
 
-// Task status colors
-const TASK_STATUS_COLORS: Record<string, string> = {
-  inbox: "bg-base-500",
-  assigned: "bg-amber-500",
-  in_progress: "bg-blue-500",
-  review: "bg-purple-500",
-  done: "bg-emerald-500",
-  blocked: "bg-rose-500",
-  archived: "bg-base-600",
-};
+// Task status dot colors from shared constants
+const TASK_STATUS_COLORS: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    inbox: "bg-base-500", assigned: "bg-amber-500", in_progress: "bg-blue-500",
+    review: "bg-purple-500", done: "bg-emerald-500", blocked: "bg-rose-500", archived: "bg-base-600",
+  }),
+);
 
 export function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
   const [recentTasks, setRecentTasks] = useState<Task[]>([]);

@@ -26,6 +26,7 @@ import { LazyRichTextEditor } from "./LazyRichTextEditor";
 import { LazyMarkdownViewer } from "./LazyMarkdownViewer";
 import type { TaskStatus, TaskPriority } from "../lib/database.types";
 import { cn } from "../lib/utils";
+import { getTaskStatus } from "../lib/constants";
 import {
   ArrowLeft,
   Trash2,
@@ -67,20 +68,28 @@ interface TaskDetailProps {
 // Status Configuration
 // ============================================================================
 
+// Status icons (component-specific, colors from shared constants)
+const STATUS_ICONS: Record<string, typeof Inbox> = {
+  inbox: Inbox,
+  planning: MessageCircle,
+  assigned: UserCheck,
+  in_progress: Zap,
+  blocked: AlertCircle,
+  testing: FlaskConical,
+  review: Eye,
+  done: CheckCircle2,
+  archived: Archive,
+};
+
 const STATUS_CONFIG: Record<
   TaskStatus,
   { label: string; color: string; icon: typeof Inbox }
-> = {
-  inbox: { label: "Inbox", color: "#6b7280", icon: Inbox },
-  planning: { label: "Planning", color: "#06b6d4", icon: MessageCircle },
-  assigned: { label: "Assigned", color: "#f59e0b", icon: UserCheck },
-  in_progress: { label: "In Progress", color: "#3b82f6", icon: Zap },
-  blocked: { label: "Blocked", color: "#ef4444", icon: AlertCircle },
-  testing: { label: "Testing", color: "#eab308", icon: FlaskConical },
-  review: { label: "Review", color: "#a855f7", icon: Eye },
-  done: { label: "Done", color: "#10b981", icon: CheckCircle2 },
-  archived: { label: "Archived", color: "#64748b", icon: Archive },
-};
+> = Object.fromEntries(
+  Object.keys(STATUS_ICONS).map((key) => {
+    const ts = getTaskStatus(key);
+    return [key, { label: ts.label, color: ts.color, icon: STATUS_ICONS[key] }];
+  }),
+) as Record<TaskStatus, { label: string; color: string; icon: typeof Inbox }>;
 
 // ============================================================================
 // Priority Configuration
