@@ -306,11 +306,11 @@ export function CollapsibleColumn({
         transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
       }}
     >
-      {/* Collapsed: fill bar */}
+      {/* Collapsed: fill bar (pointer-events-none so clicks pass through) */}
       {!isOpen && (
         <div
           className={cn(
-            "absolute bottom-0 left-0 right-0 bg-gradient-to-t to-transparent transition-all duration-500",
+            "absolute bottom-0 left-0 right-0 bg-gradient-to-t to-transparent transition-all duration-500 pointer-events-none",
             colors.fill,
           )}
           style={{ height: `${fillPercent}%` }}
