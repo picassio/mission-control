@@ -18,6 +18,7 @@ import {
   handleMessageCreated,
 } from "./daemon/handlers";
 import { startAll, stopAll, cleanupStaleLocks } from "./daemon/intervals";
+import { startHeimdallPoller, stopHeimdallPoller } from "./daemon/events";
 
 // ── Realtime Listeners ──────────────────────────────────
 
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
   await loadAgents();
   setupRealtimeListeners();
   startAll();
+  startHeimdallPoller();
 
   console.log("\n✅ Watching for task assignments...\n");
 }
@@ -104,6 +106,7 @@ async function main(): Promise<void> {
 process.on("SIGINT", () => {
   console.log("\n🛑 Shutting down...");
   stopAll();
+  stopHeimdallPoller();
   process.exit(0);
 });
 
