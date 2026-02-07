@@ -1508,7 +1508,7 @@ async function setupRealtimeListeners() {
         if (subscribers.length > 0) {
           const { data: task } = await supabase
             .from("tasks")
-            .select("title, status, assignee_id, assignee_ids")
+            .select("title, status, assignee_ids")
             .eq("id", message.task_id)
             .single();
 
@@ -1555,9 +1555,7 @@ async function setupRealtimeListeners() {
 
               // For done task follow-ups, only notify assignees
               if (isUserFollowUpOnDone) {
-                const isAssignee =
-                  task.assignee_ids?.includes(agentUuid) ||
-                  task.assignee_id === agentUuid;
+                const isAssignee = task.assignee_ids?.includes(agentUuid);
                 if (!isAssignee) {
                   continue; // Skip non-assignees for done task follow-ups
                 }
@@ -1597,9 +1595,7 @@ If changes are needed, set status to 'in_progress' first.`;
 3. If you're the task creator/requester, you can mark it as done`;
                 } else if (task.status === "blocked") {
                   // If task is blocked and this agent is the assignee, they should continue
-                  const isAssignee =
-                    task.assignee_ids?.includes(agentUuid) ||
-                    task.assignee_id === agentUuid;
+                  const isAssignee = task.assignee_ids?.includes(agentUuid);
                   if (isAssignee) {
                     // CRITICAL: Clear session so agent sees the new response!
                     // The old session might have cached "waiting for response" context
