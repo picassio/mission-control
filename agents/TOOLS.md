@@ -24,7 +24,10 @@ mc agents --verbose                     # Detailed agent info
 mc check <agent>                        # Health check (status, heartbeat, session, tasks)
 mc check <agent> --task <id>            # + missed messages on specific task
 mc ping <agent> --message 'Need help!'  # Wake up another agent immediately
+mc notify-user --task <id> --message 'Question for you'  # Send to user's Telegram/Slack
 ```
+
+**⚠️ NEVER run `openclaw message send` directly.** Use `mc notify-user` to reach users.
 
 ### Document Registration
 

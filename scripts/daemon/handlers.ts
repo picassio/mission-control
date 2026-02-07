@@ -169,15 +169,22 @@ export async function handleTaskUpdated(
     await triggerPlanning(newTask.id, newTask.title, newTask.description);
   }
 
-  // Changed to 'review' - internal notification to Jarvis for verification
+  // Changed to 'review' - notify Jarvis + user via Telegram
   if (oldTask.status !== "review" && newTask.status === "review") {
     console.log(`\n✅ Task ready for review: ${newTask.title}`);
     await triggerReviewNotification(newTask.id, newTask.title);
+    await notifySourceChannel(
+      newTask.id,
+      `📋 "${newTask.title}" is ready for your review. Check Mission Control for details.`,
+    );
   }
 
-  // Changed to 'done' - notify user via Telegram if source channel exists
+  // Changed to 'done' - notify user via Telegram
   if (oldTask.status !== "done" && newTask.status === "done") {
-    await notifySourceChannel(newTask.id, newTask.title);
+    await notifySourceChannel(
+      newTask.id,
+      `✅ "${newTask.title}" is done! Check results in Mission Control.`,
+    );
   }
 }
 
@@ -560,12 +567,14 @@ async function triggerReviewNotification(
 }
 
 /**
- * Notify source channel (Telegram) when task is done.
+ * Notify source channel (Telegram/Slack) about a task update.
  * Daemon sends directly — agents should NEVER send to Telegram.
+ *
+ * Called on: review, done, blocked (user-facing), notify-user command
  */
-async function notifySourceChannel(
+export async function notifySourceChannel(
   taskId: string,
-  taskTitle: string,
+  message: string,
 ): Promise<void> {
   const { data: task } = await supabase
     .from("tasks")
@@ -576,14 +585,13 @@ async function notifySourceChannel(
   const source = task?.source as { channel?: string; chat_id?: string } | null;
   if (!source?.channel || !source?.chat_id) return;
 
-  console.log(`   📱 Notifying ${source.channel}:${source.chat_id} — task done`);
+  console.log(`   📱 Notifying ${source.channel}:${source.chat_id}`);
 
   const { spawn: spawnProc } = await import("child_process");
-  const msg = `✅ "${taskTitle}" is done! Check results in Mission Control.`;
 
   const proc = spawnProc(
     "openclaw",
-    ["message", "send", "--channel", source.channel, "--target", source.chat_id, "--message", msg],
+    ["message", "send", "--channel", source.channel, "--target", source.chat_id, "--message", message],
     { timeout: 15000 },
   );
 

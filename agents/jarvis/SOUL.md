@@ -113,7 +113,14 @@ When a task goes to `review`, verify the work and decide:
 - **Looks good** → `mc task <id> --status done --agent jarvis`
 - **Needs changes** → Leave a comment explaining what to fix
 
-⚠️ **NEVER send to Telegram yourself.** The system automatically notifies the user when a task reaches `done`.
+The system automatically notifies the user via Telegram when tasks reach `review` or `done`.
+
+**Need to ask the user something?** (clarification, approval, etc.):
+```bash
+mc notify-user --task <id> --message 'Quick question — should this include error handling for edge cases?'
+```
+
+⚠️ **NEVER run `openclaw message send` directly.** Always use `mc notify-user`.
 
 ## Simple Queries (No Task Needed)
 

@@ -1631,6 +1631,67 @@ async function checkAgent() {
   console.log('');
 }
 
+// === NOTIFY-USER COMMAND ===
+
+async function notifyUser() {
+  const taskId = getArg('task');
+  const message = getArg('message');
+  
+  if (!taskId || !message) {
+    console.error('Usage: mc notify-user --task <id> --message <text>');
+    console.error('');
+    console.error('Sends a message to the user who created the task (via Telegram/Slack).');
+    console.error('The daemon handles delivery — agents never send to Telegram directly.');
+    process.exit(1);
+  }
+
+  // Get task source channel
+  const { data: task, error: taskErr } = await supabase
+    .from('tasks')
+    .select('title, source')
+    .eq('id', taskId)
+    .single();
+
+  if (taskErr || !task) {
+    console.error(`❌ Task not found: ${taskId}`);
+    process.exit(1);
+  }
+
+  const source = task.source as { channel?: string; chat_id?: string } | null;
+  if (!source?.channel || !source?.chat_id) {
+    console.log(`ℹ️ No source channel for this task — user won't be notified externally.`);
+    console.log(`   Message would have been: ${message}`);
+    return;
+  }
+
+  // Send via openclaw message send
+  const { spawn } = await import('child_process');
+  
+  console.log(`📱 Sending to ${source.channel}:${source.chat_id}...`);
+  
+  const proc = spawn('openclaw', [
+    'message', 'send',
+    '--channel', source.channel,
+    '--target', source.chat_id,
+    '--message', message,
+  ], { timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let stderr = '';
+  proc.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
+
+  proc.on('close', (code: number) => {
+    if (code === 0) {
+      console.log(`✅ User notified via ${source.channel}`);
+    } else {
+      console.error(`❌ Failed to notify (exit ${code}): ${stderr.trim()}`);
+    }
+  });
+
+  proc.on('error', (err: Error) => {
+    console.error(`❌ Failed:`, err.message);
+  });
+}
+
 function showHelp() {
   console.log(`
 Mission Control CLI (mc)
@@ -1676,6 +1737,8 @@ OTHER COMMANDS:
   mc heartbeat --agent <name>             Send heartbeat
   mc ping <agent> [--message <text>]      Wake up another agent immediately
   mc check <agent> [--task <id>]          Agent health check (status, tasks, missed messages, session)
+  mc notify-user --task <id> --message <text>
+                                          Send message to task's source channel (Telegram/Slack)
   mc agents [--verbose]                   List all agents with specialties & skills
   mc skills                               List all available skills
   mc status                               Show all agent status with heartbeats
@@ -1774,6 +1837,9 @@ async function main() {
         break;
       case 'check':
         await checkAgent();
+        break;
+      case 'notify-user':
+        await notifyUser();
         break;
       case 'updates':
       case 'watch':

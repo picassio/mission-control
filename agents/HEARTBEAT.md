@@ -240,14 +240,21 @@ mc task <task-id> --status review --agent YOUR_NAME
 
 **Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
-### ⚠️ NEVER send messages to Telegram/Slack yourself
+### Communicating with users (Telegram/Slack)
 
-The daemon handles Telegram notifications automatically when a task reaches `done`.
-You do NOT need to run `openclaw message send`. Just:
+⚠️ **NEVER run `openclaw message send` directly.** The system handles it.
 
-1. Post your work as a task comment: `mc message --task <id> --agent YOUR_NAME`
-2. Set status to `review`: `mc task <id> --status review --agent YOUR_NAME`
-3. The system takes care of notifying the user when the task is marked `done`
+**Automatic notifications** — the daemon sends to the user's Telegram/Slack when:
+- Task → `review`: "Ready for your review"
+- Task → `done`: "Task complete"
+
+**Need to ask the user something?** Use `mc notify-user`:
+```bash
+mc notify-user --task <id> --message 'Quick question — do you want the report in PDF or markdown format?'
+```
+
+This sends to whatever channel the user originally used (Telegram, Slack, etc).
+Use sparingly — only when you genuinely need user input to continue.
 
 ### If assigned task has new comments (Auto-watch):
 
