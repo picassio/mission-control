@@ -192,11 +192,13 @@ export function DashboardPage() {
       {/* Mobile Navigation */}
       <MobileNav />
 
-      {/* Mobile Floating Action Button */}
-      <FloatingActionButton
-        onClick={() => setShowCreateTask(true)}
-        label="Create new task"
-      />
+      {/* Mobile Floating Action Button - hidden when any modal is open */}
+      {!selectedTaskId && !showCreateTask && !selectedAgent && (
+        <FloatingActionButton
+          onClick={() => setShowCreateTask(true)}
+          label="Create new task"
+        />
+      )}
 
       {/* Keyboard Shortcuts Help Modal */}
       <KeyboardShortcutsModal
