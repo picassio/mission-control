@@ -70,14 +70,14 @@ const TYPE_FILTERS = [
 
 // ── Event Config ────────────────────────────────────────
 
+// Events tab shows orchestration decisions — NOT pings (those are in Messages tab)
 const EVENT_TYPE_CONFIG: Record<
   string,
   { label: string; color: string; icon: string }
 > = {
-  agent_ping: { label: "Ping", color: "text-accent-400", icon: "🔔" },
   mention: { label: "Mention", color: "text-blue-400", icon: "💬" },
   task_assigned: { label: "Assigned", color: "text-emerald-400", icon: "📋" },
-  task_status_change: { label: "Status Change", color: "text-amber-400", icon: "🔄" },
+  task_status_change: { label: "Status", color: "text-amber-400", icon: "🔄" },
   message: { label: "Message", color: "text-base-400", icon: "💭" },
   user_followup: { label: "User Follow-up", color: "text-purple-400", icon: "👤" },
   blocked_response: { label: "Unblocked", color: "text-emerald-400", icon: "🔓" },

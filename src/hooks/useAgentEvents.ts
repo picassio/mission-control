@@ -47,6 +47,9 @@ async function fetchEvents(filters: EventFilters): Promise<AgentEvent[]> {
       processed_by_agent:processed_by(id, name, avatar_emoji),
       tasks:task_id(id, title, status)`,
     )
+    // Exclude agent_ping — those are shown in Messages tab.
+    // Events tab is for orchestration decisions (Heimdall's work).
+    .neq("event_type", "agent_ping")
     .order("created_at", { ascending: false })
     .limit(filters.limit || PAGE_SIZE);
 
