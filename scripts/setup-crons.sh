@@ -1,8 +1,12 @@
 #!/bin/bash
 #
-# Mission Control - Setup Agent Heartbeat Crons
-# Only Jarvis (scrum master) and daily standup need crons.
+# Mission Control - Setup OpenClaw Crons
+#
+# Jarvis scrum master heartbeat is handled by the daemon (15 min interval).
+# Heimdall event processing is handled by the daemon (30s poller).
 # All other agents wake on ping (mentions, assignments, subscriptions).
+#
+# Only the daily standup needs an OpenClaw cron.
 #
 # Requires: OpenClaw gateway running, OPENCLAW_GATEWAY_TOKEN set
 #
@@ -24,7 +28,7 @@ else
   exit 1
 fi
 
-echo -e "${BLUE}Setting up agent crons...${NC}"
+echo -e "${BLUE}Setting up OpenClaw crons...${NC}"
 echo ""
 
 # Remove existing crons (if re-running)
@@ -37,16 +41,6 @@ for j in data.get('jobs', []):
   openclaw cron rm "$cron_id" 2>/dev/null || true
 done
 
-# Jarvis heartbeat — scrum master oversight every 30 min
-echo -e "${YELLOW}Adding jarvis-heartbeat (every 30 min)${NC}"
-openclaw cron add \
-  --name "jarvis-heartbeat" \
-  --agent jarvis \
-  --session isolated \
-  --cron "0,30 * * * *" \
-  --message "Check Mission Control: mc tasks --active. Review blocked tasks, coordinate team, unblock progress." \
-  >/dev/null 2>&1
-
 # Daily standup summary
 echo -e "${YELLOW}Adding daily-standup (23:30 UTC)${NC}"
 openclaw cron add \
@@ -58,6 +52,10 @@ openclaw cron add \
   >/dev/null 2>&1
 
 echo ""
-echo -e "${GREEN}✓ Crons configured (Jarvis only — other agents wake on ping)${NC}"
+echo -e "${GREEN}✓ Crons configured${NC}"
+echo -e "  • daily-standup (Jarvis, 23:30 UTC)"
+echo -e "  • Jarvis scrum heartbeat: handled by daemon (15 min)"
+echo -e "  • Heimdall poller: handled by daemon (30s)"
+echo -e "  • Other agents: wake on ping"
 echo ""
 openclaw cron list
