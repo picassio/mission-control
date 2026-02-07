@@ -377,8 +377,14 @@ const ChatEntry = memo(function ChatEntry({
       ? message.slice(0, MAX_CONTENT).trimEnd() + "…"
       : message;
 
-  // Determine who is "speaking"
-  const speaker = source || { name: "System", avatar_emoji: "⚙️" };
+  // Determine who is "speaking":
+  // - If event has a source agent → that agent is speaking
+  // - If event was processed by an agent (Heimdall) → show processor
+  // - Otherwise → System (daemon)
+  const processor = entry.processed_by_agent;
+  const speaker = source
+    || (processor && entry.event_type !== "agent_ping" ? processor : null)
+    || { name: "System", avatar_emoji: "⚙️" };
   const isPing = entry.event_type === "agent_ping";
 
   return (
@@ -451,6 +457,20 @@ const ChatEntry = memo(function ChatEntry({
           >
             {expanded ? "Show less" : "Show more"}
           </button>
+        )}
+
+        {/* Show processor when different from speaker (e.g. Heimdall processed this) */}
+        {processor && processor.name !== speaker.name && (
+          <div className="flex items-center gap-1 mt-1.5 text-[10px] text-base-600">
+            <span>{processor.avatar_emoji}</span>
+            <span>{processor.name}</span>
+            <span>•</span>
+            <span className={cn(
+              entry.status === "completed" ? "text-emerald-500" : "text-base-500",
+            )}>
+              {entry.status}
+            </span>
+          </div>
         )}
       </div>
     </div>

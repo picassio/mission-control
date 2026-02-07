@@ -1195,6 +1195,20 @@ mc message --task ${taskId} --content 'Your response' --agent ${agentLower}
   // Use spawn for better argument handling
   const { spawn } = await import('child_process');
   
+  // Log the ping as an agent_event for visibility in Agent Chat
+  const sourceAgent = fromAgent ? await getAgentByName(fromAgent).catch(() => null) : null;
+  await supabase.from('agent_events').insert({
+    event_type: 'agent_ping',
+    task_id: taskId || null,
+    target_agent_id: target.id,
+    source_agent_id: sourceAgent?.id || null,
+    payload: { message: message.slice(0, 500), agent_name: agentLower, from: fromAgent || 'cli' },
+    priority: 3,
+    status: 'completed',
+    result: { action: `${fromAgent || 'CLI'} pinged ${target.name}` },
+    processed_at: new Date().toISOString(),
+  });
+
   console.log(`🔔 Pinging ${target.name}...`);
   
   const proc = spawn('openclaw', ['agent', '--agent', agentLower, '--message', message], {
