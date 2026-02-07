@@ -1132,12 +1132,12 @@ async function handleEvents() {
         ? `${event.payload.old_status} → ${event.payload.new_status}`
         : '';
     
-    console.log(`${statusIcon} [${time}] ${event.event_type.padEnd(20)} P${event.priority} | ${sourceName} → ${targetName} | ${event.id.slice(0, 8)}`);
+    console.log(`${statusIcon} [${time}] ${event.event_type.padEnd(20)} P${event.priority} | ${sourceName} → ${targetName} | ${event.id}`);
     if (preview) {
       console.log(`   ${preview}`);
     }
     if (event.task_id) {
-      console.log(`   Task: ${event.task_id.slice(0, 8)}`);
+      console.log(`   Task: ${event.task_id}`);
     }
   }
 }
