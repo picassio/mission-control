@@ -1115,6 +1115,38 @@ async function handleEvents() {
   
   console.log(`\n📋 EVENTS (${events.length})\n`);
   
+  // When showing pending events, add a batch summary to help Heimdall group them
+  if (pending && events.length > 1) {
+    // Group by target_agent + task
+    const groups = new Map();
+    for (const event of events) {
+      const target = event.target_agent_id ? agentMap.get(event.target_agent_id) || '?' : '-';
+      const taskShort = event.task_id ? event.task_id.slice(0, 8) : 'none';
+      const key = `${target}:${taskShort}`;
+      if (!groups.has(key)) groups.set(key, { target, task: event.task_id, types: [], ids: [] });
+      const g = groups.get(key);
+      g.types.push(event.event_type);
+      g.ids.push(event.id);
+    }
+    
+    // Only show summary if there are batchable groups
+    const batchable = [...groups.values()].filter(g => g.ids.length > 1);
+    if (batchable.length > 0) {
+      console.log('🔀 BATCH SUMMARY (group by agent+task, send ONE ping per group):');
+      for (const g of batchable) {
+        const typeCounts = {};
+        for (const t of g.types) typeCounts[t] = (typeCounts[t] || 0) + 1;
+        const desc = Object.entries(typeCounts).map(([t, n]) => `${n}x ${t}`).join(', ');
+        console.log(`   → ${g.target} on task ${g.task?.slice(0, 8)}...: ${g.ids.length} events (${desc})`);
+      }
+      const singles = [...groups.values()].filter(g => g.ids.length === 1);
+      if (singles.length > 0) {
+        console.log(`   → ${singles.length} single event(s) — process individually`);
+      }
+      console.log('');
+    }
+  }
+  
   for (const event of events) {
     const targetName = event.target_agent_id ? agentMap.get(event.target_agent_id) || '?' : '-';
     const sourceName = event.source_agent_id ? agentMap.get(event.source_agent_id) || '?' : 'user';
@@ -1129,9 +1161,11 @@ async function handleEvents() {
     
     const preview = event.payload?.content 
       ? event.payload.content.slice(0, 60) 
-      : event.payload?.old_status 
-        ? `${event.payload.old_status} → ${event.payload.new_status}`
-        : '';
+      : event.payload?.message_content
+        ? event.payload.message_content.slice(0, 60)
+        : event.payload?.old_status 
+          ? `${event.payload.old_status} → ${event.payload.new_status}`
+          : '';
     
     console.log(`${statusIcon} [${time}] ${event.event_type.padEnd(20)} P${event.priority} | ${sourceName} → ${targetName} | ${event.id}`);
     if (preview) {
