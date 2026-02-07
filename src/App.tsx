@@ -13,7 +13,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UserMenu } from "./components/UserMenu";
 import { CreateTaskModal } from "./components/CreateTaskModal";
 import { formatClockTime, formatClockDate } from "./lib/utils";
-import { useAgents, useTasks } from "./hooks";
+import { useAgents, useKanban } from "./hooks";
 import {
   initRealtimeSubscriptions,
   cleanupRealtimeSubscriptions,
@@ -38,7 +38,7 @@ function Dashboard() {
   const [showCreateTask, setShowCreateTask] = useState(false);
 
   const { data: agents, loading: _agentsLoading } = useAgents();
-  const { data: tasks, loading: _tasksLoading } = useTasks();
+  const { data: kanban } = useKanban();
 
   // Initialize realtime subscriptions once at the top level
   useEffect(() => {
@@ -66,7 +66,11 @@ function Dashboard() {
       return false;
     }).length || 0;
 
-  const tasksInQueue = tasks?.filter((t) => t.status !== "done").length || 0;
+  const tasksInQueue = kanban
+    ? Object.entries(kanban)
+        .filter(([s]) => s !== "done" && s !== "archived")
+        .reduce((sum, [, t]) => sum + t.length, 0)
+    : 0;
 
   return (
     <div className="min-h-screen bg-base-950 flex">

@@ -23,8 +23,8 @@ export const activitiesApi = {
       .from('activities')
       .select(`
         *,
-        agent:agents(*),
-        task:tasks(*)
+        agent:agents(id,name,avatar_emoji),
+        task:tasks(id,title,status)
       `)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
@@ -41,8 +41,8 @@ export const activitiesApi = {
       .from('activities')
       .select(`
         *,
-        agent:agents(*),
-        task:tasks(*)
+        agent:agents(id,name,avatar_emoji),
+        task:tasks(id,title,status)
       `)
       .eq('id', id)
       .single();
@@ -101,8 +101,8 @@ export const activitiesApi = {
       .from('activities')
       .select(`
         *,
-        agent:agents(*),
-        task:tasks(*)
+        agent:agents(id,name,avatar_emoji),
+        task:tasks(id,title,status)
       `)
       .eq('task_id', taskId)
       .order('created_at', { ascending: false })
@@ -120,8 +120,8 @@ export const activitiesApi = {
       .from('activities')
       .select(`
         *,
-        agent:agents(*),
-        task:tasks(*)
+        agent:agents(id,name,avatar_emoji),
+        task:tasks(id,title,status)
       `)
       .eq('agent_id', agentId)
       .order('created_at', { ascending: false })
@@ -139,8 +139,8 @@ export const activitiesApi = {
       .from('activities')
       .select(`
         *,
-        agent:agents(*),
-        task:tasks(*)
+        agent:agents(id,name,avatar_emoji),
+        task:tasks(id,title,status)
       `)
       .eq('type', activityType)
       .order('created_at', { ascending: false })

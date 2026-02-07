@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useAgents, useTasks, useKeyboardShortcuts, type KeyboardShortcut } from "../hooks";
+import { useAgents, useKanban, useKeyboardShortcuts, type KeyboardShortcut } from "../hooks";
 
 import { AgentsSidebar } from "../components/AgentsSidebar";
 import { AgentDetailModal } from "../components/AgentDetailModal";
@@ -29,7 +29,7 @@ export function DashboardPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const { data: agents } = useAgents();
-  const { data: tasks } = useTasks();
+  const { data: kanban } = useKanban();
 
   // Initialize realtime subscriptions once
   // This sets up debounced Supabase subscriptions that invalidate TanStack Query cache
@@ -114,7 +114,11 @@ export function DashboardPage() {
       return false;
     }).length || 0;
 
-  const tasksInQueue = tasks?.filter((t) => t.status !== "done").length || 0;
+  const tasksInQueue = kanban
+    ? Object.entries(kanban)
+        .filter(([status]) => status !== "done" && status !== "archived")
+        .reduce((sum, [, tasks]) => sum + tasks.length, 0)
+    : 0;
 
   return (
     <div className="min-h-screen bg-base-950 flex">

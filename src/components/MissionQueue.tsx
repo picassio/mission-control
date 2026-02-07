@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useKanban, useAgents, useTasks } from "../hooks";
+import { useKanban, useAgents } from "../hooks";
 import { BulkActions } from "./BulkActions";
 import { KanbanColumn, ArchivedColumn } from "./KanbanColumns";
 
@@ -63,7 +63,6 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
     refetch: refetchKanban,
   } = useKanban();
   const { data: agents } = useAgents();
-  const { data: tasks, refetch: refetchTasks } = useTasks();
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,19 +99,17 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
 
   const handleBulkActionComplete = useCallback(() => {
     refetchKanban();
-    refetchTasks();
     window.dispatchEvent(new CustomEvent("task-created"));
-  }, [refetchKanban, refetchTasks]);
+  }, [refetchKanban]);
 
   // Listen for task-created events to refresh data
   useEffect(() => {
     const handleTaskCreated = () => {
       refetchKanban();
-      refetchTasks();
     };
     window.addEventListener("task-created", handleTaskCreated);
     return () => window.removeEventListener("task-created", handleTaskCreated);
-  }, [refetchKanban, refetchTasks]);
+  }, [refetchKanban]);
 
   // Filter kanban data
   const filteredKanban = useMemo(() => {
@@ -157,10 +154,12 @@ export function MissionQueue({ onTaskSelect }: MissionQueueProps) {
     };
   }, [kanban, searchQuery, priorityFilter, assigneeFilter]);
 
-  const totalTasks = tasks?.length || 0;
-  const activeTasks =
-    tasks?.filter((t) => t.status === "in_progress" || t.status === "assigned")
-      .length || 0;
+  const totalTasks = kanban
+    ? Object.values(kanban).reduce((sum, arr) => sum + arr.length, 0)
+    : 0;
+  const activeTasks = kanban
+    ? (kanban.in_progress?.length || 0) + (kanban.assigned?.length || 0)
+    : 0;
 
   const hasActiveFilters =
     Boolean(searchQuery) ||

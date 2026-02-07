@@ -7,6 +7,10 @@ import { supabase } from "../supabase";
 import type { Task, TaskStatus, TaskPriority } from "../database.types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
+// Lean select for list/kanban views — excludes large text fields
+const TASK_LIST_SELECT =
+  "id,title,status,priority,assignee_ids,creator_id,parent_task_id,due_date,tags,completed_at,created_at,updated_at,planning_complete,tester_agent_id,test_attempts,max_test_attempts,skip_testing,agent_creator_id,source,archived_at";
+
 // Kanban board columns
 export interface KanbanBoard {
   inbox: Task[];
@@ -30,7 +34,7 @@ export const tasksApi = {
     priority?: TaskPriority;
     tags?: string[];
   }): Promise<Task[]> {
-    let query = supabase.from("tasks").select("*");
+    let query = supabase.from("tasks").select(TASK_LIST_SELECT);
 
     if (filters?.status) {
       query = query.eq("status", filters.status);
@@ -59,7 +63,7 @@ export const tasksApi = {
   async getKanban(): Promise<KanbanBoard> {
     const { data, error } = await supabase
       .from("tasks")
-      .select("*")
+      .select(TASK_LIST_SELECT)
       .order("updated_at", { ascending: false });
 
     if (error) throw error;
