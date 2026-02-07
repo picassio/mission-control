@@ -1215,7 +1215,14 @@ async function handleMention(
     .single();
 
   const isDoneTask = task?.status === "done";
+  const isArchivedTask = task?.status === "archived";
   const isBlockedTask = task?.status === "blocked";
+
+  // Skip mentions on done/archived tasks - no more work needed
+  if (isDoneTask || isArchivedTask) {
+    console.log(`   ⏭️ Skipping mentions on ${task?.status} task`);
+    return;
+  }
 
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
