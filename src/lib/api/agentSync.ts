@@ -9,6 +9,11 @@ const AGENT_API_URL =
   import.meta.env.VITE_AGENT_API_URL || "http://localhost:3002";
 const API_TIMEOUT = 3000;
 
+export interface CronConfig {
+  schedule: string;
+  message: string;
+}
+
 export interface CreateAgentRequest {
   name: string;
   role?: string;
@@ -19,6 +24,8 @@ export interface CreateAgentRequest {
   is_default?: boolean;
   avatar_emoji?: string;
   color?: string;
+  metadata?: { cron?: CronConfig | null };
+  cron?: CronConfig | null;
 }
 
 export interface UpdateAgentRequest {
@@ -32,6 +39,8 @@ export interface UpdateAgentRequest {
   is_default?: boolean;
   avatar_emoji?: string;
   color?: string;
+  metadata?: { cron?: CronConfig | null };
+  cron?: CronConfig | null;
 }
 
 export interface AgentSyncStatus {

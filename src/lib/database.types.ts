@@ -667,6 +667,7 @@ export interface CreateAgentInput {
   skills?: string[];
   model_config?: AgentModelConfig;
   is_default?: boolean;
+  metadata?: Record<string, unknown>;
 }
 
 export interface UpdateAgentInput {
@@ -680,4 +681,5 @@ export interface UpdateAgentInput {
   model_config?: AgentModelConfig;
   is_default?: boolean;
   status?: AgentStatus;
+  metadata?: Record<string, unknown>;
 }

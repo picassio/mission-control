@@ -16,6 +16,73 @@ import { createWorkspace, updateSoulFile, updateIdentityFile, archiveWorkspace }
 import { addAgentToOpenClaw, removeAgentFromOpenClaw } from "./openclaw-sync";
 import { syncAgentSkillsToOpenClaw } from "./skills";
 
+// ── Cron Sync ───────────────────────────────────────────
+
+interface CronConfig {
+  schedule: string;  // cron expression e.g. "0,30 * * * *"
+  message: string;   // prompt message
+  enabled?: boolean;
+}
+
+async function getExistingCron(agentName: string): Promise<{ id: string } | null> {
+  try {
+    const cronName = `${agentName.toLowerCase()}-heartbeat`;
+    const { stdout } = await execAsync("openclaw cron list --json", { timeout: 10000 });
+    const data = JSON.parse(stdout);
+    const jobs = data.jobs || data || [];
+    const job = jobs.find((j: Record<string, unknown>) => j.name === cronName);
+    return job ? { id: job.id as string } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncAgentCron(agentName: string, cron: CronConfig | null): Promise<{ synced: boolean; action?: string }> {
+  const cronName = `${agentName.toLowerCase()}-heartbeat`;
+  const existing = await getExistingCron(agentName);
+
+  // Remove cron if config is null/empty
+  if (!cron || !cron.schedule) {
+    if (existing) {
+      try {
+        await execAsync(`openclaw cron rm "${existing.id}"`, { timeout: 10000 });
+        return { synced: true, action: "deleted" };
+      } catch { return { synced: false, action: "delete-failed" }; }
+    }
+    return { synced: true, action: "none" };
+  }
+
+  // Escape message for shell
+  const safeMsg = cron.message.replace(/"/g, '\\"').replace(/\$/g, '\\$');
+
+  // Update existing or create new
+  if (existing) {
+    try {
+      let cmd = `openclaw cron edit "${existing.id}" --cron "${cron.schedule}" --message "${safeMsg}"`;
+      if (cron.enabled === false) cmd += " --disable";
+      else cmd += " --enable";
+      await execAsync(cmd, { timeout: 10000 });
+      return { synced: true, action: "updated" };
+    } catch { return { synced: false, action: "update-failed" }; }
+  } else {
+    try {
+      await execAsync(
+        `openclaw cron add --name "${cronName}" --agent "${agentName.toLowerCase()}" --session isolated --cron "${cron.schedule}" --message "${safeMsg}"`,
+        { timeout: 10000 },
+      );
+      return { synced: true, action: "created" };
+    } catch { return { synced: false, action: "create-failed" }; }
+  }
+}
+
+async function deleteAgentCron(agentName: string): Promise<boolean> {
+  const existing = await getExistingCron(agentName);
+  if (!existing) return true;
+  try {
+    await execAsync(`openclaw cron rm "${existing.id}"`, { timeout: 10000 });
+    return true;
+  } catch { return false; }
+}
 
 // ── Create ──────────────────────────────────────────────
 
@@ -40,7 +107,7 @@ export const handleCreateAgent = safe(async (req: Request) => {
     skills: body.skills || ["mission-control"],
     model_config: body.model_config || { primary: "kimi-coding/k2p5" },
     is_default: body.is_default || false,
-    metadata: {},
+    metadata: body.cron ? { cron: body.cron } : {},
   }).select().single();
 
   if (err) return error(err.message);
@@ -50,11 +117,13 @@ export const handleCreateAgent = safe(async (req: Request) => {
   addAgentToOpenClaw(agentId, workspacePath, body.is_default || false);
 
   const skillsSync = await syncAgentSkillsToOpenClaw(agent.name);
+  const cronSync = body.cron ? await syncAgentCron(agent.name, body.cron) : { synced: true, action: "none" };
   const reloaded = await reloadGateway();
 
   return json({
     success: true, agent, workspace: workspacePath,
     gatewayReloaded: reloaded, skillsSynced: skillsSync.success,
+    cronSynced: cronSync.synced, cronAction: cronSync.action,
   });
 });
 
@@ -122,8 +191,14 @@ export const handleUpdateAgent = safe(async (req: Request) => {
     skillsSynced = result.success;
   }
 
+  // Sync cron if changed
+  let cronSync = { synced: true, action: "none" };
+  if (body.cron !== undefined) {
+    cronSync = await syncAgentCron(body.name || current.name as string, body.cron);
+  }
+
   const reloaded = await reloadGateway();
-  return json({ success: true, agent, gatewayReloaded: reloaded, skillsSynced });
+  return json({ success: true, agent, gatewayReloaded: reloaded, skillsSynced, cronSynced: cronSync.synced, cronAction: cronSync.action });
 });
 
 // ── Delete ──────────────────────────────────────────────
@@ -140,6 +215,7 @@ export const handleDeleteAgent = safe(async (req: Request) => {
 
   const archivePath = archiveWorkspace(agent.name as string);
   removeAgentFromOpenClaw((agent.name as string).toLowerCase());
+  await deleteAgentCron(agent.name as string);
   const reloaded = await reloadGateway();
 
   return json({ success: true, archived: archivePath, gatewayReloaded: reloaded });

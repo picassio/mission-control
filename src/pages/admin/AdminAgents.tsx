@@ -123,6 +123,7 @@ export function AdminAgents() {
     async (data: CreateAgentInput | UpdateAgentInput) => {
       setActionLoading(true);
       try {
+        const meta = (data as Record<string, unknown>).metadata as { cron?: { schedule: string; message: string } | null } | undefined;
         await agentSyncApi.createAgent({
           name: data.name || "New Agent",
           role: data.role,
@@ -131,7 +132,9 @@ export function AdminAgents() {
           color: data.color,
           model_config: data.model_config as { primary: string } | undefined,
           is_default: data.is_default,
-          skills: ["mission-control"], // Default skill for new agents
+          skills: ["mission-control"],
+          metadata: meta,
+          cron: meta?.cron,
         });
         toast.success("Agent Created", `${data.name} has been created`);
         closeModal();
@@ -151,7 +154,12 @@ export function AdminAgents() {
       if (modal.type !== "edit") return;
       setActionLoading(true);
       try {
-        await agentSyncApi.updateAgent({ id: modal.agent.id, ...data });
+        const updateMeta = (data as Record<string, unknown>).metadata as { cron?: { schedule: string; message: string } | null } | undefined;
+        await agentSyncApi.updateAgent({
+          id: modal.agent.id, ...data,
+          metadata: updateMeta,
+          cron: updateMeta?.cron,
+        });
         toast.success(
           "Agent Updated",
           `${data.name || modal.agent.name} has been updated`,

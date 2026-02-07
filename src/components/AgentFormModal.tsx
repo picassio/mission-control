@@ -91,6 +91,9 @@ export function AgentFormModal({
   const [color, setColor] = useState("#6366f1");
   const [primaryModel, setPrimaryModel] = useState("kimi-coding/k2p5");
   const [isDefault, setIsDefault] = useState(false);
+  const [cronEnabled, setCronEnabled] = useState(false);
+  const [cronSchedule, setCronSchedule] = useState("0,30 * * * *");
+  const [cronMessage, setCronMessage] = useState("Check Mission Control for new tasks and updates.");
   
   const [error, setError] = useState<string | null>(null);
   
@@ -105,6 +108,16 @@ export function AgentFormModal({
       const modelConfig = agent.model_config as { primary?: string } | null;
       setPrimaryModel(modelConfig?.primary || "kimi-coding/k2p5");
       setIsDefault(agent.is_default || false);
+      const meta = agent.metadata as { cron?: { schedule: string; message: string } } | null;
+      if (meta?.cron?.schedule) {
+        setCronEnabled(true);
+        setCronSchedule(meta.cron.schedule);
+        setCronMessage(meta.cron.message || "Check Mission Control for new tasks and updates.");
+      } else {
+        setCronEnabled(false);
+        setCronSchedule("0,30 * * * *");
+        setCronMessage("Check Mission Control for new tasks and updates.");
+      }
     } else {
       // Reset to defaults for create mode
       setName("");
@@ -114,6 +127,9 @@ export function AgentFormModal({
       setColor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)].hex);
       setPrimaryModel("kimi-coding/k2p5");
       setIsDefault(false);
+      setCronEnabled(false);
+      setCronSchedule("0,30 * * * *");
+      setCronMessage("Check Mission Control for new tasks and updates.");
     }
     setError(null);
   }, [agent, isOpen]);
@@ -132,6 +148,10 @@ export function AgentFormModal({
       return;
     }
     
+    const cronConfig = cronEnabled && cronSchedule.trim()
+      ? { schedule: cronSchedule.trim(), message: cronMessage.trim() }
+      : null;
+
     const data: CreateAgentInput | UpdateAgentInput = {
       name: name.trim(),
       role: role.trim(),
@@ -140,7 +160,8 @@ export function AgentFormModal({
       color,
       model_config: { primary: primaryModel },
       is_default: isDefault,
-    };
+      metadata: { cron: cronConfig },
+    } as CreateAgentInput | UpdateAgentInput;
     
     try {
       await onSave(data);
@@ -372,6 +393,50 @@ export function AgentFormModal({
         </div>
         
 
+        
+        {/* Cron Schedule */}
+        <div>
+          <Toggle
+            id="cronEnabled"
+            checked={cronEnabled}
+            onChange={setCronEnabled}
+            disabled={loading}
+            label="Scheduled Heartbeat"
+            description="Periodically wake this agent on a cron schedule (synced to OpenClaw)"
+          />
+          {cronEnabled && (
+            <div className="mt-3 space-y-3 pl-1">
+              <div>
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Cron Schedule
+                </label>
+                <input
+                  type="text"
+                  value={cronSchedule}
+                  onChange={(e) => setCronSchedule(e.target.value)}
+                  placeholder="0,30 * * * *"
+                  className="w-full px-3 py-2 bg-bg-input border border-border rounded-lg text-text-primary placeholder-text-muted text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent"
+                  disabled={loading}
+                />
+                <p className="text-xs text-text-muted mt-1">
+                  5-field cron expression. Examples: <code className="text-text-secondary">0,30 * * * *</code> (every 30 min), <code className="text-text-secondary">*/15 * * * *</code> (every 15 min)
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Heartbeat Message
+                </label>
+                <textarea
+                  value={cronMessage}
+                  onChange={(e) => setCronMessage(e.target.value)}
+                  rows={2}
+                  className="w-full px-3 py-2 bg-bg-input border border-border rounded-lg text-text-primary placeholder-text-muted text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent resize-none"
+                  disabled={loading}
+                />
+              </div>
+            </div>
+          )}
+        </div>
         
         {/* Default Agent Toggle */}
         <Toggle
