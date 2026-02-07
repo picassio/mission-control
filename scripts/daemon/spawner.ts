@@ -10,7 +10,7 @@
 
 import { spawn } from "child_process";
 import { AGENT_TIMEOUT } from "./config";
-import { agentsByName, setAgentActive } from "./db";
+import { supabase, agentsByName, setAgentActive } from "./db";
 import {
   acquireSession,
   releaseSession,
@@ -93,6 +93,9 @@ export async function pingAgent(opts: PingOptions): Promise<void> {
   });
 
   console.log(`   → ${opts.agentName} pinged`);
+
+  // Log ping as agent_event for visibility in UI
+  logPing(lockKey, agentUuid, opts.taskId, opts.message);
 }
 
 /**
@@ -167,6 +170,45 @@ export async function spawnAgent(
   });
 
   console.log(`   → ${agentName} spawned`);
+
+  // Log spawn as agent_event for visibility in UI
+  logPing(lockKey, agentUuid, undefined, message);
+}
+
+/**
+ * Log a ping/spawn to agent_events so the UI can show internal coordination.
+ * These are the "internal agent chat" entries — daemon→agent triggers.
+ */
+function logPing(
+  agentName: string,
+  agentUuid: string | undefined,
+  taskId: string | undefined,
+  message: string,
+): void {
+  // Truncate very long messages for storage
+  const MAX_MSG = 1000;
+  const truncated = message.length > MAX_MSG
+    ? message.slice(0, MAX_MSG) + "…"
+    : message;
+
+  supabase
+    .from("agent_events")
+    .insert({
+      event_type: "agent_ping",
+      task_id: taskId || null,
+      target_agent_id: agentUuid || null,
+      source_agent_id: null, // daemon is the source
+      payload: { message: truncated, agent_name: agentName },
+      priority: 3, // informational
+      status: "completed", // pings are fire-and-forget
+      result: { action: "Daemon pinged agent" },
+      processed_at: new Date().toISOString(),
+    })
+    .then(({ error }) => {
+      if (error) {
+        console.error(`   ⚠️ Failed to log ping event: ${error.message}`);
+      }
+    });
 }
 
 function isTokenLimitError(stderr: string): boolean {

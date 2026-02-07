@@ -105,6 +105,10 @@ export const messageKeys = {
 
   /** Messages for a task (comments) */
   byTask: (taskId: string) => [...messageKeys.all, 'task', taskId] as const,
+
+  /** Agent messages feed (all cross-agent chat) */
+  agentFeed: (filters?: { agentId?: string; limit?: number }) =>
+    [...messageKeys.all, 'agentFeed', filters ?? {}] as const,
 };
 
 // ============================================================================

@@ -1,7 +1,8 @@
 /**
  * Agent Chat Page
  *
- * Two tabs:
+ * Three tabs:
+ * - Messages: Agent-to-agent chat messages across all tasks
  * - Activity: Live activity feed (same data as desktop sidebar)
  * - Events: Heimdall's orchestration decisions
  *
@@ -30,12 +31,17 @@ import {
   Pencil,
   UserCheck,
   FileEdit,
-  User,
-  ChevronDown,
+  MessagesSquare,
 } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { eventKeys, activityKeys } from "../lib/queryKeys";
+import { eventKeys, activityKeys, messageKeys } from "../lib/queryKeys";
+import MessagesTab, {
+  AgentPill,
+  LoadMoreButton,
+  EmptyState,
+  LoadingSkeleton,
+} from "../components/AgentMessagesTab";
 
 // ── Activity Feed Config ────────────────────────────────
 
@@ -68,6 +74,7 @@ const EVENT_TYPE_CONFIG: Record<
   string,
   { label: string; color: string; icon: string }
 > = {
+  agent_ping: { label: "Ping", color: "text-accent-400", icon: "🔔" },
   mention: { label: "Mention", color: "text-blue-400", icon: "💬" },
   task_assigned: { label: "Assigned", color: "text-emerald-400", icon: "📋" },
   task_status_change: { label: "Status Change", color: "text-amber-400", icon: "🔄" },
@@ -107,13 +114,17 @@ const MAX_MSG_LEN = 120;
 
 // ── Page Component ──────────────────────────────────────
 
+type TabId = "messages" | "activity" | "events";
+const VALID_TABS: TabId[] = ["messages", "activity", "events"];
+
 export default function AgentChatPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") === "events" ? "events" : "activity";
+  const rawTab = searchParams.get("tab");
+  const tab: TabId = VALID_TABS.includes(rawTab as TabId) ? (rawTab as TabId) : "messages";
 
   const setTab = useCallback(
-    (t: string) => {
-      setSearchParams(t === "activity" ? {} : { tab: t }, { replace: true });
+    (t: TabId) => {
+      setSearchParams(t === "messages" ? {} : { tab: t }, { replace: true });
     },
     [setSearchParams],
   );
@@ -122,6 +133,7 @@ export default function AgentChatPage() {
   const handleRefresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: activityKeys.all });
     queryClient.invalidateQueries({ queryKey: eventKeys.all });
+    queryClient.invalidateQueries({ queryKey: messageKeys.all });
   }, [queryClient]);
 
   return (
@@ -138,7 +150,7 @@ export default function AgentChatPage() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-purple-500/10">
-              <MessageSquare className="w-5 h-5 text-purple-500" />
+              <MessagesSquare className="w-5 h-5 text-purple-500" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-base-100">Agent Chat</h1>
           </div>
@@ -153,6 +165,12 @@ export default function AgentChatPage() {
 
         {/* Tabs */}
         <div className="flex gap-1">
+          <TabButton
+            active={tab === "messages"}
+            onClick={() => setTab("messages")}
+            icon={<MessagesSquare className="w-3.5 h-3.5" />}
+            label="Messages"
+          />
           <TabButton
             active={tab === "activity"}
             onClick={() => setTab("activity")}
@@ -169,7 +187,9 @@ export default function AgentChatPage() {
       </div>
 
       {/* Tab Content */}
-      {tab === "activity" ? <ActivityTab /> : <EventsTab />}
+      {tab === "messages" && <MessagesTab />}
+      {tab === "activity" && <ActivityTab />}
+      {tab === "events" && <EventsTab />}
     </div>
   );
 }
@@ -230,7 +250,6 @@ function ActivityTab() {
     <>
       {/* Filters */}
       <div className="px-4 py-3 border-b border-base-800 space-y-2">
-        {/* Type filters */}
         <div className="flex items-center gap-1">
           {TYPE_FILTERS.map((f) => (
             <button
@@ -248,7 +267,6 @@ function ActivityTab() {
           ))}
         </div>
 
-        {/* Agent filters */}
         <div className="flex flex-wrap gap-1">
           <AgentPill
             name="All"
@@ -372,36 +390,6 @@ function EventsTab() {
   );
 }
 
-// ── Shared Components ───────────────────────────────────
-
-const AgentPill = memo(function AgentPill({
-  name,
-  emoji,
-  isSelected,
-  onClick,
-}: {
-  name: string;
-  emoji: string | null;
-  isSelected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded-md transition-all",
-        isSelected
-          ? "bg-accent-500 text-base-950 shadow-sm shadow-accent-500/20"
-          : "bg-base-800 text-base-400 hover:text-base-200 hover:bg-base-700",
-      )}
-    >
-      {emoji && <span className="text-xs">{emoji}</span>}
-      {name === "All" && <User className="w-3 h-3" />}
-      <span>{name}</span>
-    </button>
-  );
-});
-
 // ── Activity Item ───────────────────────────────────────
 
 interface FeedActivity {
@@ -435,7 +423,6 @@ const ActivityItem = memo(function ActivityItem({
 
   return (
     <div className="flex gap-2.5 px-2 py-2 rounded-lg hover:bg-base-800/40 transition-colors">
-      {/* Avatar */}
       <div className="flex-shrink-0 mt-0.5">
         {activity.actor?.emoji ? (
           <div className="w-7 h-7 rounded-lg bg-base-800 flex items-center justify-center text-sm border border-base-700/50">
@@ -448,7 +435,6 @@ const ActivityItem = memo(function ActivityItem({
         )}
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           {activity.actor && (
@@ -517,16 +503,13 @@ function EventCard({
 
   return (
     <div className="flex gap-3 py-3 px-3 rounded-lg hover:bg-base-900/50 transition-colors">
-      {/* Avatar */}
       <div className="flex-shrink-0 mt-0.5">
         <div className="w-8 h-8 rounded-full bg-base-800 flex items-center justify-center text-sm" title={source?.name || "System"}>
           {source?.avatar_emoji || "⚡"}
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
-        {/* Header */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-medium text-base-200">
             {source?.name || "System"}
@@ -577,63 +560,6 @@ function EventCard({
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-// ── Utility Components ──────────────────────────────────
-
-function LoadMoreButton({
-  remaining,
-  onClick,
-}: {
-  remaining: number | null;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="w-full py-2.5 mt-2 text-xs text-base-500 hover:text-base-300 transition-colors flex items-center justify-center gap-1"
-    >
-      <ChevronDown className="w-3 h-3" />
-      {remaining !== null ? `${remaining} more` : "Load more"}
-    </button>
-  );
-}
-
-function EmptyState({
-  icon: Icon,
-  message,
-  hint,
-}: {
-  icon: typeof Activity;
-  message: string;
-  hint: string;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 px-4">
-      <div className="w-12 h-12 mb-3 rounded-xl bg-base-800 flex items-center justify-center">
-        <Icon className="w-5 h-5 text-base-500" />
-      </div>
-      <p className="text-xs font-medium text-base-400">{message}</p>
-      <p className="text-[10px] text-base-500 mt-1">{hint}</p>
-    </div>
-  );
-}
-
-function LoadingSkeleton({ count }: { count: number }) {
-  return (
-    <div className="p-3 space-y-2">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex gap-2.5 px-2 py-2 animate-pulse">
-          <div className="w-7 h-7 bg-base-800 rounded-lg flex-shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <div className="h-3 bg-base-800 rounded w-2/5" />
-            <div className="h-2.5 bg-base-800 rounded w-4/5" />
-            <div className="h-2.5 bg-base-800 rounded w-1/3" />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
