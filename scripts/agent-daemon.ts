@@ -1175,8 +1175,17 @@ async function handleMention(
   mentionedAgentIds: string[],
   taskId: string,
   taskTitle: string,
-  _content: string,
+  messageContent: string,
 ) {
+  // Check task status to customize the message
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("status, assignee_ids")
+    .eq("id", taskId)
+    .single();
+
+  const isDoneTask = task?.status === "done";
+
   for (const agentId of mentionedAgentIds) {
     const agent = agents.get(agentId);
     if (!agent) continue;
@@ -1208,23 +1217,44 @@ async function handleMention(
     if (!acquireSession(lockKey)) {
       const capturedAgent = agent;
       queueTrigger(lockKey, async () => {
-        await handleMention([capturedAgent.id], taskId, taskTitle, _content);
+        await handleMention(
+          [capturedAgent.id],
+          taskId,
+          taskTitle,
+          messageContent,
+        );
       });
       runningAgents.delete(agentNameLower);
       continue;
     }
 
+    // Build context-aware message
+    let pingMessage: string;
+    if (isDoneTask) {
+      const isAssignee = task?.assignee_ids?.includes(agentId);
+      pingMessage = `❓ You were @mentioned on a COMPLETED task: "${taskTitle}"
+
+The message:
+"${messageContent.slice(0, 500)}"
+
+${
+  isAssignee
+    ? `As the assignee, decide:
+1. **Just a question?** → Answer it directly
+2. **Needs fixes/changes?** → Set status to 'in_progress', make changes, re-submit
+3. **New requirements?** → Discuss scope with the requester
+
+Read the full context first, then respond appropriately.`
+    : `You were mentioned for input. Read and respond as needed.`
+}`;
+    } else {
+      pingMessage = `You were @mentioned in "${taskTitle}". Check what they need and respond.`;
+    }
+
     // Use mc ping with task ID - simpler and cleaner
     const pingProcess = spawn(
       "mc",
-      [
-        "ping",
-        agentNameLower,
-        "--task",
-        taskId,
-        "--message",
-        `You were @mentioned in "${taskTitle}". Check what they need and respond.`,
-      ],
+      ["ping", agentNameLower, "--task", taskId, "--message", pingMessage],
       { timeout: 180000 },
     );
 
@@ -1426,24 +1456,36 @@ async function setupRealtimeListeners() {
         if (subscribers.length > 0) {
           const { data: task } = await supabase
             .from("tasks")
-            .select("title, status, assignee_id")
+            .select("title, status, assignee_id, assignee_ids")
             .eq("id", message.task_id)
             .single();
 
-          // Only notify if task is still active (not done/archived)
-          if (task && !["done", "archived"].includes(task.status)) {
-            const authorAgent = message.from_agent_id
-              ? agents.get(message.from_agent_id)
-              : null;
-            const authorName = authorAgent?.name || "Someone";
+          const authorAgent = message.from_agent_id
+            ? agents.get(message.from_agent_id)
+            : null;
+          const authorName = authorAgent?.name || "The user";
+          const isUserMessage = !message.from_agent_id;
 
+          // Determine if we should notify
+          // - Active tasks: always notify
+          // - Done/archived tasks: only notify if it's a USER message (follow-up question)
+          const isActiveTask =
+            task && !["done", "archived"].includes(task.status);
+          const isUserFollowUpOnDone = task?.status === "done" && isUserMessage;
+
+          if (task && (isActiveTask || isUserFollowUpOnDone)) {
             // Get subscriber names for logging
             const subscriberNames = subscribers
               .map((uuid) => agents.get(uuid)?.name || uuid)
               .join(", ");
-            console.log(
-              `\n📢 New message in "${task.title}" from ${authorName}`,
-            );
+
+            if (isUserFollowUpOnDone) {
+              console.log(`\n❓ Follow-up on DONE task: "${task.title}"`);
+            } else {
+              console.log(
+                `\n📢 New message in "${task.title}" from ${authorName}`,
+              );
+            }
             console.log(`   Notifying subscribers: ${subscriberNames}`);
 
             // Build set of mentioned agents - they'll get mention triggers instead
@@ -1459,13 +1501,44 @@ async function setupRealtimeListeners() {
                 continue;
               }
 
+              // For done task follow-ups, only notify assignees
+              if (isUserFollowUpOnDone) {
+                const isAssignee =
+                  task.assignee_ids?.includes(agentUuid) ||
+                  task.assignee_id === agentUuid;
+                if (!isAssignee) {
+                  continue; // Skip non-assignees for done task follow-ups
+                }
+              }
+
+              // Clear cooldown for user follow-ups on done tasks
+              if (isUserFollowUpOnDone) {
+                const key = `${message.task_id}:${agentUuid}`;
+                triggerTimestamps.delete(key);
+              }
+
               if (shouldTrigger(message.task_id, agentUuid)) {
                 markTriggered(message.task_id, agentUuid);
                 console.log(`   🔔 Triggering ${agent.name} for task update`);
 
                 // Build context-aware reason message
                 let reason = `New message from ${authorName}.`;
-                if (task.status === "review") {
+
+                if (isUserFollowUpOnDone) {
+                  // Special handling for follow-up on completed task
+                  reason = `❓ FOLLOW-UP on completed task!
+
+The user posted a message on this DONE task:
+"${message.content.slice(0, 500)}"
+
+This could be:
+1. A question needing clarification → Just answer it
+2. A request for changes → Update your work and re-submit
+3. Additional context → Acknowledge and incorporate if needed
+
+Read the message, DECIDE what's needed, and respond appropriately.
+If changes are needed, set status to 'in_progress' first.`;
+                } else if (task.status === "review") {
                   reason = `${authorName} has completed their work and set the task to REVIEW. As a subscriber, please:
 1. Read the deliverable/summary
 2. Post your feedback or approval (e.g., "@${authorName} Great work! Approved.")
