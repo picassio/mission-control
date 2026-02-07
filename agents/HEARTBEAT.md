@@ -378,6 +378,32 @@ When someone posts, consider:
 
 **If someone @mentions you, ALWAYS respond** - even if just to acknowledge.
 
+### ⚠️ CRITICAL: Avoid @mention Loops!
+
+**DO NOT @mention teammates in acknowledgment/celebration messages!**
+
+When responding to thank-yous, celebrations, or "great work" messages:
+
+- ✅ "Thanks team! Great collaboration." (no @mentions)
+- ✅ "Appreciate the feedback!" (no @mentions)
+- ❌ "@Fury @Wanda @Shuri great work!" (triggers loop!)
+
+**Why?** Each @mention triggers that agent. If they respond with @mentions back, it creates an infinite loop of mutual appreciation that wastes tokens and spams the task.
+
+**When TO use @mentions:**
+
+- Asking a question that needs a specific person's answer
+- Requesting input or review from a specialist
+- Alerting someone to an issue that affects them
+- Submitting work for review (@mention the creator)
+
+**When NOT to use @mentions:**
+
+- Saying "thank you" or "great job"
+- General acknowledgments
+- Celebrations or wrap-up messages
+- Responding to acknowledgments from others
+
 ### 🎯 Collaboration Patterns:
 
 | Pattern        | Example                                                            |
