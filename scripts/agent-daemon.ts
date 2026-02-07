@@ -1169,9 +1169,8 @@ async function triggerSubscriber(
     return;
   }
 
-  // ALWAYS clear session before trigger to ensure fresh context
-  // Sessions cause stale context issues - agent reads current state via mc commands
-  clearAgentSession(agentNameLower);
+  // Don't clear session for regular triggers - agent should remember context
+  // Session is only cleared in specific cases (blocked task response, reopened task)
 
   // Use mc ping with task ID - much simpler
   const proc = spawn(
@@ -1230,9 +1229,14 @@ async function handleMention(
 
     const isAssignee = task?.assignee_ids?.includes(agentId);
 
-    // ALWAYS clear session before trigger to ensure fresh context
-    // Sessions cause stale context issues - agent reads current state via mc commands
-    clearAgentSession(agent.name);
+    // Only clear session for blocked task responses (assignee needs fresh context)
+    // Don't clear for regular mentions - agent should remember their previous responses
+    if (isBlockedTask && isAssignee) {
+      console.log(
+        `   🧹 Clearing ${agent.name}'s session (blocked task response)`,
+      );
+      clearAgentSession(agent.name);
+    }
 
     // @mentions bypass cooldown - they're explicit requests for attention
     // Only check if agent is currently running (not cooldown)
