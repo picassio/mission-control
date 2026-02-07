@@ -463,7 +463,7 @@ async function handleMentions(
     return;
   }
 
-  // For done tasks: check if the message is substantive (not just celebration)
+  // For done tasks: delegate to Heimdall instead of handling directly
   if (task?.status === "done") {
     const celebrationPatterns = /^(great|thanks|thank you|awesome|nice|good|well done|congrats|perfect|excellent|👍|🎉|✅)/i;
     const isSubstantive = messageContent.length > 100 || !celebrationPatterns.test(messageContent.trim());
@@ -471,9 +471,23 @@ async function handleMentions(
       console.log(`   ⏭️ Skipping celebratory mention on done task`);
       return;
     }
-    // Reopen the task since someone needs more work
-    console.log(`   🔄 Reopening done task for substantive @mention`);
-    await supabase.from("tasks").update({ status: "in_progress" }).eq("id", taskId);
+    // Substantive mention on done task — let Heimdall decide whether to reopen
+    console.log(`   👁️ Substantive mention on done task — delegating to Heimdall`);
+    for (const agentId of mentionedIds) {
+      await queueEvent({
+        eventType: "done_task_followup",
+        taskId,
+        targetAgentId: agentId,
+        priority: 1,
+        payload: {
+          task_title: taskTitle,
+          message_content: messageContent.slice(0, 500),
+          task_status: "done",
+          action_needed: "Decide whether to reopen task and ping mentioned agent",
+        },
+      });
+    }
+    return;
   }
 
   for (const agentId of mentionedIds) {

@@ -48,11 +48,25 @@ mc events mark <event-id> --status skipped --result "<reason for skipping>" --ag
 
 | Situation | Action |
 |-----------|--------|
-| `mention` on done task with substantive content (>100 chars, not celebration) | Reopen task, ping mentioned agent |
+| `done_task_followup` — substantive work needed on completed task | **Reopen task** then ping mentioned agent (see example below) |
 | `task_reopened` event | Ping assignee: "Task reopened from done, check what's needed" |
-| User follow-up on done task | Ping assignee: "User needs a response on completed task" |
-| Blocked task received response | Ping assignee: "Blocker resolved, continue work" |
+| `user_followup` — user needs response on done task | Ping assignee: "User needs a response on completed task" |
+| `blocked_response` — blocked task received response | Ping assignee: "Blocker resolved, continue work" |
 | Events piling up for one agent (>5 pending) | Batch into one summary ping |
+
+### ⚠️ Reopening done tasks (`done_task_followup`)
+
+When you see a `done_task_followup` event, YOU are responsible for reopening the task:
+```bash
+# 1. Reopen the task (YOU change the status, not the system)
+mc task <task-id> --status in_progress --agent heimdall
+
+# 2. Ping the target agent with context
+mc ping <agent> --task <task-id> --message "Task reopened: <summary of what's needed>"
+
+# 3. Mark event completed
+mc events mark <event-id> --status completed --result "Reopened task, pinged <agent>" --agent heimdall
+```
 
 ## When to SKIP (just mark and move on)
 
