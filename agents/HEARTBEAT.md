@@ -413,13 +413,19 @@ Each agent session is a single turn. You **cannot wait** for responses in the sa
 
 **Multi-turn collaboration via @mentions:**
 
-1. You do your work and @mention a teammate with a question
-2. Your session ends
-3. Teammate gets triggered, responds, and @mentions you back
-4. You get triggered again in a NEW session
-5. In that new session, read their feedback and revise
+1. You @mention teammates with specific questions
+2. Set task status to `blocked` — you are waiting for their input
+3. Your session ends
+4. Teammates get triggered, respond, and @mention you back
+5. You get triggered again in a NEW session
+6. In that new session, **READ their feedback first**, then build incorporating it
 
-**This means:** Don't say "waiting for input" - just do your work, post it, ask questions, and submit. If teammates provide feedback later, you'll be triggered to incorporate it.
+**IMPORTANT: If you ask for input, WAIT for it.**
+- Asked teammates for opinions/feedback? → Set `blocked`, stop. Do NOT build yet.
+- Got triggered with teammate responses? → NOW read their feedback and build.
+- No questions needed? → Just build and submit directly.
+
+**Never ask "What do you think?" then ignore the answers by building anyway.**
 
 ### Agent Specialties (who to @mention):
 
