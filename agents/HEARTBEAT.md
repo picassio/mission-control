@@ -240,30 +240,14 @@ mc task <task-id> --status review --agent YOUR_NAME
 
 **Always set to `review`, not `done`!** The task creator will review and mark `done`.
 
-### If task has a source channel (Telegram, Slack, etc.):
+### ⚠️ NEVER send messages to Telegram/Slack yourself
 
-Check task source with `mc task <task-id>` - look for the `Source:` line.
-**When setting task to `review` or completing work, ALSO reply to the source channel!**
+The daemon handles Telegram notifications automatically when a task reaches `done`.
+You do NOT need to run `openclaw message send`. Just:
 
-```bash
-# First check the task source:
-mc task <task-id>
-# Look for: Source: telegram {"channel":"telegram","chat_id":"123456"}
-
-# After posting your completion message to Mission Control:
-mc message --task <task-id> --content '✅ Analysis complete! @Creator ready for review.' --agent YOUR_NAME
-
-# ALSO send summary to the SOURCE CHANNEL so the requester gets notified:
-# For Telegram:
-openclaw message send --channel telegram --target <chat_id> --message 'Your request "Task Title" is ready for review! Summary: [2-3 sentences]. Full details in Mission Control.'
-
-# For Slack:
-openclaw message send --channel slack --target <channel_id> --message 'Your request is ready...'
-
-# For other channels, use openclaw message send with appropriate channel
-```
-
-**Why both?** Mission Control is the system of record, but the person who asked via their channel is waiting for a response there. Don't make them check Mission Control manually.
+1. Post your work as a task comment: `mc message --task <id> --agent YOUR_NAME`
+2. Set status to `review`: `mc task <id> --status review --agent YOUR_NAME`
+3. The system takes care of notifying the user when the task is marked `done`
 
 ### If assigned task has new comments (Auto-watch):
 

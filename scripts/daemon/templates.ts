@@ -268,39 +268,28 @@ Steps:
 4. Set status back to 'review': \`mc task ${p.taskId} --status review\``;
 }
 
-// ── Review Notification (Source Channel) ────────────────
+// ── Review Notification ─────────────────────────────────
+// NOTE: Telegram notification is handled by the daemon directly
+// when task goes to 'done'. Agents should NEVER send to Telegram.
 
 export function reviewNotification(p: {
   taskId: string;
   taskTitle: string;
-  source?: { channel?: string; chat_id?: string } | null;
 }): string {
-  if (p.source?.channel && p.source?.chat_id) {
-    return `🔔 Task Ready for Review: "${p.taskTitle}"
+  return `🔔 Task "${p.taskTitle}" is in review.
 
-Source Channel: ${p.source.channel}:${p.source.chat_id}
-
-Get the deliverable summary:
+Check task summary and verify the work:
 \`\`\`bash
 mc task ${p.taskId}
 mc messages --task ${p.taskId}
 \`\`\`
 
-Then notify the source:
+If the work looks good, mark it done:
 \`\`\`bash
-openclaw message send --channel ${p.source.channel} --target ${p.source.chat_id} --message 'Your request "${p.taskTitle}" is ready for review! Full details in Mission Control.'
-\`\`\``;
-  }
-
-  return `🔔 Task Ready for Review: "${p.taskTitle}"
-
-⚠️ NO SOURCE CHANNEL RECORDED - the requester won't be automatically notified.
-
-Check task summary:
+mc task ${p.taskId} --status done --agent jarvis
 \`\`\`
-mc task ${p.taskId}
-mc messages --task ${p.taskId}
-\`\`\``;
+
+If it needs changes, leave a comment explaining what to fix.`;
 }
 
 // ── Jarvis Heartbeat ────────────────────────────────────

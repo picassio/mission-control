@@ -169,10 +169,15 @@ export async function handleTaskUpdated(
     await triggerPlanning(newTask.id, newTask.title, newTask.description);
   }
 
-  // Changed to 'review' - notify source channel
+  // Changed to 'review' - internal notification to Jarvis for verification
   if (oldTask.status !== "review" && newTask.status === "review") {
     console.log(`\n✅ Task ready for review: ${newTask.title}`);
     await triggerReviewNotification(newTask.id, newTask.title);
+  }
+
+  // Changed to 'done' - notify user via Telegram if source channel exists
+  if (oldTask.status !== "done" && newTask.status === "done") {
+    await notifySourceChannel(newTask.id, newTask.title);
   }
 }
 
@@ -546,19 +551,52 @@ async function triggerReviewNotification(
   taskId: string,
   taskTitle: string,
 ): Promise<void> {
-  const { data: task } = await supabase
-    .from("tasks")
-    .select("source, agent_creator_id")
-    .eq("id", taskId)
-    .single();
-  if (!task) return;
-
-  const source = task.source as { channel?: string; chat_id?: string } | null;
-  const message = tmpl.reviewNotification({ taskId, taskTitle, source });
+  const message = tmpl.reviewNotification({ taskId, taskTitle });
 
   console.log(`   → Jarvis triggered for review notification`);
   await spawnAgent("jarvis", message, {
     retryFn: () => triggerReviewNotification(taskId, taskTitle),
+  });
+}
+
+/**
+ * Notify source channel (Telegram) when task is done.
+ * Daemon sends directly — agents should NEVER send to Telegram.
+ */
+async function notifySourceChannel(
+  taskId: string,
+  taskTitle: string,
+): Promise<void> {
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("source")
+    .eq("id", taskId)
+    .single();
+
+  const source = task?.source as { channel?: string; chat_id?: string } | null;
+  if (!source?.channel || !source?.chat_id) return;
+
+  console.log(`   📱 Notifying ${source.channel}:${source.chat_id} — task done`);
+
+  const { spawn: spawnProc } = await import("child_process");
+  const msg = `✅ "${taskTitle}" is done! Check results in Mission Control.`;
+
+  const proc = spawnProc(
+    "openclaw",
+    ["message", "send", "--channel", source.channel, "--target", source.chat_id, "--message", msg],
+    { timeout: 15000 },
+  );
+
+  proc.on("error", (err: Error) => {
+    console.error(`   ❌ Telegram notify failed:`, err.message);
+  });
+
+  proc.on("close", (code: number) => {
+    if (code === 0) {
+      console.log(`   ✅ Telegram notified`);
+    } else {
+      console.error(`   ❌ Telegram notify exited code ${code}`);
+    }
   });
 }
 
