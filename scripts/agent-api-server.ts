@@ -264,6 +264,9 @@ function createWorkspace(
   fs.mkdirSync(path.join(workspacePath, "memory", "daily"), {
     recursive: true,
   });
+  fs.mkdirSync(path.join(workspacePath, "deliverables"), {
+    recursive: true,
+  });
 
   // Helper to create symlink if shared file exists
   const symlinkIfExists = (filename: string) => {
