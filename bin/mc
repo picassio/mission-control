@@ -1287,8 +1287,8 @@ async function handleEvents() {
     if (event.task_id) {
       const taskInfo = taskStatusMap.get(event.task_id);
       if (taskInfo) {
-        const taskLabel = taskInfo.status === 'done' || taskInfo.status === 'archived'
-          ? `⚠️  Task: ${event.task_id} [${taskInfo.status.toUpperCase()}] — safe to skip`
+        const taskLabel = taskInfo.status === 'archived'
+          ? `⚠️  Task: ${event.task_id} [ARCHIVED] — safe to skip`
           : `   Task: ${event.task_id} [${taskInfo.status}]`;
         console.log(taskLabel);
       } else {

@@ -148,27 +148,28 @@ mc events mark <event-id> --status completed --result "Reopened task, pinged shu
 ### ⚠️ FIRST: Check task status in event output
 
 `mc events --pending` shows the **current** task status next to each event:
-- `[DONE]` or `[ARCHIVED]` → **ALWAYS skip** (unless it's a `done_task_followup`)
+- `[ARCHIVED]` → **ALWAYS skip**
 - `[DELETED]` → **ALWAYS skip**
+- `[done]` → Still process! Done tasks may need follow-up (substantive mentions, user questions). Use `mc task <id>` to check context and decide.
 - `[in_progress]`, `[assigned]`, `[review]` → process normally
 
 Example output:
 ```
 ⏳ [7:06 AM] mention   P0 | user → Quill | 11cbb5bf-baf7-...
    Hey @Quill check this
-   ⚠️  Task: 4d9b63dc-... [DONE] — safe to skip
+   ⚠️  Task: 4d9b63dc-... [ARCHIVED] — safe to skip
 ```
 
-When you see `[DONE] — safe to skip`, immediately:
+When you see `[ARCHIVED] — safe to skip`, immediately:
 ```bash
-mc events mark 11cbb5bf-baf7-... --status skipped --result "Task is done, mention no longer relevant" --agent heimdall
+mc events mark 11cbb5bf-baf7-... --status skipped --result "Task is archived, skipping" --agent heimdall
 ```
 
 ### Other skip reasons
 
 | Situation | Result text |
 |-----------|-------------|
-| Task is `[DONE]` or `[ARCHIVED]` (not `done_task_followup`) | "Task is done/archived, skipping" |
+| Task is `[ARCHIVED]` | "Task archived, skipping" |
 | Task is `[DELETED]` | "Task deleted, skipping" |
 | Agent is offline/unreachable (stale heartbeat >20min) | "Agent offline, cannot ping" |
 | Task was already handled by another agent | "Already resolved" |

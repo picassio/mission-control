@@ -103,17 +103,15 @@ async function autoSkipStaleEvents(): Promise<number> {
   }
 
   for (const event of pendingEvents) {
-    // Skip events for done/archived tasks (mention on a finished task is irrelevant)
+    // Skip events for archived/deleted tasks only.
+    // Done tasks may still need follow-up — Heimdall decides.
     if (event.task_id) {
       const taskStatus = taskStatuses.get(event.task_id);
       if (!taskStatus) {
         toSkip.push(event.id); // Task deleted
         continue;
       }
-      if (
-        (taskStatus === "done" || taskStatus === "archived") &&
-        event.event_type !== "done_task_followup"
-      ) {
+      if (taskStatus === "archived") {
         toSkip.push(event.id);
         continue;
       }
