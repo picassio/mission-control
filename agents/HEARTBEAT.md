@@ -82,8 +82,21 @@ mc task <task-id> --status in_progress --agent YOUR_NAME   # Starting work
 mc task <task-id> --status blocked --agent YOUR_NAME       # Stuck, need help
 mc task <task-id> --status review --agent YOUR_NAME        # Research complete, needs human review
 mc task <task-id> --status testing --agent YOUR_NAME       # Implementation complete, needs agent testing
+mc task <task-id> --assignee loki --agent YOUR_NAME        # Reassign to another agent
+mc task <task-id> --assignee loki,friday --status assigned  # Reassign to multiple agents
 # NOTE: Don't use --status done! Let the task creator handle that.
 ```
+
+### ⚠️ REASSIGNMENT RULE:
+When you reassign a task, you MUST use `--assignee` to change the actual assignee.
+Just writing "reassigning to @Agent" in a comment does NOT change the assignment!
+The old assignee will keep getting triggered. Always use: `mc task <id> --assignee <new-agent>`
+
+### ⚠️ BEFORE DOING WORK: Check if you're the assignee!
+If you're notified about a task, first check: `mc task <task-id>`
+- If you're listed as assignee → do the work
+- If you're NOT the assignee → you're just a subscriber. Read the update, respond if @mentioned, but do NOT duplicate work that the assignee should do
+- If the task has a different assignee, DO NOT produce deliverables — just provide input/feedback if asked
 
 ---
 

@@ -345,22 +345,50 @@ async function createTask() {
 async function getTask() {
   const taskId = args[1];
   const newStatus = getArg('status');
+  const newAssignee = getArg('assignee') || getArg('assign');
   
   if (!taskId || taskId === 'create') {
     if (taskId === 'create') {
       await createTask();
       return;
     }
-    console.error('Usage: mc task <task-id> [--status <status>]');
+    console.error('Usage: mc task <task-id> [--status <status>] [--assignee <agent1,agent2>]');
     console.error('       mc task create --title <title> [--description <text>] [--priority <p>] [--assignee <agent>]');
     process.exit(1);
   }
   
-  if (newStatus) {
-    const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
-    if (!validStatuses.includes(newStatus)) {
-      console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
-      process.exit(1);
+  if (newStatus || newAssignee) {
+    const updates: Record<string, unknown> = {};
+    
+    // Handle status change
+    if (newStatus) {
+      const validStatuses = ['inbox', 'planning', 'assigned', 'in_progress', 'blocked', 'testing', 'review', 'done'];
+      if (!validStatuses.includes(newStatus)) {
+        console.error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+        process.exit(1);
+      }
+      updates.status = newStatus;
+      if (newStatus === 'done') {
+        updates.completed_at = new Date().toISOString();
+      }
+    }
+    
+    // Handle assignee change
+    if (newAssignee) {
+      const assigneeNames = newAssignee.split(',').map(n => n.trim());
+      const assigneeIds: string[] = [];
+      for (const name of assigneeNames) {
+        const agent = await getAgentByName(name);
+        assigneeIds.push(agent.id);
+      }
+      updates.assignee_ids = assigneeIds;
+      // Auto-set status to 'assigned' if currently inbox and no explicit status given
+      if (!newStatus) {
+        const { data: current } = await supabase.from('tasks').select('status').eq('id', taskId).single();
+        if (current?.status === 'inbox') {
+          updates.status = 'assigned';
+        }
+      }
     }
     
     // Get task first to check creator (both human and agent)
@@ -370,11 +398,6 @@ async function getTask() {
       .eq('id', taskId)
       .single();
     
-    const updates: Record<string, unknown> = { status: newStatus };
-    if (newStatus === 'done') {
-      updates.completed_at = new Date().toISOString();
-    }
-    
     const { data, error } = await supabase
       .from('tasks')
       .update(updates)
@@ -383,7 +406,8 @@ async function getTask() {
       .single();
     
     if (error) throw error;
-    console.log(`✅ Task status updated to: ${newStatus}`);
+    if (newStatus) console.log(`✅ Task status updated to: ${newStatus}`);
+    if (newAssignee) console.log(`✅ Task reassigned to: ${newAssignee}`);
     console.log(`   Task: ${data.title}`);
     
     // Warn if marking done without posting results
@@ -2094,7 +2118,7 @@ TASK COMMANDS:
     --active                                Only active tasks (exclude done/archived)
     --blocked                               Only blocked tasks
     --limit <n>                             Number of results (default: 20)
-  mc task <id> [--status <status>]        Get or update a task
+  mc task <id> [--status <s>] [--assignee <a>]  Get or update a task (reassign with --assignee)
   mc task create --title <t> [--description <d>] [--priority <p>] [--assignee <a>] [--tags <t>] [--parent <id>]
                                           Create a new task (or subtask with --parent)
 
