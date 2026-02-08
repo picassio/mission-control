@@ -61,6 +61,92 @@ export async function queueEvent(
   return data?.id || null;
 }
 
+// Auto-skip events whose associated task is already done/archived.
+// Also auto-skip events stuck pending for over 30 minutes (stale).
+const STALE_EVENT_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutes
+
+async function autoSkipStaleEvents(): Promise<number> {
+  let skipped = 0;
+
+  // 1. Fetch all pending events (with task info)
+  const { data: pendingEvents, error } = await supabase
+    .from("agent_events")
+    .select("id, event_type, task_id, created_at")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (error || !pendingEvents) return 0;
+
+  const now = Date.now();
+  const toSkip: string[] = [];
+
+  // Collect unique task IDs to batch-check status
+  const taskIds = [
+    ...new Set(
+      pendingEvents
+        .map((e) => e.task_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+
+  // Fetch task statuses
+  const taskStatuses = new Map<string, string>();
+  if (taskIds.length > 0) {
+    const { data: tasks } = await supabase
+      .from("tasks")
+      .select("id, status")
+      .in("id", taskIds);
+    for (const t of tasks || []) {
+      taskStatuses.set(t.id, t.status);
+    }
+  }
+
+  for (const event of pendingEvents) {
+    // Skip events for done/archived tasks (mention on a finished task is irrelevant)
+    if (event.task_id) {
+      const taskStatus = taskStatuses.get(event.task_id);
+      if (!taskStatus) {
+        toSkip.push(event.id); // Task deleted
+        continue;
+      }
+      if (
+        (taskStatus === "done" || taskStatus === "archived") &&
+        event.event_type !== "done_task_followup"
+      ) {
+        toSkip.push(event.id);
+        continue;
+      }
+    }
+
+    // Skip events stuck pending for too long (stale)
+    const age = now - new Date(event.created_at).getTime();
+    if (age > STALE_EVENT_THRESHOLD_MS) {
+      toSkip.push(event.id);
+    }
+  }
+
+  if (toSkip.length > 0) {
+    const { error: updateErr } = await supabase
+      .from("agent_events")
+      .update({
+        status: "skipped",
+        processed_at: new Date().toISOString(),
+        result: { action: "Auto-skipped by daemon (task done/archived or stale)" },
+      })
+      .in("id", toSkip);
+
+    if (!updateErr) {
+      skipped = toSkip.length;
+      console.log(
+        `   🧹 Auto-skipped ${skipped} stale/irrelevant pending event(s)`,
+      );
+    }
+  }
+
+  return skipped;
+}
+
 /**
  * Poll for pending events and trigger Heimdall if needed.
  * Called every HEIMDALL_POLL_INTERVAL (30s).
@@ -71,7 +157,10 @@ async function pollPendingEvents(): Promise<void> {
     return; // Silent — no log spam every 30s
   }
 
-  // Check actual pending count
+  // First: auto-skip stale or irrelevant events to prevent infinite loops
+  await autoSkipStaleEvents();
+
+  // Check remaining pending count
   const { count, error } = await supabase
     .from("agent_events")
     .select("id", { count: "exact", head: true })
