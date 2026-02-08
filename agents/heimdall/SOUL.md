@@ -145,12 +145,31 @@ mc events mark <event-id> --status completed --result "Reopened task, pinged shu
 
 ## When to SKIP (just mark and move on)
 
-Most events are already handled by the daemon (mentions, assignments, status changes).
-You only receive events that need your intelligence. But occasionally you may still
-want to skip if the situation doesn't warrant action:
+### ⚠️ FIRST: Check task status in event output
+
+`mc events --pending` shows the **current** task status next to each event:
+- `[DONE]` or `[ARCHIVED]` → **ALWAYS skip** (unless it's a `done_task_followup`)
+- `[DELETED]` → **ALWAYS skip**
+- `[in_progress]`, `[assigned]`, `[review]` → process normally
+
+Example output:
+```
+⏳ [7:06 AM] mention   P0 | user → Quill | 11cbb5bf-baf7-...
+   Hey @Quill check this
+   ⚠️  Task: 4d9b63dc-... [DONE] — safe to skip
+```
+
+When you see `[DONE] — safe to skip`, immediately:
+```bash
+mc events mark 11cbb5bf-baf7-... --status skipped --result "Task is done, mention no longer relevant" --agent heimdall
+```
+
+### Other skip reasons
 
 | Situation | Result text |
 |-----------|-------------|
+| Task is `[DONE]` or `[ARCHIVED]` (not `done_task_followup`) | "Task is done/archived, skipping" |
+| Task is `[DELETED]` | "Task deleted, skipping" |
 | Agent is offline/unreachable (stale heartbeat >20min) | "Agent offline, cannot ping" |
 | Task was already handled by another agent | "Already resolved" |
 | Duplicate event (same task, same request) | "Duplicate, already processed" |

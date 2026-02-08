@@ -1221,6 +1221,19 @@ async function handleEvents() {
   const { data: allAgents } = await supabase.from('agents').select('id, name');
   const agentMap = new Map((allAgents || []).map(a => [a.id, a.name]));
   
+  // Load current task statuses for all referenced tasks
+  const taskIds = [...new Set(events.map(e => e.task_id).filter(Boolean))];
+  const taskStatusMap = new Map();
+  if (taskIds.length > 0) {
+    const { data: tasks } = await supabase
+      .from('tasks')
+      .select('id, status, title')
+      .in('id', taskIds);
+    for (const t of tasks || []) {
+      taskStatusMap.set(t.id, { status: t.status, title: t.title });
+    }
+  }
+  
   console.log(`\n📋 EVENTS (${events.length})\n`);
   
   for (const event of events) {
@@ -1248,7 +1261,15 @@ async function handleEvents() {
       console.log(`   ${preview}`);
     }
     if (event.task_id) {
-      console.log(`   Task: ${event.task_id}`);
+      const taskInfo = taskStatusMap.get(event.task_id);
+      if (taskInfo) {
+        const taskLabel = taskInfo.status === 'done' || taskInfo.status === 'archived'
+          ? `⚠️  Task: ${event.task_id} [${taskInfo.status.toUpperCase()}] — safe to skip`
+          : `   Task: ${event.task_id} [${taskInfo.status}]`;
+        console.log(taskLabel);
+      } else {
+        console.log(`   ⚠️  Task: ${event.task_id} [DELETED] — safe to skip`);
+      }
     }
   }
 }
