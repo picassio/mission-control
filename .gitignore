@@ -55,3 +55,4 @@ playwright-report/
 docs/.claude/
 docs/.tldr/
 thoughts/
+.claude/
