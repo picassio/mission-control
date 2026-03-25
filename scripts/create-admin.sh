@@ -18,7 +18,7 @@ NC='\033[0m'
 
 # Defaults
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@mission-control.local}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-MissionControl2026!}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:?Set ADMIN_PASSWORD environment variable}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
@@ -38,7 +38,7 @@ while [[ $# -gt 0 ]]; do
       echo ""
       echo "Options:"
       echo "  --email EMAIL      Admin email (default: admin@mission-control.local)"
-      echo "  --password PASS    Admin password (default: MissionControl2026!)"
+      echo "  --password PASS    Admin password (required, or set ADMIN_PASSWORD env var)"
       echo "  --help             Show this help"
       exit 0
       ;;
@@ -54,7 +54,7 @@ if [[ -f "${PROJECT_DIR}/.env.local" ]]; then
   source "${PROJECT_DIR}/.env.local"
 fi
 
-SUPABASE_URL="${VITE_SUPABASE_URL:-http://10.88.1.28:8000}"
+SUPABASE_URL="${VITE_SUPABASE_URL:-http://localhost:8000}"
 SUPABASE_ANON_KEY="${VITE_SUPABASE_ANON_KEY}"
 
 if [[ -z "$SUPABASE_ANON_KEY" ]]; then
@@ -139,4 +139,4 @@ echo "  Password: ${ADMIN_PASSWORD}"
 echo "  Role:     admin"
 echo ""
 echo -e "${BLUE}Login at:${NC}"
-echo "  http://10.88.1.28:3002"
+echo "  http://localhost:3002"

@@ -5,6 +5,7 @@ This document explains how Mission Control agents connect to the system using Op
 ## Overview
 
 OpenClaw is a personal AI assistant framework that provides:
+
 - **Gateway**: Central control plane for all agent sessions
 - **Channels**: WhatsApp, Telegram, Slack, Discord, iMessage, etc.
 - **Cron/Heartbeat**: Scheduled agent wake-ups
@@ -22,6 +23,7 @@ agent:<agentId>:<type>:<identifier>
 ```
 
 For Mission Control agents:
+
 - `agent:main:jarvis` - Jarvis (Squad Lead)
 - `agent:main:shuri` - Shuri (Product Analyst)
 - `agent:main:fury` - Fury (Customer Researcher)
@@ -47,13 +49,13 @@ Each agent wakes up periodically via OpenClaw's heartbeat system.
         id: "jarvis",
         heartbeat: {
           every: "15m",
-          target: "none",  // No external delivery, just internal work
-          prompt: "Read HEARTBEAT.md and check Mission Control for tasks"
-        }
+          target: "none", // No external delivery, just internal work
+          prompt: "Read HEARTBEAT.md and check Mission Control for tasks",
+        },
       },
       // ... other agents
-    ]
-  }
+    ],
+  },
 }
 ```
 
@@ -117,8 +119,8 @@ Example `~/.openclaw/openclaw.json`:
       workspace: "~/.mission-control/workspace",
       heartbeat: {
         every: "15m",
-        target: "none"
-      }
+        target: "none",
+      },
     },
     list: [
       {
@@ -126,20 +128,20 @@ Example `~/.openclaw/openclaw.json`:
         default: true,
         workspace: "~/projects/mission-control/agents/jarvis",
         heartbeat: {
-          every: "10m",  // Lead checks more often
-          prompt: "Check Mission Control. Coordinate team. Assign new tasks."
-        }
+          every: "10m", // Lead checks more often
+          prompt: "Check Mission Control. Coordinate team. Assign new tasks.",
+        },
       },
       {
         id: "shuri",
         workspace: "~/projects/mission-control/agents/shuri",
         heartbeat: {
-          prompt: "Check Mission Control for product analysis requests."
-        }
+          prompt: "Check Mission Control for product analysis requests.",
+        },
       },
       // ... other agents
-    ]
-  }
+    ],
+  },
 }
 ```
 
@@ -148,6 +150,7 @@ Example `~/.openclaw/openclaw.json`:
 The `mc` CLI tool is used by agents to interact with Mission Control:
 
 ### Check Tasks
+
 ```bash
 mc tasks --mine --agent friday   # Tasks assigned to me
 mc task <id>                     # View task details
@@ -155,11 +158,13 @@ mc task <id> --status in_progress  # Update status
 ```
 
 ### Check Mentions
+
 ```bash
 mc mentions --agent friday       # @mentions for me
 ```
 
 ### Team Discovery
+
 ```bash
 mc agents                        # List all agents with skills
 mc agents --verbose              # Detailed view with full skill names
@@ -168,18 +173,21 @@ mc status                        # Agent heartbeat status
 ```
 
 ### Messages (Task Comments)
+
 ```bash
 mc message --task <id> --content 'Progress update...' --agent friday
 mc messages --task <id>          # View task comments
 ```
 
 ### Task Management
+
 ```bash
 mc task create --title "Fix bug" --assignee shuri --agent friday
 mc task <id> --status done --agent friday  # Auto-notifies creator
 ```
 
 ### Documents
+
 ```bash
 mc docs                          # List documents
 mc doc create --title "Report" --content "..." --type deliverable
@@ -211,29 +219,34 @@ Each agent can have restricted tools in `~/.openclaw/openclaw.json`:
         id: "shuri",
         tools: {
           profile: "minimal",
-          alsoAllow: ["mission-control", "github", "coding-agent", "docker-management"]
-        }
+          alsoAllow: [
+            "mission-control",
+            "github",
+            "coding-agent",
+            "docker-management",
+          ],
+        },
       },
       {
         id: "friday",
         tools: {
-          profile: "minimal", 
-          alsoAllow: ["mission-control", "web-search", "weather"]
-        }
-      }
-    ]
-  }
+          profile: "minimal",
+          alsoAllow: ["mission-control", "web-search", "weather"],
+        },
+      },
+    ],
+  },
 }
 ```
 
 ### Tool Profiles
 
-| Profile | Description |
-|---------|-------------|
-| `minimal` | Basic tools only (read, write, bash) |
-| `coding` | File ops, git, exec |
-| `messaging` | Communication tools |
-| `full` | All available tools |
+| Profile     | Description                          |
+| ----------- | ------------------------------------ |
+| `minimal`   | Basic tools only (read, write, bash) |
+| `coding`    | File ops, git, exec                  |
+| `messaging` | Communication tools                  |
+| `full`      | All available tools                  |
 
 ### Checking Agent Skills
 
@@ -269,8 +282,9 @@ agents/
 Agents connect to Mission Control's Supabase backend:
 
 ### Environment Variables
+
 ```bash
-export SUPABASE_URL="http://10.88.1.28:8000"
+export SUPABASE_URL="http://localhost:8000"
 export SUPABASE_ANON_KEY="eyJhbG..."
 ```
 
@@ -310,7 +324,7 @@ Each agent runs in their own OpenClaw session:
 # Terminal 1: Jarvis
 openclaw agent --agent jarvis --session-key agent:main:jarvis
 
-# Terminal 2: Friday  
+# Terminal 2: Friday
 openclaw agent --agent friday --session-key agent:main:friday
 ```
 
@@ -339,15 +353,15 @@ openclaw gateway --port 18789
 {
   agents: {
     defaults: {
-      model: "anthropic/claude-sonnet-4",  // Default for quick tasks
+      model: "anthropic/claude-sonnet-4", // Default for quick tasks
     },
     list: [
       {
         id: "jarvis",
-        model: "anthropic/claude-opus-4",  // Lead uses more powerful model
-      }
-    ]
-  }
+        model: "anthropic/claude-opus-4", // Lead uses more powerful model
+      },
+    ],
+  },
 }
 ```
 

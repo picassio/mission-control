@@ -37,3 +37,21 @@ coverage/
 # Misc
 *.log
 .supabase-credentials
+
+# Agent runtime data (memory, deliverables, workspace)
+agents/*/memory/
+agents/*/deliverables/
+agents/*/workspace/
+agents/*/research/
+agents/*/bugs/
+agents/*/output/
+agents/*/.clawhub/
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# AI tool caches
+docs/.claude/
+docs/.tldr/
+thoughts/

@@ -4,13 +4,13 @@ Mission Control uses Supabase (self-hosted) for backend services.
 
 ## Services
 
-| Service | URL | Description |
-|---------|-----|-------------|
-| API Gateway (Kong) | http://10.88.1.28:8000 | REST API |
-| Studio | http://10.88.1.28:3001 | Admin UI |
-| PostgreSQL | 10.88.1.28:5433 | Database |
-| GoTrue | Internal | Authentication |
-| Realtime | ws://10.88.1.28:8000 | WebSocket |
+| Service            | URL                   | Description    |
+| ------------------ | --------------------- | -------------- |
+| API Gateway (Kong) | http://localhost:8000 | REST API       |
+| Studio             | http://localhost:3001 | Admin UI       |
+| PostgreSQL         | localhost:5433        | Database       |
+| GoTrue             | Internal              | Authentication |
+| Realtime           | ws://localhost:8000   | WebSocket      |
 
 ## Configuration
 
@@ -18,7 +18,7 @@ Mission Control uses Supabase (self-hosted) for backend services.
 
 ```env
 # .env.local
-VITE_SUPABASE_URL=http://10.88.1.28:8000
+VITE_SUPABASE_URL=http://localhost:8000
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
@@ -37,19 +37,19 @@ docker compose ps  # Verify all services healthy
 cd /home/ubuntu/projects/mission-control
 
 # Apply schema
-psql -h 10.88.1.28 -p 5433 -U postgres -d postgres \
+psql -h localhost -p 5433 -U postgres -d postgres \
   -f supabase/migrations/001_initial_schema.sql
 
 # Enable realtime
-psql -h 10.88.1.28 -p 5433 -U postgres -d postgres \
+psql -h localhost -p 5433 -U postgres -d postgres \
   -f supabase/migrations/002_enable_realtime.sql
 
 # Apply RLS policies
-psql -h 10.88.1.28 -p 5433 -U postgres -d postgres \
+psql -h localhost -p 5433 -U postgres -d postgres \
   -f supabase/migrations/003_rls_policies.sql
 
 # Seed agents
-psql -h 10.88.1.28 -p 5433 -U postgres -d postgres \
+psql -h localhost -p 5433 -U postgres -d postgres \
   -f supabase/migrations/004_seed_agents.sql
 ```
 
@@ -58,11 +58,11 @@ psql -h 10.88.1.28 -p 5433 -U postgres -d postgres \
 ### Client Setup
 
 ```typescript
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
 );
 ```
 
@@ -71,22 +71,25 @@ const supabase = createClient(
 ```typescript
 // List agents
 const { data: agents } = await supabase
-  .from('agents')
-  .select('*')
-  .order('name');
+  .from("agents")
+  .select("*")
+  .order("name");
 
 // Create task
 const { data: task } = await supabase
-  .from('tasks')
-  .insert({ title: 'New Task', status: 'inbox' })
+  .from("tasks")
+  .insert({ title: "New Task", status: "inbox" })
   .select()
   .single();
 
 // Subscribe to changes
 supabase
-  .channel('tasks')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, 
-    (payload) => console.log(payload))
+  .channel("tasks")
+  .on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "tasks" },
+    (payload) => console.log(payload),
+  )
   .subscribe();
 ```
 
@@ -96,9 +99,9 @@ supabase
 
 ```typescript
 const { data, error } = await supabase.auth.signUp({
-  email: 'user@example.com',
-  password: 'password123',
-  options: { data: { name: 'User Name' } }
+  email: "user@example.com",
+  password: "password123",
+  options: { data: { name: "User Name" } },
 });
 ```
 
@@ -106,15 +109,17 @@ const { data, error } = await supabase.auth.signUp({
 
 ```typescript
 const { data, error } = await supabase.auth.signInWithPassword({
-  email: 'user@example.com',
-  password: 'password123'
+  email: "user@example.com",
+  password: "password123",
 });
 ```
 
 ### Get User
 
 ```typescript
-const { data: { user } } = await supabase.auth.getUser();
+const {
+  data: { user },
+} = await supabase.auth.getUser();
 ```
 
 ## Troubleshooting
@@ -134,7 +139,7 @@ docker compose restart
 
 ```bash
 # Test connection
-psql -h 10.88.1.28 -p 5433 -U postgres -d postgres -c "SELECT 1"
+psql -h localhost -p 5433 -U postgres -d postgres -c "SELECT 1"
 
 # Check postgres logs
 docker compose logs db

@@ -193,7 +193,7 @@ mc task create --title "..." --assignee AGENT  # Use mc agents --verbose to pick
 ## Environment
 
 ```bash
-SUPABASE_URL=http://10.88.1.28:8000
+SUPABASE_URL=http://localhost:8000
 SUPABASE_ANON_KEY=<your-key>
 MC_AGENT_ID=jarvis           # Your agent name
 ```

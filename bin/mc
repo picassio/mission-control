@@ -88,7 +88,7 @@ if (process.argv[2] === 'init') {
 # All values can be overridden by environment variables.
 
 # Supabase connection
-supabase_url: http://10.88.1.28:8000
+supabase_url: http://localhost:8000
 supabase_service_role_key: ${process.env.SUPABASE_SERVICE_ROLE_KEY || 'YOUR_SERVICE_ROLE_KEY'}
 # supabase_anon_key: YOUR_ANON_KEY
 

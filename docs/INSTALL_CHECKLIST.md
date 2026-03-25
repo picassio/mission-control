@@ -131,7 +131,7 @@ bun run services:stop
 
 Verify:
 
-- [ ] Can login with admin@mission-control.local / MissionControl2026!
+- [ ] Can login with admin@mission-control.local / <your-admin-password>
 
 ## Verification Commands
 
@@ -277,7 +277,7 @@ The cleanup script runs automatically on gateway restart (via systemd drop-in).
 Run `mc init` to create the config. All `mc` commands and backend scripts load from this file automatically — no env exports needed.
 
 ```yaml
-supabase_url: http://10.88.1.28:8000
+supabase_url: http://localhost:8000
 supabase_service_role_key: YOUR_KEY
 project_dir: ~/projects/mission-control
 ```
