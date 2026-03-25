@@ -4,7 +4,7 @@
 
 1. Fork and clone the repository
 2. Install dependencies: `bun install`
-3. Copy `.env.supabase` to `.env.local` and configure
+3. Copy `.env.example` to `.env.local` and configure (or run `./scripts/setup-supabase.sh`)
 4. Start dev server: `bun run dev`
 
 ## Code Style

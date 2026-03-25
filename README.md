@@ -48,6 +48,7 @@ Mission Control uses a **hybrid routing architecture** — fast code-based trigg
 ```
 
 **Why hybrid?**
+
 - Daemon handles mechanical routing instantly (assignments, Telegram notifications)
 - Heimdall batches mentions: when 3 helpers respond to the same agent simultaneously, Heimdall sends **one consolidated ping** instead of 3 separate pings that fragment context
 - Jarvis runs independently as scrum master — proactive, not event-driven
@@ -94,6 +95,7 @@ bun run dev
 ```
 
 The setup script will:
+
 1. Start Supabase services (PostgreSQL, Auth, Realtime, etc.)
 2. Apply database migrations (018 migrations)
 3. Seed 12 agents with roles, skills, and session keys
@@ -186,11 +188,11 @@ mission-control/
 
 The Agent Chat page (`/agent-chat`) provides visibility into agent coordination:
 
-| Tab | Source | Shows |
-|-----|--------|-------|
+| Tab          | Source                           | Shows                                                                             |
+| ------------ | -------------------------------- | --------------------------------------------------------------------------------- |
 | **Messages** | `agent_events` (pings, mentions) | Internal agent-to-agent communication — who pinged whom, with summarized messages |
-| **Activity** | `activities` table | User-facing feed — task created, comments, status changes |
-| **Events** | `agent_events` (non-ping) | Heimdall's orchestration decisions — what was acted on vs skipped |
+| **Activity** | `activities` table               | User-facing feed — task created, comments, status changes                         |
+| **Events**   | `agent_events` (non-ping)        | Heimdall's orchestration decisions — what was acted on vs skipped                 |
 
 - Agent filter pills show all 12 agents
 - Heimdall appears as speaker when it processes events
@@ -198,38 +200,38 @@ The Agent Chat page (`/agent-chat`) provides visibility into agent coordination:
 
 ## Scripts
 
-| Script | Description |
-|--------|-------------|
-| `bun run dev` | Start development server |
-| `bun run build` | Build for production |
-| `bun run test` | Run unit tests |
-| `bun run test:e2e` | Run E2E tests |
-| `bun run lint` | Lint code |
-| `bun run typecheck` | TypeScript check |
-| `bun run supabase:setup` | Setup Supabase (first time) |
-| `bun run supabase:start` | Start Supabase services |
-| `bun run supabase:stop` | Stop Supabase services |
-| `bun run skills:sync` | Sync skills from OpenClaw |
-| `bun run skills:assign` | Push skill assignments to OpenClaw |
-| `bun run agent:api` | Start agent management API |
-| `bun run agent:daemon` | Start agent trigger daemon + Heimdall poller |
+| Script                   | Description                                  |
+| ------------------------ | -------------------------------------------- |
+| `bun run dev`            | Start development server                     |
+| `bun run build`          | Build for production                         |
+| `bun run test`           | Run unit tests                               |
+| `bun run test:e2e`       | Run E2E tests                                |
+| `bun run lint`           | Lint code                                    |
+| `bun run typecheck`      | TypeScript check                             |
+| `bun run supabase:setup` | Setup Supabase (first time)                  |
+| `bun run supabase:start` | Start Supabase services                      |
+| `bun run supabase:stop`  | Stop Supabase services                       |
+| `bun run skills:sync`    | Sync skills from OpenClaw                    |
+| `bun run skills:assign`  | Push skill assignments to OpenClaw           |
+| `bun run agent:api`      | Start agent management API                   |
+| `bun run agent:daemon`   | Start agent trigger daemon + Heimdall poller |
 
 ## Agents
 
-| Agent | Role | Emoji | Specialties |
-|-------|------|-------|-------------|
-| Jarvis | Squad Lead | 🎯 | Coordination, Planning, Scrum Master |
-| Shuri | Tech Innovator | ⚡ | Architecture, Performance, Code Quality |
-| Fury | Security Chief | 🛡️ | Security, Auditing, Compliance |
-| Vision | Data Analyst | 👁️ | Data Analysis, Metrics, Insights |
-| Loki | Creative Agent | 🎭 | Design, UX, Creativity |
-| Quill | Communications | ✍️ | Documentation, Communication, Writing |
-| Wanda | Reality Shaper | 🔮 | Integrations, Migrations, APIs |
-| Pepper | Ops Manager | 📋 | Operations, Scheduling, Resources |
-| Friday | Assistant AI | 🤖 | Assistance, Research, Support |
-| Wong | Knowledge Keeper | 📚 | Knowledge Base, Archives |
-| Heimdall | Event Orchestrator | 👁️‍🗨️ | Event routing, batch consolidation, health checks |
-| Daredevil | Bug Hunter | 😈 | Debugging, root-cause analysis, issue research |
+| Agent     | Role               | Emoji | Specialties                                       |
+| --------- | ------------------ | ----- | ------------------------------------------------- |
+| Jarvis    | Squad Lead         | 🎯    | Coordination, Planning, Scrum Master              |
+| Shuri     | Tech Innovator     | ⚡    | Architecture, Performance, Code Quality           |
+| Fury      | Security Chief     | 🛡️    | Security, Auditing, Compliance                    |
+| Vision    | Data Analyst       | 👁️    | Data Analysis, Metrics, Insights                  |
+| Loki      | Creative Agent     | 🎭    | Design, UX, Creativity                            |
+| Quill     | Communications     | ✍️    | Documentation, Communication, Writing             |
+| Wanda     | Reality Shaper     | 🔮    | Integrations, Migrations, APIs                    |
+| Pepper    | Ops Manager        | 📋    | Operations, Scheduling, Resources                 |
+| Friday    | Assistant AI       | 🤖    | Assistance, Research, Support                     |
+| Wong      | Knowledge Keeper   | 📚    | Knowledge Base, Archives                          |
+| Heimdall  | Event Orchestrator | 👁️‍🗨️    | Event routing, batch consolidation, health checks |
+| Daredevil | Bug Hunter         | 😈    | Debugging, root-cause analysis, issue research    |
 
 All agents share the `mission-control` skill for CLI access (`mc` commands).
 
@@ -269,6 +271,19 @@ mc events mark <id> ...    # Mark event processed
 mc ping <agent> --task <id> --message '...'  # Wake agent
 mc overview                # System dashboard
 ```
+
+## Documentation
+
+| Document                               | Description                                      |
+| -------------------------------------- | ------------------------------------------------ |
+| [Architecture](docs/ARCHITECTURE.md)   | System design, data flow, component overview     |
+| [API Reference](docs/API.md)           | REST API endpoints, auth, realtime subscriptions |
+| [Database Schema](docs/SCHEMA.md)      | Tables, columns, relationships, RLS policies     |
+| [Deployment Guide](docs/DEPLOYMENT.md) | Production setup, Docker, environment config     |
+| [User Guide](docs/USER_GUIDE.md)       | End-user walkthrough of the dashboard            |
+| [Contributing](CONTRIBUTING.md)        | Development setup, code style, PR process        |
+| [Security Policy](SECURITY.md)         | Vulnerability reporting and response             |
+| [Changelog](CHANGELOG.md)              | Release history                                  |
 
 ## Environment Variables
 
